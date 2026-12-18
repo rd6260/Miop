@@ -83,3 +83,7 @@ Mio is not affiliated with AniList, MyAnimeList, AniSkip or any of the projects 
 ## License
 
 GPL-3.0. See [LICENSE](LICENSE).
+
+## Credits
+
+This project is a fork of [heyngra/Mio](https://github.com/heyngra/Mio), created by [heyngra](https://github.com/heyngra). Most of the work here is theirs and that of [Mio's other contributors](https://github.com/heyngra/Mio/graphs/contributors). Thank you!
