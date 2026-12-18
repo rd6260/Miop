@@ -116,6 +116,9 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
         with_app(App::user_active);
     });
     let prefs = Prefs::load(&*deps.store);
+    if let Err(e) = mio_system::set_natural_scroll(prefs.natural_scroll) {
+        eprintln!("mio: cannot apply touchpad natural scrolling: {e:#}");
+    }
     deps.store.set_sharing(prefs.share_cache);
     mio_core::resume::set_watched_percent(prefs.mark_watched);
     let (boost, evener) = (prefs.boost, prefs.evener);
@@ -219,6 +222,8 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
         video_sync_fixed: deps.video_sync_fixed,
         prefs_timer: Timer::default(),
         stick: deps.stick,
+        stick_attached: Arc::new(AtomicBool::new(deps.data.on_stick())),
+        stick_return: None,
         data: deps.data,
         unbound: deps.unbound,
         sound: sound::Sound::default(),
@@ -244,6 +249,7 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
         shares: Default::default(),
         bitlocker: Default::default(),
         eap: Default::default(),
+        pppoe: Default::default(),
         accounts: Default::default(),
         vpn: Default::default(),
         pads: Default::default(),

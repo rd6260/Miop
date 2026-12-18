@@ -62,7 +62,6 @@ pub const BUILD_PACKAGES: &[&str] = &[
     "systemd-container",
     "unzip",
     "wayland-protocols",
-    "xorriso",
     "xz-utils",
     "zstd",
 ];

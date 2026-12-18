@@ -152,7 +152,7 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
         crate::app_env()
     ))?;
     crate::linux(&format!(
-        "mkdir -p {dest}/update && cp {out}/update/* {dest}/update/ && cp {out}/mio-{v}.img.xz {out}/mio-ventoy-{v}.iso {dest}/"
+        "mkdir -p {dest}/update && cp {out}/update/* {dest}/update/ && cp {out}/mio-{v}.img.xz {dest}/"
     ))?;
     let path = crate::root().join(&dest);
     let bundle = path.join("update");

@@ -11,6 +11,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+fn bash_path(path: &Path) -> String {
+    let s = path.to_string_lossy().replace('\\', "/");
+    s.strip_prefix("//?/").unwrap_or(&s).to_owned()
+}
+
 fn act(head: &str, receipt: &Path) -> Command {
     let root = crate::root();
     let local = root
@@ -21,7 +26,6 @@ fn act(head: &str, receipt: &Path) -> Command {
     } else {
         Command::new("act")
     };
-    let env = |path: &Path| path.to_string_lossy().replace('\\', "/");
     cmd.current_dir(&root)
         .args([
             "workflow_dispatch",
@@ -35,12 +39,15 @@ fn act(head: &str, receipt: &Path) -> Command {
         ])
         .args([
             "--env",
-            &format!("MIO_ROOT={}", env(&root)),
+            &format!("MIO_ROOT={}", bash_path(&root)),
             "--env",
             &format!("MIO_TEST_HEAD={head}"),
             "--env",
-            &format!("MIO_RECEIPT={}", env(receipt)),
+            &format!("MIO_RECEIPT={}", bash_path(receipt)),
         ]);
+    if let Ok(exe) = std::env::current_exe() {
+        cmd.args(["--env", &format!("MIO_XTASK={}", bash_path(&exe))]);
+    }
     for flag in ["--secret-file", "--env-file", "--var-file", "--input-file"] {
         cmd.arg(flag).arg(receipt.with_extension("unused"));
     }
@@ -260,5 +267,17 @@ mod tests {
         std::fs::write(&path, "def").unwrap();
         assert!(receipt_ok(&path, "abc").is_err());
         assert!(receipt_ok(&path, "def").is_ok());
+    }
+
+    #[test]
+    fn bash_path_normalizes_separators_and_verbatim_prefix() {
+        assert_eq!(
+            bash_path(Path::new(r"\\?\E:\Github\animeos\target\debug\xtask.exe")),
+            "E:/Github/animeos/target/debug/xtask.exe"
+        );
+        assert_eq!(
+            bash_path(Path::new(r"E:\Github\animeos")),
+            "E:/Github/animeos"
+        );
     }
 }

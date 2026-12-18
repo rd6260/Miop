@@ -210,7 +210,7 @@ fn image_test(_: &[String]) -> Result<(), String> {
         app_env()
     ))?;
     linux_root(&format!(
-        "test -f {BUILD_DIR}/mio-{VERSION}.img && test -f {BUILD_DIR}/mio-ventoy-{VERSION}.iso && \
+        "test -f {BUILD_DIR}/mio-{VERSION}.img && \
          for f in manifest.json vmlinuz initrd.img root.img root.chunks; do \
            test -f {BUILD_DIR}/update/$f || {{ echo \"missing release artifact: update/$f\" >&2; exit 1; }}; \
          done"
@@ -222,7 +222,7 @@ fn image_test(_: &[String]) -> Result<(), String> {
          wait $data_pid || rc=$?; cat /tmp/mio-test-data.log; \
          python3 image/test-update.py {BUILD_DIR}/mio-{VERSION}-test.img --jobs 2 || rc=$?; \
          python3 image/test-dev.py {BUILD_DIR}/mio-{VERSION}-test.img || rc=$?; \
-         python3 image/test-ventoy.py {BUILD_DIR}/mio-ventoy-{VERSION}-test.iso || rc=$?; exit $rc"
+         python3 image/test-ventoy.py {BUILD_DIR}/mio-{VERSION}-test.img || rc=$?; exit $rc"
     ))
 }
 

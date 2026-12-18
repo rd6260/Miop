@@ -97,7 +97,8 @@ impl SettingsState {
             | Item::NightSchedule
             | Item::NightFrom
             | Item::NightTo
-            | Item::UpdateChannel => Some(Outcome::Choose(item)),
+            | Item::UpdateChannel
+            | Item::ScrollOrientation => Some(Outcome::Choose(item)),
             Item::CheckUpdates => Some(Outcome::Action(Action::CheckExtensionUpdates)),
             Item::Update(button) => Some(Outcome::Action(Action::Update(UpdateAction::Button(
                 button,
@@ -115,6 +116,7 @@ impl SettingsState {
             Item::VpnScope => Some(Outcome::Action(Action::Vpn(VpnAction::Scope))),
             Item::VpnKillSwitch => Some(Outcome::Action(Action::Vpn(VpnAction::KillSwitch))),
             Item::VpnImport => Some(Outcome::Action(Action::Vpn(VpnAction::Import))),
+            Item::Pppoe => Some(Outcome::Action(Action::OpenPppoe)),
             Item::Output(i) => Some(Outcome::Output(i)),
             Item::PauseOnDisconnect => Some(Outcome::Action(Action::PauseOnDisconnect)),
             Item::Developer => Some(Outcome::Action(Action::DeveloperMode)),

@@ -285,8 +285,11 @@ def main():
             qemu.kill()
         qemu.wait()
 
+    def strip_kmsg(s):
+        return re.sub(r"(?<=[^\r\n])(?:\[\s*\d+\.\d+\](?:(?!MIO: )[^\r\n])*\r?\n)+", "", s)
+    clean = strip_kmsg(text)
     results = {}
-    for m in re.finditer(r"MIO: (\S+) ?(.*)", text):
+    for m in re.finditer(r"MIO: (\S+) ?(.*)", clean):
         results.setdefault(m.group(1), m.group(2).strip())
     failures = []
     if args.corrupt:
@@ -305,14 +308,13 @@ def main():
         if not ok:
             failures.append(name)
 
-    for line in re.findall(r"MIO: .*", text):
+    for line in re.findall(r"MIO: .*", clean):
         print("   ", line)
     check("booted to userspace", "BOOT_OK" in results)
     if args.sd:
         check("root found on the SD card (mmcblk0p2)", re.search(r"mmcblk0: p1 p2", text) is not None)
     check("root image copied to RAM", results.get("BOOT_MODE") == "ram", results.get("BOOT_MODE", ""))
-    login = re.split(r"\s*\[\s*\d+\.\d+\]", results.get("LOGIN", ""), maxsplit=1)[0].strip()
-    check("console login closed (login binary, PAM, root locked, session user)", login == "bin=ok pam=ok root=L session=mio", login)
+    check("console login closed (login binary, PAM, root locked, session user)", results.get("LOGIN") == "bin=ok pam=ok root=L session=mio", results.get("LOGIN", ""))
     check("device firmware installed (iwlwifi, i915)", "iwlwifi=ok i915=ok" in results.get("FIRMWARE", ""), results.get("FIRMWARE", ""))
     check("Bluetooth gamepads: HID modules, BlueZ input plugin and config", results.get("BTPAD") == "ok", results.get("BTPAD", ""))
     check("BitLocker: cryptsetup, dislocker-fuse and FUSE present", results.get("BITLOCKER") == "cryptsetup=ok dislocker=ok fuse=ok", results.get("BITLOCKER", ""))
@@ -326,9 +328,9 @@ def main():
     sb_on = "enabled" in results.get("SECUREBOOT", "").lower()
     check("secure boot off, as the test VM is set up", not sb_on, results.get("SECUREBOOT", ""))
     if not args.no_pull:
-        alive_after_pull = len(re.findall(r"MIO: ALIVE \d+ ", text[pulled_at:])) if pulled_at is not None else 0
+        alive_after_pull = len(re.findall(r"MIO: ALIVE \d+ ", strip_kmsg(text[pulled_at:]))) if pulled_at is not None else 0
         check("kept running after the stick was pulled", alive_after_pull >= 3, f"({alive_after_pull} ALIVE lines after unplug)")
-        check("stick really gone from the guest", re.search(r"ALIVE \d+ stick=no", text) is not None)
+        check("stick really gone from the guest", re.search(r"ALIVE \d+ stick=no", clean) is not None)
         check("no I/O errors after unplug", not re.search(r"I/O error|Buffer I/O|squashfs.*error", text, re.I))
     check("clean power-off", "TEST_DONE" in results and powered_off)
 

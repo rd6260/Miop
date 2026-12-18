@@ -51,6 +51,9 @@ fn booted_into_ram() -> bool {
 }
 
 pub fn updatable() -> bool {
+    if Path::new("/run/mio/ventoy").exists() {
+        return false;
+    }
     has_slot_b() || (by_label("root-a").is_some() && booted_into_ram())
 }
 
@@ -185,6 +188,35 @@ fn lock() -> Result<File> {
     Ok(f)
 }
 
+fn ensure_data_room(
+    need: u64,
+    have: u64,
+    mut read_free: impl FnMut() -> Option<u64>,
+    mut grow: impl FnMut(u64) -> Result<()>,
+) -> Result<()> {
+    let mut free = read_free().context("cannot read the free space on the stick")?;
+    for _ in 0..5 {
+        let short = (need + DATA_SPARE).saturating_sub(free + have);
+        if short == 0 {
+            return Ok(());
+        }
+        grow(short.max(1 << 20)).map_err(|e| {
+            eprintln!("mio: cannot grow the data partition: {e:#}");
+            no_room(short)
+        })?;
+        let after = read_free().unwrap_or(0);
+        if after <= free {
+            return Err(no_room((need + DATA_SPARE).saturating_sub(after + have)));
+        }
+        free = after;
+    }
+    let short = (need + DATA_SPARE).saturating_sub(free + have);
+    if short > 0 {
+        return Err(no_room(short));
+    }
+    Ok(())
+}
+
 impl Stick {
     pub fn find() -> Result<Self> {
         let booted = booted_root();
@@ -312,19 +344,7 @@ impl Stick {
             Some(f) => f.metadata()?.blocks() * 512,
             None => 0,
         };
-        let free = data_free().context("cannot read the free space on the stick")?;
-        let short = (need + DATA_SPARE).saturating_sub(free + have);
-        if short > 0 {
-            self.grow_data(short).map_err(|e| {
-                eprintln!("mio: cannot grow the data partition: {e:#}");
-                no_room(short)
-            })?;
-            let free = data_free().unwrap_or(0);
-            let short = (need + DATA_SPARE).saturating_sub(free + have);
-            if short > 0 {
-                return Err(no_room(short));
-            }
-        }
+        ensure_data_room(need, have, data_free, |more| self.grow_data(more))?;
         let f = open_private_file(Path::new(STAGED), true, true)
             .with_context(|| format!("cannot create {STAGED}"))?;
         f.set_len(need)?;
@@ -536,5 +556,44 @@ mod tests {
             open_private_file(&image, false, false).unwrap_err().kind(),
             io::ErrorKind::PermissionDenied
         );
+    }
+
+    #[test]
+    fn ensure_data_room_retries_past_filesystem_metadata_overhead() {
+        let free = std::cell::Cell::new(25 << 20);
+        let mut calls = Vec::new();
+        ensure_data_room(
+            368 << 20,
+            0,
+            || Some(free.get()),
+            |more| {
+                calls.push(more);
+                // Simulate ~7% ext4 metadata overhead on newly added partition space.
+                free.set(free.get() + more - (more * 7 / 100));
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert!(
+            calls.len() >= 2,
+            "expected retry after ext4 overhead: {calls:?}"
+        );
+        assert!(free.get() >= (368 << 20) + DATA_SPARE);
+    }
+
+    #[test]
+    fn ensure_data_room_stops_when_growth_adds_no_free_space() {
+        let mut calls = 0;
+        let err = ensure_data_room(
+            368 << 20,
+            0,
+            || Some(25 << 20),
+            |_| {
+                calls += 1;
+                Ok(())
+            },
+        );
+        assert!(err.is_err());
+        assert_eq!(calls, 1);
     }
 }

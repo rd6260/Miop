@@ -77,13 +77,13 @@ fn open_stick_store(mount: &Path) -> Opened {
         return in_memory(DataState::Failed);
     }
     let Some(mut stick) = Stick::find(mount) else {
-        if mio_util::block::booted_from_ventoy() {
-            eprintln!("mio: Ventoy started Mio without a data file, so nothing is saved");
-            return in_memory(DataState::NoDataFile);
-        }
         if Stick::boot().is_none() {
             eprintln!("mio: the stick is gone, so nothing is saved");
             return in_memory(DataState::Removed);
+        }
+        if mio_system::stick::is_ventoy() && mio_system::stick::running_from_stick() {
+            eprintln!("mio: running from the Ventoy stick, so nothing is saved");
+            return in_memory(DataState::Ventoy);
         }
         eprintln!("mio: no data partition on the stick, so nothing is saved");
         return in_memory(DataState::NoRoom);

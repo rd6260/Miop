@@ -24,8 +24,22 @@ pub(super) fn is_stick_data(dev: &BlockDev, data_uuid: Option<&str>) -> bool {
         .is_some_and(|(actual, expected)| actual.eq_ignore_ascii_case(expected))
 }
 
+fn ventoy_disk() -> Option<String> {
+    let text = std::fs::read_to_string("/run/mio/ventoy").ok()?;
+    let disk = text.lines().find_map(|l| l.strip_prefix("DISK="))?.trim();
+    (!disk.is_empty()).then(|| disk.to_owned())
+}
+
 fn is_app_partition(dev: &BlockDev, boot_disk: Option<&str>, data_uuid: Option<&str>) -> bool {
     if is_stick_data(dev, data_uuid) || dev.mountpoints.iter().any(|m| m == IMG_MOUNT) {
+        return true;
+    }
+    if dev
+        .label
+        .as_deref()
+        .is_some_and(|l| l.eq_ignore_ascii_case("VTOYEFI"))
+        && ventoy_disk().is_some_and(|disk| disk == dev.disk)
+    {
         return true;
     }
     if boot_disk != Some(dev.disk.as_str()) {
@@ -47,13 +61,7 @@ fn is_app_partition(dev: &BlockDev, boot_disk: Option<&str>, data_uuid: Option<&
             .partlabel
             .as_deref()
             .is_some_and(|l| l.eq_ignore_ascii_case("ESP"));
-    // Started from Ventoy, the boot disk is the Ventoy stick: its own boot partition is not a library drive. The
-    // partition holding the ISOs is, so videos kept next to them show up.
-    let ventoy_efi = dev
-        .label
-        .as_deref()
-        .is_some_and(|l| l.eq_ignore_ascii_case("VTOYEFI"));
-    root_slot || data || esp || ventoy_efi
+    root_slot || data || esp
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -407,23 +415,6 @@ mod tests {
             .map(|(d, _)| d.name.as_str())
             .collect();
         assert_eq!(picked, ["sdz1"]);
-    }
-
-    #[test]
-    fn a_ventoy_stick_shows_its_iso_partition_but_not_its_boot_partition() {
-        let mut isos = dev("sdb1", Some("exfat"), "sdb");
-        isos.label = Some("Ventoy".into());
-        let mut boot = dev("sdb2", Some("vfat"), "sdb");
-        boot.label = Some("VTOYEFI".into());
-        let mut data = dev("dm-1", Some("ext4"), "dm-1");
-        data.uuid = Some("16f9a076-32ee-4e0d-9815-71c7e06ac301".into());
-        let uuid = data.uuid.clone();
-        let devs = [isos, boot, data];
-        let picked: Vec<_> = mountable(&devs, Some("sdb"), uuid.as_deref())
-            .into_iter()
-            .map(|(d, _)| d.name.as_str())
-            .collect();
-        assert_eq!(picked, ["sdb1"]);
     }
 
     #[test]

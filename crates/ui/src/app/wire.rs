@@ -13,6 +13,7 @@ use super::libmenu;
 use super::listui;
 use super::onboardingui;
 use super::picker;
+use super::pppoeui;
 use super::releases;
 use super::sharesui;
 use super::sheets;
@@ -34,6 +35,7 @@ pub(super) fn wire_callbacks(ui: &AppWindow) {
     hostsui::wire(ui);
     sharesui::wire(ui);
     eapui::wire(ui);
+    pppoeui::wire(ui);
     bitlockerui::wire(ui);
     super::bluetooth::entry::wire(ui);
     sheets::wire(ui);

@@ -24,7 +24,11 @@ jobs:
           set -euo pipefail
           cd "$MIO_ROOT"
           test "$(git rev-parse HEAD)" = "$MIO_TEST_HEAD"
-          cargo x flasher --check
+          if [ -n "${MIO_XTASK:-}" ]; then
+            "$MIO_XTASK" flasher --check
+          else
+            cargo x flasher --check
+          fi
           test "$(git rev-parse HEAD)" = "$MIO_TEST_HEAD"
 
       - name: Test OS image in QEMU and verify release artifacts
@@ -33,7 +37,11 @@ jobs:
           set -euo pipefail
           cd "$MIO_ROOT"
           test "$(git rev-parse HEAD)" = "$MIO_TEST_HEAD"
-          cargo x image-test
+          if [ -n "${MIO_XTASK:-}" ]; then
+            "$MIO_XTASK" image-test
+          else
+            cargo x image-test
+          fi
           test "$(git rev-parse HEAD)" = "$MIO_TEST_HEAD"
 
       - name: Test Linux workspace in release mode
@@ -42,7 +50,11 @@ jobs:
           set -euo pipefail
           cd "$MIO_ROOT"
           test "$(git rev-parse HEAD)" = "$MIO_TEST_HEAD"
-          cargo x release linux-tests
+          if [ -n "${MIO_XTASK:-}" ]; then
+            "$MIO_XTASK" release linux-tests
+          else
+            cargo x release linux-tests
+          fi
           test "$(git rev-parse HEAD)" = "$MIO_TEST_HEAD"
 
       - name: Test host workspace in release mode

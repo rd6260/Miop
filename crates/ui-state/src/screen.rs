@@ -104,6 +104,7 @@ pub enum Action {
     DeleteProfile,
     RescanWifi,
     JoinHiddenNetwork,
+    OpenPppoe,
     OpenLicences,
     ClearCache,
     ForgetNetwork,

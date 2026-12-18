@@ -69,6 +69,7 @@ mod onboardingui;
 mod picker;
 mod playback;
 mod playerui;
+mod pppoeui;
 mod preview;
 mod profilesui;
 mod releases;
@@ -502,6 +503,8 @@ pub struct App {
     video_sync_fixed: bool,
     prefs_timer: Timer,
     stick: Option<Stick>,
+    stick_attached: Arc<std::sync::atomic::AtomicBool>,
+    stick_return: Option<mio_system::stick::ReturnWatcher>,
     data: DataState,
     unbound: bool,
     sound: sound::Sound,
@@ -526,6 +529,7 @@ pub struct App {
     ext: extensionsui::ExtState,
     shares: sharesui::SharesUi,
     eap: eapui::EapUi,
+    pppoe: pppoeui::PppoeUi,
     bitlocker: bitlockerui::BitlockerUi,
     aliases: Arc<mio_store::AliasStore>,
     accounts: accountsui::AccountsState,
@@ -1879,6 +1883,7 @@ impl App {
             | Action::DeleteProfile
             | Action::RescanWifi
             | Action::JoinHiddenNetwork
+            | Action::OpenPppoe
             | Action::OpenLicences
             | Action::ClearCache
             | Action::ForgetNetwork
@@ -1924,8 +1929,13 @@ impl App {
         self.clock_tick();
         self.refresh_net_status();
         self.bt_resumed();
+        self.reconcile_stick_on_resume();
+        self.drives_changed();
         slint::Timer::single_shot(Duration::from_secs(2), || {
-            with_app(App::battery_changed);
+            with_app(|app| {
+                app.battery_changed();
+                app.recheck_stick_return();
+            });
         });
     }
 
