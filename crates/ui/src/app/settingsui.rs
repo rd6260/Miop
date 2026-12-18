@@ -96,6 +96,9 @@ impl App {
             self.update_channel_changed();
         }
         self.sync_settings();
+        if self.screen == super::Screen::Onboarding {
+            self.show_screen();
+        }
     }
 
     pub(super) fn apply_look(&mut self) {
@@ -345,6 +348,9 @@ impl App {
     pub(super) fn sync_settings(&mut self) {
         let Some(ui) = self.ui() else { return };
         let layout = self.layout_name();
+        let profile = self
+            .profile_name()
+            .map(|(name, lock)| (name.to_owned(), lock));
         let screen_info = self.screen_info();
         let wifi_note = if let Some(error) = &self.net.list.error {
             error.clone()
@@ -428,6 +434,7 @@ impl App {
                 .list
                 .get(mio_accounts::Provider::Mal)
                 .is_some(),
+            profile: profile.as_ref().map(|(name, lock)| (name.as_str(), *lock)),
         };
         let page = self.settings.page(&view);
         let key_stop = if self.settings.in_page {

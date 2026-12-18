@@ -660,7 +660,7 @@ impl App {
     pub(crate) fn action_order(&self, show: Option<i64>, local: bool) -> Vec<usize> {
         let account = show.is_some() && !self.list_accounts().is_empty();
         let mut order = Vec::new();
-        if local {
+        if local || show.is_some_and(|id| self.preview_next(id).is_some()) {
             order.push(0);
         }
         if local || account {
@@ -794,6 +794,13 @@ impl App {
                     }
                 }
             }
+            0 => {
+                if let Some(id) = preview
+                    && let Some((episode, _)) = self.preview_next(id)
+                {
+                    self.play_show_episode(id, episode);
+                }
+            }
             1 => match target {
                 Some(target) if !self.list_accounts().is_empty() => self.open_list_menu(target),
                 _ if self.screen == Screen::Series => {
@@ -908,11 +915,15 @@ impl App {
         }
         let action = match tab {
             0 => match self.preview_id() {
-                Some(id) if self.has_sources() => Some(Action::Find {
-                    show: id,
-                    episode: index as u32 + 1,
-                    auto: true,
-                }),
+                Some(id)
+                    if self.has_sources() || self.torrent_episode_known(id, index as u32 + 1) =>
+                {
+                    Some(Action::Find {
+                        show: id,
+                        episode: index as u32 + 1,
+                        auto: true,
+                    })
+                }
                 Some(_) => None,
                 None => self
                     .series

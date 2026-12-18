@@ -90,6 +90,9 @@ impl App {
         if self.onboarding == Some(Step::Layout) && self.screen == Screen::Keyboard {
             return Some(TextField::plain(&self.choices.kb_test));
         }
+        if let Some(field) = self.profile_field() {
+            return Some(field);
+        }
         match self.screen {
             Screen::Home | Screen::Search if self.search.typing => Some(TextField::plain(query)),
             Screen::Timezone if self.timezone_searching() => {

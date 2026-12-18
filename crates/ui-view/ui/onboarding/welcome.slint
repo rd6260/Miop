@@ -50,7 +50,7 @@ export component WelcomeStep inherits Rectangle {
                     width: label.preferred-width + icon-box.width + 10px + 88px;
                     height: root.compact ? 52px : 60px;
                     border-radius: 12px;
-                    background: start-area.pressed ? Theme.paper.darker(0.12) : Theme.paper;
+                    background: start-area.pressed ? Theme.paper.darker(0.12) : start-area.has-hover ? Theme.paper.darker(0.06) : Theme.paper;
                     HorizontalLayout {
                         alignment: center;
                         spacing: 10px;
@@ -111,12 +111,12 @@ export component WelcomeStep inherits Rectangle {
                     width: change.preferred-width;
                     change := Text {
                         text: @tr("Change");
-                        color: Theme.accent;
+                        color: change-area.has-hover ? Theme.accent.brighter(0.2) : Theme.accent;
                         font-size: Theme.font;
                         font-weight: 600;
                         vertical-alignment: center;
                     }
-                    TouchArea {
+                    change-area := TouchArea {
                         x: -10px;
                         y: (parent.height - self.height) / 2;
                         width: parent.width + 20px;

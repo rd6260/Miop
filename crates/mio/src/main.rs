@@ -9,29 +9,35 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use anyhow::Context;
 use mio_player::PlayerConfig;
 use mio_store::machine_id::{legacy_machine_id, machine_id, read_hardware_ids};
-use mio_store::{CommonCache, FileStore, MemoryStore, Store, derive, load_or_create_salt, rekey};
+use mio_store::profiles::Profiles;
+use mio_store::{
+    CommonCache, FileStore, MemoryStore, SplitStore, Store, derive, load_or_create_salt, rekey,
+    stick_keys,
+};
 use mio_system::stick::Stick;
 use mio_ui::{DataState, Deps};
 
-fn open_folder_store(dir: &Path) -> Arc<dyn Store> {
-    match FileStore::open_plain(dir) {
-        Ok(store) => {
-            store.set_on_detach(mio_ui::refresh);
-            Arc::new(store)
-        }
-        Err(e) => {
-            eprintln!("mio: cannot open the store in {}: {e:#}", dir.display());
-            Arc::new(MemoryStore::new())
-        }
-    }
-}
-
-type Opened = (Arc<dyn Store>, DataState, Option<Stick>, bool);
+type Opened = (
+    Arc<SplitStore>,
+    DataState,
+    Option<Stick>,
+    bool,
+    Option<Profiles>,
+);
 
 const LEGACY_DATA: &str = "animeos";
 const SHARED_DATA: &str = "shared";
+const LAYOUT_FILE: &str = "layout";
+/// Data kept before profiles is not carried over: Mio starts fresh once.
+const LAYOUT: &str = "profiles";
+
+fn in_memory(state: DataState) -> Opened {
+    let split = SplitStore::new(Arc::new(MemoryStore::new()), Arc::new(MemoryStore::new()));
+    (Arc::new(split), state, None, false, None)
+}
 
 fn drop_legacy_data(mount: &Path) {
     let legacy = mount.join(LEGACY_DATA);
@@ -44,33 +50,50 @@ fn drop_legacy_data(mount: &Path) {
     });
 }
 
+/// Removes data from before profiles, once, keeping the install salt and the metadata cache.
+fn start_fresh(root: &Path, old: &[&str]) -> anyhow::Result<()> {
+    let marker = root.join(LAYOUT_FILE);
+    if std::fs::read_to_string(&marker).is_ok_and(|v| v.trim() == LAYOUT) {
+        return Ok(());
+    }
+    for name in old {
+        let path = root.join(name);
+        let removed = if path.is_dir() {
+            std::fs::remove_dir_all(&path)
+        } else {
+            std::fs::remove_file(&path)
+        };
+        match removed {
+            Ok(()) => eprintln!("mio: removed {} from before profiles", path.display()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e).with_context(|| format!("removing {}", path.display())),
+        }
+    }
+    mio_store::crypt::write_atomic(&marker, LAYOUT.as_bytes())
+}
+
 fn open_stick_store(mount: &Path) -> Opened {
-    let ram = |state| {
-        (
-            Arc::new(MemoryStore::new()) as Arc<dyn Store>,
-            state,
-            None,
-            false,
-        )
-    };
     if Path::new("/run/mio/data-failed").exists() {
-        return ram(DataState::Failed);
+        return in_memory(DataState::Failed);
     }
     let Some(mut stick) = Stick::find(mount) else {
+        if mio_util::block::booted_from_ventoy() {
+            eprintln!("mio: Ventoy started Mio without a data file, so nothing is saved");
+            return in_memory(DataState::NoDataFile);
+        }
         if Stick::boot().is_none() {
             eprintln!("mio: the stick is gone, so nothing is saved");
-            return ram(DataState::Removed);
+            return in_memory(DataState::Removed);
         }
         eprintln!("mio: no data partition on the stick, so nothing is saved");
-        return ram(DataState::NoRoom);
+        return in_memory(DataState::NoRoom);
     };
     let root = mount.join("mio");
     let ids = read_hardware_ids();
     let machine = machine_id(&ids);
-    let mut common = None;
-    let opened = (|| -> anyhow::Result<FileStore> {
+    let opened = (|| -> anyhow::Result<(FileStore, FileStore)> {
         let salt = load_or_create_salt(&root.join("install-salt"))?;
-        common = Some(CommonCache::new(&root.join(SHARED_DATA), &salt));
+        start_fresh(&root, &["machines", "credentials", "stick", "profiles"])?;
         stick.id = Some(salt.to_vec());
         if machine.is_none() {
             eprintln!(
@@ -80,54 +103,83 @@ fn open_stick_store(mount: &Path) -> Opened {
         let keys = derive(machine.as_ref(), &salt);
         let machines = root.join("machines");
         let dir = machines.join(&keys.dir_name);
-        let credentials = root.join("credentials").join(&keys.dir_name);
-        let legacy_profile = legacy_machine_id(&ids).and_then(|legacy| {
+        let legacy = legacy_machine_id(&ids).and_then(|legacy| {
             let old = derive(Some(&legacy), &salt);
             let old_dir = machines.join(&old.dir_name);
             (old_dir != dir && old_dir.is_dir()).then_some((old_dir, old))
         });
-        if let Some((old_dir, old)) = &legacy_profile
-            && !dir.exists()
-            && !credentials.exists()
-        {
-            match rekey(old_dir, old, &dir, &keys) {
-                Ok(()) => eprintln!("mio: moved this machine's data to its new folder"),
+        let machine_store = match legacy {
+            Some((old_dir, old)) if !dir.exists() => match rekey(&old_dir, &old, &dir, &keys) {
+                Ok(()) => {
+                    eprintln!("mio: moved this machine's data to its new folder");
+                    FileStore::open(&dir, &keys)?
+                }
                 Err(e) => {
                     eprintln!("mio: cannot move this machine's data, so it stays as it was: {e:#}");
-                    return FileStore::open(old_dir, old);
+                    FileStore::open(&old_dir, &old)?
                 }
-            }
-        }
-        let store = FileStore::open_profile(&dir, &keys, credentials)?;
-        if let Some((old_dir, old)) = legacy_profile
-            && let Err(e) = FileStore::retire_legacy_credentials(&old_dir, &old)
-        {
-            eprintln!("mio: cannot retire the old profile's credentials: {e:#}");
-        }
-        Ok(store)
+            },
+            _ => FileStore::open(&dir, &keys)?,
+        };
+        let stick_store = FileStore::open(&root.join("stick"), &stick_keys(&salt))?;
+        stick_store.share_with(CommonCache::new(&root.join(SHARED_DATA), &salt));
+        Ok((stick_store, machine_store))
     })();
     match opened {
-        Ok(store) => {
+        Ok((stick_store, machine_store)) => {
             drop_legacy_data(mount);
-            if let Some(common) = common {
-                store.share_with(common);
-            }
-            store.set_on_detach(mio_ui::refresh);
+            machine_store.set_on_detach(mio_ui::refresh);
+            let split = SplitStore::new(Arc::new(stick_store), Arc::new(machine_store));
+            let profiles = Profiles::new(&root.join("profiles"));
+            profiles.tidy();
             (
-                Arc::new(store),
+                Arc::new(split),
                 DataState::Stick,
                 Some(stick),
                 machine.is_none(),
+                Some(profiles),
             )
         }
         Err(e) if !stick.is_present() => {
             eprintln!("mio: the stick is gone, so nothing is saved: {e:#}");
             stick.cleanup();
-            ram(DataState::Removed)
+            in_memory(DataState::Removed)
         }
         Err(e) => {
             eprintln!("mio: cannot open the saved data on the stick: {e:#}");
-            ram(DataState::Failed)
+            in_memory(DataState::Failed)
+        }
+    }
+}
+
+fn open_folder_store(dir: &Path) -> Opened {
+    let opened = (|| -> anyhow::Result<(FileStore, FileStore)> {
+        std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+        start_fresh(
+            dir,
+            &["store.json", "cache", "stick", "machine", "profiles"],
+        )?;
+        Ok((
+            FileStore::open_plain(&dir.join("stick"))?,
+            FileStore::open_plain(&dir.join("machine"))?,
+        ))
+    })();
+    match opened {
+        Ok((stick, machine)) => {
+            machine.set_on_detach(mio_ui::refresh);
+            let profiles = Profiles::new(&dir.join("profiles"));
+            profiles.tidy();
+            (
+                Arc::new(SplitStore::new(Arc::new(stick), Arc::new(machine))),
+                DataState::Desktop,
+                None,
+                false,
+                Some(profiles),
+            )
+        }
+        Err(e) => {
+            eprintln!("mio: cannot open the store in {}: {e:#}", dir.display());
+            in_memory(DataState::Desktop)
         }
     }
 }
@@ -138,8 +190,7 @@ fn open_store(args: &args::Args) -> Opened {
     {
         return open_stick_store(&mount);
     }
-    let dir = args::data_dir(args.data.clone());
-    (open_folder_store(&dir), DataState::Desktop, None, false)
+    open_folder_store(&args::data_dir(args.data.clone()))
 }
 
 #[cfg(unix)]
@@ -238,7 +289,8 @@ fn main() -> ExitCode {
     #[cfg(unix)]
     catch_stop_signals();
     let args = args::parse(raw);
-    let (store, data, stick, unbound) = open_store(&args);
+    let (split, data, stick, unbound, profiles) = open_store(&args);
+    let store: Arc<dyn Store> = split.clone();
     #[cfg(unix)]
     flush_on_stop(store.clone());
     let exit_store = store.clone();
@@ -274,6 +326,8 @@ fn main() -> ExitCode {
         stick,
         data,
         unbound,
+        split,
+        profiles,
     };
     let selftest_input = args.selftest.then(|| args.input.clone()).flatten();
     let ran = mio_ui::run(deps, |remote| {

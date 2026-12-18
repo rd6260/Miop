@@ -80,10 +80,12 @@ jobs:
         id: files
         env:
           IMG: ${{ steps.build.outputs.image }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p release
           xz -T0 -6 -c "$IMG" > "release/$(basename "$IMG").xz"
           rm -f -- "$IMG"
+          mv "$(dirname "$IMG")/mio-ventoy-$VERSION.iso" release/
           for f in manifest.json vmlinuz initrd.img root.img root.chunks; do
             mv "$WORK/out/update/$f" release/
           done
@@ -100,6 +102,7 @@ jobs:
         with:
           files: |
             release/*.img.xz
+            release/mio-ventoy-*.iso
             release/SHA256SUMS
             release/manifest.json
             release/vmlinuz

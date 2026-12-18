@@ -235,7 +235,11 @@ impl App {
         ) {
             eprintln!("mio: media keys unavailable: {e:#}");
         }
+        // Started from Ventoy, the stick stays in for the whole session: its data is a persistence file Mio cannot
+        // follow out and back in, so there is nothing to watch.
+        let ventoy = mio_util::block::booted_from_ventoy();
         if self.data == DataState::Stick
+            && !ventoy
             && let Some(stick) = self.stick.clone()
             && let Err(e) = stick.watch(|| post(App::stick_removed))
         {
@@ -252,6 +256,7 @@ impl App {
         }
         let back = |back| post(move |app| app.stick_returned(back));
         let watched = match &self.stick {
+            _ if ventoy => Ok(()),
             Some(stick) => stick.watch_return(back),
             None if matches!(self.data, DataState::Removed | DataState::NoRoom) => {
                 mio_system::stick::watch_return_at(
@@ -286,15 +291,12 @@ impl App {
         }
         self.refresh_net_status();
         self.guess_timezone_once();
-        let onboarded = self
-            .store
-            .setting(onboarding::ONBOARDED)
-            .ok()
-            .flatten()
-            .is_some()
-            || std::env::var_os("MIO_SKIP_ONBOARDING").is_some();
+        if std::env::var_os("MIO_SKIP_ONBOARDING").is_some() {
+            self.sign_in_default();
+            return;
+        }
         let saved = self.store.setting(onboarding::STEP).ok().flatten();
-        if let Some(step) = onboarding::start_step(onboarded, saved.as_deref()) {
+        if let Some(step) = onboarding::start_step(self.plan(), saved.as_deref()) {
             self.begin_onboarding(step);
         }
     }
@@ -1107,6 +1109,26 @@ impl App {
         cfg!(target_os = "linux") && !self.net.wired
     }
 
+    /// What is left to set up: this PC, the signed-in profile and the stick each remember theirs.
+    pub(super) fn plan(&self) -> onboarding::Plan {
+        let missing = |name: &str| self.store.setting(name).ok().flatten().is_none();
+        let machine = missing(onboarding::ONBOARDED);
+        let kept = self.profile.kept();
+        let signed_in = self.profile.current.is_some();
+        onboarding::Plan {
+            machine,
+            profile: if kept {
+                signed_in && missing(onboarding::PROFILE_ONBOARDED)
+            } else {
+                machine
+            },
+            stick: missing(onboarding::STICK_ONBOARDED),
+            wifi: self.wifi_needed(),
+            profiles: kept,
+            signed_in,
+        }
+    }
+
     pub(super) fn remember_step(&self, step: Option<Step>) {
         let name = step.map_or("done", onboarding::saved_name);
         let _ = self.store.set_setting(onboarding::STEP, name);
@@ -1120,6 +1142,7 @@ impl App {
                 self.screen = Screen::Onboarding;
                 self.show_screen();
             }
+            Step::Profile => self.begin_profile_step(),
             Step::Layout => {
                 self.reset_keyboard_search();
                 self.screen = Screen::Keyboard;
@@ -1152,7 +1175,7 @@ impl App {
         if step == Step::Wifi {
             self.leave_wifi();
         }
-        match onboarding::next(step, self.wifi_needed()) {
+        match onboarding::next(step, self.plan()) {
             Some(next) => {
                 self.remember_step(Some(next));
                 self.begin_onboarding(next);
@@ -1165,6 +1188,10 @@ impl App {
         self.leave_wifi();
         self.onboarding = None;
         let _ = self.store.set_setting(onboarding::ONBOARDED, "1");
+        let _ = self.store.set_setting(onboarding::STICK_ONBOARDED, "1");
+        if self.profile.current.is_some() {
+            let _ = self.store.set_setting(onboarding::PROFILE_ONBOARDED, "1");
+        }
         let _ = self.store.remove_setting(onboarding::STEP);
         self.screen = Screen::Home;
         self.rebuild_home();
@@ -1201,6 +1228,10 @@ impl App {
             }
             Action::ConfirmRemoteControl => self.set_control(true, true),
             Action::ForgetDevice => self.forget_device(),
+            Action::RenameProfile => self.rename_profile(),
+            Action::ChangeProfileLock => self.change_profile_lock(),
+            Action::SwitchProfile => self.switch_profile(),
+            Action::DeleteProfile => self.delete_profile(),
             Action::JoinHiddenNetwork => self.join_hidden(),
             Action::Vpn(action) => self.vpn_action(action),
             Action::OpenLicences => {

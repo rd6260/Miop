@@ -434,7 +434,7 @@ export component SeriesScreen inherits Rectangle {
             height: 52px;
             spacing: 12px;
             alignment: start;
-            if root.data.local: Button {
+            if root.data.primary != "": Button {
                 text: root.data.primary;
                 icon: Icons.play;
                 kind: "primary";

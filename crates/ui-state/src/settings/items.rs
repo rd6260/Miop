@@ -47,7 +47,7 @@ impl Category {
             Category::Network => "Network",
             Category::Torrents => "Torrents",
             Category::Extensions => "Extensions",
-            Category::Accounts => "Accounts",
+            Category::Accounts => "Profile & accounts",
             Category::Storage => "Storage & stick",
             Category::Input => "Input & gamepad",
             Category::Updates => "Updates",
@@ -115,6 +115,10 @@ pub enum Item {
     Data,
     Eject,
     Forget,
+    ProfileName,
+    ProfileLock,
+    ProfileSwitch,
+    ProfileDelete,
     Version,
     Screen,
     Model,
@@ -298,6 +302,8 @@ pub struct SettingsView<'a> {
     pub pads: &'a crate::bluetooth::PadsView,
     pub pad_page: Option<&'a PadPage>,
     pub mal: bool,
+    /// The signed-in profile's name and how it is locked.
+    pub profile: Option<(&'a str, &'a str)>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

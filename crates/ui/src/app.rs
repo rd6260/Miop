@@ -70,6 +70,7 @@ mod picker;
 mod playback;
 mod playerui;
 mod preview;
+mod profilesui;
 mod releases;
 mod scan;
 mod schedule;
@@ -119,6 +120,10 @@ pub struct Deps {
     pub stick: Option<Stick>,
     pub data: DataState,
     pub unbound: bool,
+    /// The same store as `store`, to put the signed-in profile in place.
+    pub split: Arc<mio_store::SplitStore>,
+    /// Where profiles are kept, if they can be.
+    pub profiles: Option<mio_store::profiles::Profiles>,
 }
 
 pub fn refresh() {
@@ -504,6 +509,7 @@ pub struct App {
     btstate: bluetooth::BtState,
     onboarding: Option<onboarding::Step>,
     setup: onboardingui::Setup,
+    profile: profilesui::ProfileUi,
     ejecting: bool,
     stick_back_waiting: bool,
     deleted: Option<mio_store::torrent_history::Removed>,
@@ -1165,7 +1171,11 @@ impl App {
         };
 
         ui.set_osk_visible(
-            typing_osk || self.layout_osk() || self.sources_osk() || self.files_osk(),
+            typing_osk
+                || self.layout_osk()
+                || self.sources_osk()
+                || self.profile_osk()
+                || self.files_osk(),
         );
         ui.set_osk_layout(self.current_layout_code().into());
         self.retime_torrents();
@@ -1545,6 +1555,10 @@ impl App {
                 self.sources_osk_typed(input);
                 return;
             }
+            if self.profile_osk() {
+                self.profile_osk_typed(input);
+                return;
+            }
             if self.files_osk() {
                 self.input_files_search(input);
                 return;
@@ -1597,6 +1611,10 @@ impl App {
         }
         if self.sources_osk() {
             self.close_sources_osk();
+            return;
+        }
+        if self.profile_osk() {
+            self.close_profile_osk();
             return;
         }
         if self.choices.kb_osk {
@@ -1786,8 +1804,13 @@ impl App {
             Action::Find {
                 show,
                 episode,
-                auto,
-            } => self.open_find(show, episode, auto),
+                auto: true,
+            } => self.play_show_episode(show, episode),
+            Action::Find {
+                show,
+                episode,
+                auto: false,
+            } => self.open_find(show, episode, false),
             Action::PickTorrent(path) => self.torrent_file_picked(path),
             Action::PlayTorrent(path) => self.play_torrent_file(path),
             Action::PickKey(path) => self.share_key_picked(path),
@@ -1850,6 +1873,10 @@ impl App {
             | Action::ListUndo
             | Action::ConfirmRemoteControl
             | Action::ForgetDevice
+            | Action::RenameProfile
+            | Action::ChangeProfileLock
+            | Action::SwitchProfile
+            | Action::DeleteProfile
             | Action::RescanWifi
             | Action::JoinHiddenNetwork
             | Action::OpenLicences

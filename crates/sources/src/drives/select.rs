@@ -47,7 +47,13 @@ fn is_app_partition(dev: &BlockDev, boot_disk: Option<&str>, data_uuid: Option<&
             .partlabel
             .as_deref()
             .is_some_and(|l| l.eq_ignore_ascii_case("ESP"));
-    root_slot || data || esp
+    // Started from Ventoy, the boot disk is the Ventoy stick: its own boot partition is not a library drive. The
+    // partition holding the ISOs is, so videos kept next to them show up.
+    let ventoy_efi = dev
+        .label
+        .as_deref()
+        .is_some_and(|l| l.eq_ignore_ascii_case("VTOYEFI"));
+    root_slot || data || esp || ventoy_efi
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -401,6 +407,23 @@ mod tests {
             .map(|(d, _)| d.name.as_str())
             .collect();
         assert_eq!(picked, ["sdz1"]);
+    }
+
+    #[test]
+    fn a_ventoy_stick_shows_its_iso_partition_but_not_its_boot_partition() {
+        let mut isos = dev("sdb1", Some("exfat"), "sdb");
+        isos.label = Some("Ventoy".into());
+        let mut boot = dev("sdb2", Some("vfat"), "sdb");
+        boot.label = Some("VTOYEFI".into());
+        let mut data = dev("dm-1", Some("ext4"), "dm-1");
+        data.uuid = Some("16f9a076-32ee-4e0d-9815-71c7e06ac301".into());
+        let uuid = data.uuid.clone();
+        let devs = [isos, boot, data];
+        let picked: Vec<_> = mountable(&devs, Some("sdb"), uuid.as_deref())
+            .into_iter()
+            .map(|(d, _)| d.name.as_str())
+            .collect();
+        assert_eq!(picked, ["sdb1"]);
     }
 
     #[test]

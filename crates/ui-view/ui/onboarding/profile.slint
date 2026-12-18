@@ -1,0 +1,163 @@
+import { Theme, Focus } from "../theme.slint";
+import { FocusRing } from "../components/focus-ring.slint";
+import { SettingsRowData } from "../settings/parts.slint";
+import { OnboardingFrame, ChoiceList, StepNav } from "frame.slint";
+
+// Picks, unlocks or makes a profile. Stages: 0 the list, 1 unlock, 2 name, 3 lock, 4 secret,
+// 5 the secret again.
+export component ProfileStep inherits OnboardingFrame {
+    in property <int> stage;
+    in property <string> title;
+    in property <string> sub;
+    in property <[SettingsRowData]> rows;
+    in property <string> value;
+    in property <string> hint;
+    in property <bool> pin;
+    in property <string> error;
+    in property <bool> busy;
+    in property <string> next;
+    in property <bool> skip;
+    in property <bool> can-back;
+    in property <bool> osk;
+    in property <int> stop: -1;
+    in property <int> nav-stop: -1;
+    callback stop-picked(int);
+    callback field-clicked();
+    callback back-clicked();
+    callback skip-clicked();
+    callback next-clicked();
+    private property <bool> listing: root.stage == 0 || root.stage == 3;
+    private property <bool> typing: !root.listing;
+    private property <bool> field-focused: root.typing && root.stop == 0;
+    private property <length> sub-h: root.sub == "" ? 0px : 48px;
+    private property <length> body-h: root.listing ? min(root.rows.length, root.osk ? 2 : 4) * 64px : 64px;
+    raised: root.osk;
+    panel-height: 40.5px + root.sub-h + 20px + root.body-h + 34px + 26px + 52px + 73.6px;
+    Text {
+        text: root.title;
+        color: Theme.text;
+        font-size: Theme.font-title;
+        font-weight: 700;
+        height: 40.5px;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    if root.sub != "": Text {
+        height: root.sub-h;
+        text: root.sub;
+        color: Theme.dim;
+        font-size: Theme.font-small;
+        wrap: word-wrap;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        height: 20px;
+    }
+    if root.listing: ChoiceList {
+        rows: root.rows;
+        selected: root.stop < root.rows.length ? root.stop : -1;
+        max-rows: root.osk ? 2 : 4;
+        picked(i) => {
+            root.stop-picked(i);
+        }
+    }
+    if root.typing && root.pin: HorizontalLayout {
+        height: 64px;
+        alignment: center;
+        spacing: 14px;
+        for i in [0, 1, 2, 3]: Rectangle {
+            width: 56px;
+            border-radius: 12px;
+            background: Theme.surface-2;
+            border-width: root.field-focused && i == root.value.character-count ? 2px : 1px;
+            border-color: root.error != "" ? Theme.danger : root.field-focused && i == root.value.character-count ? Theme.accent : Theme.line;
+            if i < root.value.character-count: Rectangle {
+                width: 14px;
+                height: 14px;
+                border-radius: 7px;
+                background: Theme.text;
+            }
+            TouchArea {
+                accessible-role: text-input;
+                accessible-label: root.hint;
+                clicked => {
+                    root.field-clicked();
+                }
+            }
+        }
+    }
+    if root.typing && !root.pin: Rectangle {
+        height: 64px;
+        Rectangle {
+            y: 4px;
+            height: 56px;
+            border-radius: 12px;
+            background: root.field-focused ? Theme.surface : Theme.surface-2;
+            border-width: root.field-focused ? 2px : 1px;
+            border-color: root.error != "" ? Theme.danger : root.field-focused ? Theme.accent : area.has-hover ? Theme.dim : Theme.line;
+            Rectangle {
+                x: 19.6px;
+                width: parent.width - 39.2px;
+                height: parent.height;
+                clip: true;
+                shown := Text {
+                    x: min(0px, parent.width - self.preferred-width - 4px);
+                    width: self.preferred-width;
+                    height: parent.height;
+                    text: root.value == "" && !root.field-focused ? root.hint : root.value;
+                    color: root.value == "" ? Theme.dim : Theme.text;
+                    font-size: Theme.font;
+                    vertical-alignment: center;
+                }
+                if root.field-focused: Rectangle {
+                    x: root.value == "" ? 0px : shown.x + shown.width + 1px;
+                    y: (parent.height - self.height) / 2;
+                    width: 2px;
+                    height: 24px;
+                    background: Theme.accent;
+                }
+            }
+            area := TouchArea {
+                accessible-role: text-input;
+                accessible-label: root.hint;
+                mouse-cursor: text;
+                clicked => {
+                    root.field-clicked();
+                }
+            }
+            FocusRing {
+                active: root.field-focused && Focus.visible;
+                radius: 12px;
+            }
+        }
+    }
+    Text {
+        height: 34px;
+        text: root.error;
+        color: Theme.danger;
+        font-size: Theme.font-small;
+        font-weight: 600;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        height: 26px;
+    }
+    StepNav {
+        back: root.can-back;
+        skip: root.skip;
+        next: root.next;
+        next-shown: root.typing;
+        next-enabled: !root.busy;
+        nav-stop: root.nav-stop;
+        back-clicked => {
+            root.back-clicked();
+        }
+        skip-clicked => {
+            root.skip-clicked();
+        }
+        next-clicked => {
+            root.next-clicked();
+        }
+    }
+}

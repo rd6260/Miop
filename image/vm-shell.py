@@ -112,7 +112,7 @@ if ! mountpoint -q /run/mio/stick || [ ! -s /run/mio/stick/mio/install-salt ]; t
 fi
 export XDG_RUNTIME_DIR=/run/user/0 LIBSEAT_BACKEND=builtin WLR_DRM_NO_ATOMIC=1
 mkdir -p /run/user/0 /run/mio && chmod 700 /run/user/0
-(while :; do if [ -e /root/onboarding ]; then unset MIO_SKIP_ONBOARDING; sed -i -E 's/"onboard(ed|ing_step)":"[^"]*",?//g; s/,}/}/g' /root/d/store.json; else export MIO_SKIP_ONBOARDING=1; fi; /usr/bin/cage -d -s -- /usr/bin/mio --data /root/d >> /run/mio/player.log 2>&1; rc=$?; echo "MIO: PLAYER_EXIT rc=$rc" >> /run/mio/player.log; [ "$rc" = 0 ] && break; sleep 1; done) &
+(while :; do if [ -e /root/onboarding ]; then unset MIO_SKIP_ONBOARDING; sed -i -E 's/"(onboarded|onboarding_step|stick_onboarded)":"[^"]*",?//g; s/,}/}/g' /root/d/machine/store.json /root/d/stick/store.json 2>/dev/null; rm -rf /root/d/profiles; else export MIO_SKIP_ONBOARDING=1; fi; /usr/bin/cage -d -s -- /usr/bin/mio --data /root/d >> /run/mio/player.log 2>&1; rc=$?; echo "MIO: PLAYER_EXIT rc=$rc" >> /run/mio/player.log; [ "$rc" = 0 ] && break; sleep 1; done) &
 """
 def dev_files(onboarding):
     settings = {"developer_mode": "on"}
@@ -123,7 +123,8 @@ def dev_files(onboarding):
     store = json.dumps({"watch": [], "folders": [], "settings": settings}).encode()
     return {
         "root/run-app.sh": (DEV_RUN.encode(), 0o755),
-        "root/d/store.json": (store, 0o644),
+        "root/d/layout": (b"profiles", 0o644),
+        "root/d/machine/store.json": (store, 0o644),
         **({"root/onboarding": (b"", 0o644)} if onboarding else {}),
     }
 
@@ -290,8 +291,12 @@ def main():
     ap.add_argument("--plug-disk", action="append", default=[], metavar="FILE", help="attach this raw image as a second USB disk, as the host's own drive")
     ap.add_argument("--cpus", type=int, help="VM CPUs (default: half of this machine's threads)")
     ap.add_argument("-q", "--quiet", action="store_true", help="do not print the MIO boot lines")
+    ap.add_argument("--gtk", action="store_true", help="show the screen in a GTK window (needs a QEMU with GTK on this machine); closing the window stops the VM")
+    ap.add_argument("--vnc", type=int, nargs="?", const=5900, metavar="PORT", help="show the screen over VNC on 127.0.0.1:PORT (default 5900) to watch and use the VM with a VNC viewer")
     ap.add_argument("--stay", action="store_true", help="keep the VM running after the commands until Ctrl+C (with --dev: drive it from this PC with `cargo x dev --host vm`)")
     args = ap.parse_args()
+    if args.vnc is not None and args.vnc < 5900:
+        ap.error("--vnc needs a port of 5900 or more")
     global SCREEN
     SCREEN = tuple(int(v) for v in args.size.split("x"))
 
@@ -367,7 +372,9 @@ def main():
         *extra_disks,
         "-vga", "none", "-device", f"virtio-gpu-pci,xres={SCREEN[0]},yres={SCREEN[1]}", "-device", "usb-tablet",
         "-audiodev", "none,id=snd0", "-device", "intel-hda", "-device", "hda-duplex,audiodev=snd0",
-        "-nic", "user,model=virtio-net-pci" + "".join(f",hostfwd=tcp:127.0.0.1:{f.replace(':', '-:')}" for f in args.forward) if args.net else "none", "-display", "none",
+        "-nic", "user,model=virtio-net-pci" + "".join(f",hostfwd=tcp:127.0.0.1:{f.replace(':', '-:')}" for f in args.forward) if args.net else "none",
+        "-display", "gtk,zoom-to-fit=on,grab-on-hover=on" if args.gtk else "none",
+        *(["-vnc", f"127.0.0.1:{args.vnc - 5900}"] if args.vnc is not None else []),
         "-serial", f"unix:{serial_sock},server=on,wait=off", "-qmp", f"unix:{qmp_sock},server=on,wait=off",
     ]
     print(f"[vm] {accel}, entry '{args.entry}': {cmdline}")

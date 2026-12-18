@@ -327,10 +327,69 @@ make_update() {
     echo "built the update bundle $dir"
 }
 
+# The ISO for Ventoy: the same kernel, initrd and root image as the stick, booted through the same signed shim and
+# GRUB. Ventoy starts the ISO from its own partition; the initramfs finds the root image inside it (scripts/mio,
+# mio_ventoy) and copies it to RAM like on a flashed stick. Run after make_update, whose root.img it reuses.
+make_iso() {
+    local name="$1" cmdline="$2" console="$3" initrd="${4:-$INITRD}" hidden="${5:-1}"
+    local tree="$WORK/iso-tree" iso="$OUT/$name.iso" id menu_start="set timeout=5"
+    rm -rf "$tree" "$iso"
+    mkdir -p "$tree/EFI/BOOT" "$tree/EFI/debian" "$tree/boot/grub" "$tree/k" "$tree/mio" "$tree/.mio"
+    cp /usr/lib/shim/shimx64.efi.signed "$tree/EFI/BOOT/BOOTX64.EFI"
+    cp /usr/lib/shim/mmx64.efi.signed "$tree/EFI/BOOT/mmx64.efi"
+    cp /usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed "$tree/EFI/BOOT/grubx64.efi"
+    cp "$KERNEL" "$tree/k/vmlinuz"
+    cp "$initrd" "$tree/k/initrd.img"
+    # As in root-a: the checksum trailer in the MiB after the image. A loop device drops a file's last partial
+    # sector, so the trailer gets a whole MiB of its own.
+    cp "$OUT/update/root.img" "$tree/mio/root.sfs"
+    truncate -s "$((SFS_COPY_MIB + 1))M" "$tree/mio/root.sfs"
+    id=$(cat /proc/sys/kernel/random/uuid)
+    : >"$tree/.mio/$id"
+    if [ "$hidden" = 1 ]; then
+        menu_start="set timeout_style=hidden
+set timeout=0
+set gfxpayload=keep
+if keystatus --shift; then
+    set timeout_style=menu
+    set timeout=-1
+fi"
+    fi
+    cat >"$tree/EFI/debian/grub.cfg" <<GRUBCFG
+search --no-floppy --file --set=root /.mio/$id
+set prefix=(\$root)/boot/grub
+configfile \$prefix/grub.cfg
+GRUBCFG
+    cat >"$tree/boot/grub/grub.cfg" <<GRUBCFG
+$menu_start
+set default=0
+menuentry "Mio" {
+    linux /k/vmlinuz boot=mio ro $cmdline
+    initrd /k/initrd.img
+}
+menuentry "Mio: console only" {
+    linux /k/vmlinuz boot=mio ro $console systemd.journald.forward_to_console=1
+    initrd /k/initrd.img
+}
+GRUBCFG
+    rm -f "$WORK/iso-efi.img"
+    truncate -s 16M "$WORK/iso-efi.img"
+    mkfs.vfat -n MIO_EFI "$WORK/iso-efi.img" >/dev/null
+    mmd -i "$WORK/iso-efi.img" ::EFI
+    mcopy -s -i "$WORK/iso-efi.img" "$tree/EFI/BOOT" "$tree/EFI/debian" ::EFI/
+    cp "$WORK/iso-efi.img" "$tree/boot/efi.img"
+    xorriso -as mkisofs -quiet -o "$iso" -r -J -iso-level 3 -V MIO -e boot/efi.img -no-emul-boot "$tree"
+    rm -rf "$tree" "$WORK/iso-efi.img"
+    echo "built $iso ($(($(stat -c %s "$iso") / MIB)) MiB)"
+}
+
 echo "== 5/6 flashable image (ESP + disk)"
 make_disk "mio-$VERSION" "console=tty0 audit=0" "mio.mode=player" 10 1 \
     "quiet splash loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 systemd.show_status=false"
 make_update
+make_iso "mio-ventoy-$VERSION" \
+    "console=tty0 audit=0 quiet splash loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 systemd.show_status=false mio.mode=player mio.player=prod" \
+    "console=tty0 audit=0"
 if [ "$WITH_TEST" = 1 ]; then
     echo "== 6/6 test image (serial console, software-rendered headless player test, powers off after the self-check)"
     test_initrd="$WORK/initrd-test.img"
@@ -350,5 +409,8 @@ if [ "$WITH_TEST" = 1 ]; then
     (cd "$overlay" && find mio-dev | sort | cpio -o -H newc -R 0:0 --quiet) >>"$test_initrd"
     make_disk "mio-$VERSION-test" "console=tty0 console=ttyS0,115200 audit=0 usb-storage.delay_use=0 mio.test=poweroff" \
         "mio.mode=player mio.player=test" 0 0 "" "$test_initrd"
+    make_iso "mio-ventoy-$VERSION-test" \
+        "console=tty0 console=ttyS0,115200 audit=0 usb-storage.delay_use=0 systemd.journald.forward_to_console=1 mio.mode=player mio.player=prod mio.log_ui" \
+        "console=tty0 console=ttyS0,115200 audit=0 usb-storage.delay_use=0" "$test_initrd" 0
 fi
 echo "done: $OUT/mio-$VERSION.img"

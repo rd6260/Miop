@@ -6,10 +6,10 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use super::settingsui::{choice, close, to_row};
 use super::{App, post, with_app};
 use crate::input::{Input, Key};
-use crate::library_pick::{self, Drive, Pick, TreeRow};
+use crate::library_pick::{self, Drive, Pick};
 use crate::onboarding::{self, Step, Stop};
 use crate::screen::{Action, Screen};
-use crate::settings::{FoldersState, PageRow};
+use crate::settings::{FoldersState, Item, PageRow};
 use crate::{LibraryRowData, Onboarding, ext_page, fmt};
 
 #[derive(Default)]
@@ -20,6 +20,7 @@ pub(super) struct Setup {
     scanning: bool,
     pick: Pick,
     picked: bool,
+    offered: Vec<std::path::PathBuf>,
 }
 use crate::wifi_screen::HiddenStep;
 
@@ -42,8 +43,12 @@ impl App {
 
     pub(super) fn sync_onboarding(&mut self) {
         let Some(ui) = self.ui() else { return };
-        let steps = onboarding::steps(self.wifi_needed());
+        let plan = self.plan();
+        let mut steps = onboarding::steps(plan);
         let step = self.onboarding.unwrap_or(Step::Layout);
+        if step == Step::Profile && !steps.contains(&Step::Profile) {
+            steps.clear();
+        }
         let at = steps.iter().position(|s| *s == step).unwrap_or(0);
         let labels: Vec<SharedString> = if self.onboarding.is_some() {
             steps.iter().map(|s| onboarding::label(*s).into()).collect()
@@ -126,6 +131,7 @@ impl App {
         let mut note = String::new();
         let kind = match step {
             Step::Welcome => 5,
+            Step::Profile => 10,
             Step::Layout => {
                 let current = self
                     .store
@@ -216,12 +222,12 @@ impl App {
         g.set_kb_searching(self.choices.kb_searching);
         g.set_osk(self.layout_osk());
         g.set_note(note.into());
-        g.set_can_back(onboarding::previous(step, self.wifi_needed()).is_some());
+        g.set_can_back(onboarding::previous(step, plan).is_some());
         g.set_layout(self.layout_name().into());
         let (stop, nav) = self.setup_focus(step);
         g.set_stop(stop);
         g.set_nav_stop(nav);
-        g.set_last(onboarding::is_last(step));
+        g.set_last(onboarding::is_last(step, plan));
         self.sync_setup(&g, step);
         let (lines, done) = self.sign_in_lines();
         g.set_account_lines(ModelRc::new(VecModel::from(lines)));
@@ -232,10 +238,13 @@ impl App {
         if self.password_card() || self.onboarding.is_none() {
             return;
         }
-        let steps = onboarding::steps(self.wifi_needed());
+        let steps = onboarding::steps(self.plan());
         let Some(step) = steps.get(index).copied() else {
             return;
         };
+        if self.onboarding == Some(Step::Profile) {
+            return;
+        }
         if self.onboarding == Some(Step::Wifi) {
             self.leave_wifi();
         }
@@ -286,27 +295,42 @@ impl App {
         if step == Step::Wifi {
             self.leave_wifi();
         }
-        if let Some(previous) = onboarding::previous(step, self.wifi_needed()) {
+        if step == Step::Profile {
+            self.profile_activate(Stop::Back);
+            return;
+        }
+        if let Some(previous) = onboarding::previous(step, self.plan()) {
             self.begin_onboarding(previous);
         }
     }
 
     fn setup_stops(&self, step: Step) -> Vec<Stop> {
+        if step == Step::Profile {
+            return self.profile_stops();
+        }
         let items = match step {
             Step::Sources => self.ext.repositories.len(),
-            Step::Library if !self.setup.pick.everything => self
-                .setup
-                .drives
-                .as_deref()
-                .map_or(0, |d| library_pick::tree(d).len()),
+            Step::Library => self.setup.pick.chosen.len(),
             _ => 0,
         };
-        onboarding::stops(step, items)
+        let stops = onboarding::stops(step, items, onboarding::is_last(step, self.plan()));
+        if step == Step::Library && self.setup.pick.everything {
+            return stops
+                .into_iter()
+                .filter(|s| !matches!(s, Stop::Row(_) | Stop::Add))
+                .collect();
+        }
+        stops
     }
 
     fn setup_focus(&self, step: Step) -> (i32, i32) {
         let stops = self.setup_stops(step);
-        let Some(at) = stops.iter().position(|s| Some(*s) == self.setup.focus) else {
+        let focus = if step == Step::Profile {
+            self.profile.focus
+        } else {
+            self.setup.focus
+        };
+        let Some(at) = stops.iter().position(|s| Some(*s) == focus) else {
             return (-1, -1);
         };
         match stops[at] {
@@ -349,6 +373,7 @@ impl App {
                 g.set_rows(ModelRc::new(VecModel::from(close(rows))));
             }
             Step::Library => self.sync_library_step(g),
+            Step::Profile => self.sync_profile_step(g),
             Step::Player => {
                 let p = &self.prefs;
                 let rows = [
@@ -397,59 +422,72 @@ impl App {
     fn sync_library_step(&self, g: &Onboarding<'_>) {
         let pick = &self.setup.pick;
         g.set_everything(pick.everything);
-        let Some(drives) = self.setup.drives.as_deref() else {
-            g.set_library_count("Looking for drives...".into());
-            g.set_library_rows(ModelRc::default());
-            return;
+        let drives = self.setup.drives.as_deref();
+        let (count, add_note) = match drives {
+            None => ("Looking for drives...".to_owned(), "Looking for drives..."),
+            Some(drives) if pick.everything => {
+                let n = drives.iter().filter(|d| !d.locked).count();
+                (
+                    format!(
+                        "{} on {}",
+                        fmt::count(pick.videos(drives), "video"),
+                        fmt::count(n, "drive")
+                    ),
+                    "",
+                )
+            }
+            Some(drives) => {
+                let count = if pick.chosen.is_empty() {
+                    "Nothing from this PC yet".to_owned()
+                } else {
+                    format!(
+                        "{} in {}",
+                        fmt::count(pick.videos(drives), "video"),
+                        fmt::count(pick.chosen.len(), "folder")
+                    )
+                };
+                let note = if pick.candidates(drives).is_empty() {
+                    "Nothing else to add"
+                } else {
+                    "A drive, or a folder on one"
+                };
+                (count, note)
+            }
         };
-        let folders = if pick.everything {
-            drives.iter().filter(|d| !d.locked).count()
-        } else {
-            pick.chosen.len()
-        };
-        let unit = if pick.everything { "drive" } else { "folder" };
-        g.set_library_count(
-            format!(
-                "{} in {}",
-                fmt::count(pick.videos(drives), "video"),
-                fmt::count(folders, unit)
-            )
-            .into(),
-        );
-        let rows: Vec<LibraryRowData> = library_pick::tree(drives)
-            .into_iter()
-            .map(|row| match row {
-                TreeRow::Drive(d) => {
-                    let drive = &drives[d];
-                    let state = if drive.locked {
-                        "locked".to_owned()
-                    } else {
-                        let n = drive.folders.len();
-                        format!("{n} folder{} with video", if n == 1 { "" } else { "s" })
-                    };
-                    LibraryRowData {
-                        folder: false,
-                        title: drive.name.as_str().into(),
-                        sub: fmt::dots([drive.detail.as_str(), state.as_str()]).into(),
-                        checked: pick.chosen.contains(&drive.path),
-                        locked: drive.locked,
-                    }
-                }
-                TreeRow::Folder(d, f) => {
-                    let (drive, folder) = (&drives[d], &drives[d].folders[f]);
-                    let videos = fmt::count(folder.videos, "video");
-                    let sub = if folder.shows < folder.videos {
-                        fmt::dots([videos, fmt::count(folder.shows, "show")])
-                    } else {
-                        videos
-                    };
-                    LibraryRowData {
-                        folder: true,
-                        title: folder.name.as_str().into(),
-                        sub: sub.into(),
-                        checked: pick.checked(&folder.path, drive),
-                        locked: false,
-                    }
+        g.set_library_count(count.into());
+        g.set_library_add_note(add_note.into());
+        g.set_library_can_add(drives.is_some_and(|d| !pick.candidates(d).is_empty()));
+        let rows: Vec<LibraryRowData> = pick
+            .chosen
+            .iter()
+            .map(|path| {
+                let found = drives.and_then(|d| Pick::describe(path, d));
+                let name = || {
+                    path.file_name().map_or_else(
+                        || path.display().to_string(),
+                        |n| n.to_string_lossy().into_owned(),
+                    )
+                };
+                let (folder, title, sub) = match found {
+                    Some((drive, None)) => (
+                        false,
+                        drive.name.clone(),
+                        fmt::dots(["Whole drive".to_owned(), fmt::count(drive.videos, "video")]),
+                    ),
+                    Some((drive, Some(f))) => (
+                        true,
+                        f.name.clone(),
+                        fmt::dots([drive.name.clone(), fmt::count(f.videos, "video")]),
+                    ),
+                    None if drives.is_none() => (true, name(), path.display().to_string()),
+                    None => (true, name(), "Not found on this PC".to_owned()),
+                };
+                LibraryRowData {
+                    folder,
+                    title: title.into(),
+                    sub: sub.into(),
+                    checked: true,
+                    locked: false,
                 }
             })
             .collect();
@@ -464,6 +502,18 @@ impl App {
 
     fn setup_picked(&mut self, index: usize) {
         let Some(step) = self.onboarding else { return };
+        if step == Step::Profile {
+            if let Some(stop) = self
+                .profile_stops()
+                .into_iter()
+                .filter(|s| !s.is_nav())
+                .nth(index)
+            {
+                self.profile.focus = Some(stop);
+                self.profile_activate(stop);
+            }
+            return;
+        }
         let Some(stop) = self
             .setup_stops(step)
             .into_iter()
@@ -477,6 +527,10 @@ impl App {
     }
 
     pub(super) fn setup_next(&mut self) {
+        if self.onboarding == Some(Step::Profile) {
+            self.profile_activate(Stop::Next);
+            return;
+        }
         if self.onboarding == Some(Step::Library) {
             self.commit_library();
         }
@@ -512,6 +566,7 @@ impl App {
                 self.choices.osk_kept = true;
                 self.show_screen();
             }
+            Stop::Add if self.onboarding == Some(Step::Library) => self.open_setup_folders(),
             Stop::Add => self.submit_repository_field(),
             Stop::Repo(i) => self.remove_repository_at(i),
             Stop::Everything | Stop::Chosen => {
@@ -520,24 +575,27 @@ impl App {
                 self.show_screen();
             }
             Stop::Row(i) => {
-                if let Some(drives) = self.setup.drives.as_deref()
-                    && let Some(row) = library_pick::tree(drives).get(i)
-                {
-                    self.setup.pick.toggle(drives, *row);
-                    self.setup.picked = true;
-                }
+                let Some(path) = self.setup.pick.chosen.iter().nth(i).cloned() else {
+                    return;
+                };
+                self.setup.pick.remove(&path);
+                self.setup.picked = true;
+                let left = self.setup.pick.chosen.len();
+                self.setup.focus = Some(if left == 0 {
+                    Stop::Add
+                } else {
+                    Stop::Row(i.min(left - 1))
+                });
                 self.show_screen();
             }
+            Stop::Option(0) => self.open_setting_choices(Item::AudioLanguage),
+            Stop::Option(1) => self.open_setting_choices(Item::SubtitleLanguage),
             Stop::Option(i) => {
                 let p = &mut self.prefs;
-                match i {
-                    0 => p.audio_language = onboarding::next_language(p.audio_language.as_deref()),
-                    1 => {
-                        p.subtitle_language =
-                            onboarding::next_language(p.subtitle_language.as_deref())
-                    }
-                    2 => p.auto_skip = !p.auto_skip,
-                    _ => p.autoplay_next = !p.autoplay_next,
+                if i == 2 {
+                    p.auto_skip = !p.auto_skip;
+                } else {
+                    p.autoplay_next = !p.autoplay_next;
                 }
                 self.apply_prefs_to_player();
                 self.save_prefs();
@@ -598,6 +656,31 @@ impl App {
         }
     }
 
+    fn open_setup_folders(&mut self) {
+        let Some(drives) = self.setup.drives.as_deref() else {
+            return;
+        };
+        let candidates = self.setup.pick.candidates(drives);
+        if candidates.is_empty() {
+            return;
+        }
+        let labels = candidates.iter().map(|c| c.label.clone()).collect();
+        self.setup.offered = candidates.into_iter().map(|c| c.path).collect();
+        self.open_picker(super::picker::Pick::SetupFolder, "Add folder", labels, 0);
+    }
+
+    pub(super) fn setup_folder_picked(&mut self, index: usize) {
+        let Some(path) = self.setup.offered.get(index).cloned() else {
+            return;
+        };
+        if let Some(drives) = self.setup.drives.as_deref() {
+            self.setup.pick.add(path, drives);
+            self.setup.pick.everything = false;
+            self.setup.picked = true;
+        }
+        self.show_screen();
+    }
+
     fn commit_library(&mut self) {
         let Some(drives) = self.setup.drives.as_deref() else {
             return;
@@ -621,6 +704,9 @@ impl App {
 
     pub(super) fn input_onboarding(&mut self, input: Input) -> Option<Action> {
         let step = self.onboarding?;
+        if step == Step::Profile {
+            return self.input_profile(input);
+        }
         if step == Step::Sources {
             if self.input_sources_field(input) {
                 return None;
@@ -753,7 +839,13 @@ pub(super) fn wire(ui: &crate::AppWindow) {
         with_app(App::onboarding_back);
     });
     g.on_skip(|| {
-        with_app(App::onboarding_next);
+        with_app(|a| {
+            if a.onboarding == Some(Step::Profile) {
+                a.profile_activate(Stop::Skip);
+            } else {
+                a.onboarding_next();
+            }
+        });
     });
     g.on_stop_picked(|i| {
         with_app(move |a| a.setup_picked(i as usize));
@@ -785,6 +877,8 @@ pub(super) fn wire(ui: &crate::AppWindow) {
                 a.choices.kb_osk = true;
                 a.choices.osk_kept = true;
                 a.show_screen();
+            } else if a.profile_screen() {
+                a.profile_field_tapped();
             } else if a.password_card() && a.net.list.busy.is_none() {
                 a.net.pw_typing = true;
                 a.net.pw_osk = true;

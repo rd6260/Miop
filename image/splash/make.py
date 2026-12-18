@@ -87,6 +87,7 @@ FATAL = {
     "damaged": "The USB stick is damaged. Flash it again.",
     "missing": "The USB stick wasn't found. Plug it in and restart.",
     "twin": "Another Mio stick is plugged in. Unplug it and restart.",
+    "ventoy": "The Mio ISO is damaged. Copy it to the Ventoy stick again.",
     "memory": "This computer doesn't have enough memory.",
     "failed": "Something went wrong while starting.",
 }

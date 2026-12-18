@@ -6,6 +6,8 @@ use mio_core::media::FileEntry;
 use mio_sources::drives::Place;
 use mio_sources::local;
 
+use crate::fmt::count;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Folder {
     pub name: String,
@@ -96,50 +98,86 @@ pub struct Pick {
     pub chosen: BTreeSet<PathBuf>,
 }
 
+/// A drive or folder the user can add to the chosen list.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Candidate {
+    pub path: PathBuf,
+    pub label: String,
+}
+
 impl Pick {
+    /// Starts from the saved folders: nothing on a new machine, everything only when every drive is a folder.
     pub fn new(folders: Vec<PathBuf>, drives: &[Drive]) -> Self {
         let chosen: BTreeSet<PathBuf> = folders.into_iter().collect();
         Self {
-            everything: chosen.is_empty() || chosen == roots(drives),
+            everything: !chosen.is_empty() && chosen == roots(drives),
             chosen,
         }
     }
 
-    pub fn checked(&self, path: &Path, drive: &Drive) -> bool {
-        self.chosen.contains(path) || self.chosen.contains(&drive.path)
-    }
-
-    pub fn toggle(&mut self, drives: &[Drive], row: TreeRow) {
-        match row {
-            TreeRow::Drive(d) => {
-                let Some(drive) = drives.get(d).filter(|d| !d.locked) else {
-                    return;
-                };
-                for folder in &drive.folders {
-                    self.chosen.remove(&folder.path);
-                }
-                if !self.chosen.remove(&drive.path) {
-                    self.chosen.insert(drive.path.clone());
-                }
-            }
-            TreeRow::Folder(d, f) => {
-                let Some(drive) = drives.get(d) else { return };
-                let Some(folder) = drive.folders.get(f) else {
-                    return;
-                };
-                if self.chosen.remove(&drive.path) {
-                    self.chosen.extend(
-                        drive
-                            .folders
-                            .iter()
-                            .filter(|o| o.path != folder.path)
-                            .map(|o| o.path.clone()),
-                    );
-                } else if !self.chosen.remove(&folder.path) {
-                    self.chosen.insert(folder.path.clone());
-                }
+    /// Adds a drive or folder. A whole drive takes the place of its folders already in the list.
+    pub fn add(&mut self, path: PathBuf, drives: &[Drive]) {
+        if let Some(drive) = drives.iter().find(|d| d.path == path) {
+            for folder in &drive.folders {
+                self.chosen.remove(&folder.path);
             }
         }
+        self.chosen.insert(path);
+    }
+
+    pub fn remove(&mut self, path: &Path) {
+        self.chosen.remove(path);
+    }
+
+    /// What "Add folder" offers: each unlocked drive and its folders, minus what the list already covers.
+    pub fn candidates(&self, drives: &[Drive]) -> Vec<Candidate> {
+        let mut out = Vec::new();
+        for drive in drives.iter().filter(|d| !d.locked) {
+            if self.chosen.contains(&drive.path) {
+                continue;
+            }
+            out.push(Candidate {
+                path: drive.path.clone(),
+                label: format!(
+                    "{} (whole drive, {})",
+                    drive.name,
+                    count(drive.videos, "video")
+                ),
+            });
+            out.extend(
+                drive
+                    .folders
+                    .iter()
+                    .filter(|f| !self.chosen.contains(&f.path))
+                    .map(|f| Candidate {
+                        path: f.path.clone(),
+                        label: format!(
+                            "{} on {}, {}",
+                            f.name,
+                            drive.name,
+                            count(f.videos, "video")
+                        ),
+                    }),
+            );
+        }
+        out
+    }
+
+    /// The drive or folder a chosen path is, with its drive, for showing it in the list.
+    pub fn describe<'a>(
+        path: &Path,
+        drives: &'a [Drive],
+    ) -> Option<(&'a Drive, Option<&'a Folder>)> {
+        drives.iter().find_map(|d| {
+            if d.path == path {
+                Some((d, None))
+            } else {
+                d.folders
+                    .iter()
+                    .find(|f| f.path == path)
+                    .map(|f| (d, Some(f)))
+            }
+        })
     }
 
     pub fn folders(&self, drives: &[Drive]) -> Vec<PathBuf> {
@@ -218,38 +256,78 @@ mod tests {
     }
 
     #[test]
-    fn everything_is_picked_on_a_new_machine_or_when_every_drive_is_a_folder() {
+    fn a_new_machine_starts_with_nothing_and_everything_only_when_every_drive_is_a_folder() {
         let drives = vec![drive("/a", &[("x", 2)], false), drive("/c", &[], true)];
-        assert!(Pick::new(Vec::new(), &drives).everything);
+        let fresh = Pick::new(Vec::new(), &drives);
+        assert!(!fresh.everything);
+        assert!(fresh.folders(&drives).is_empty());
         assert!(Pick::new(vec![PathBuf::from("/a")], &drives).everything);
         assert!(!Pick::new(vec![PathBuf::from("/a/x")], &drives).everything);
-        assert_eq!(
-            Pick::new(Vec::new(), &drives).folders(&drives),
-            [PathBuf::from("/a")]
-        );
+        assert!(!Pick::new(Vec::new(), &[]).everything);
     }
 
     #[test]
-    fn a_drive_checkbox_takes_its_folders_and_a_folder_splits_it_again() {
+    fn a_whole_drive_takes_the_place_of_its_folders() {
         let drives = vec![drive("/a", &[("x", 2), ("y", 3)], false)];
-        let mut pick = Pick::new(vec![PathBuf::from("/a/x")], &drives);
-        pick.toggle(&drives, TreeRow::Drive(0));
+        let mut pick = Pick::default();
+        pick.add(PathBuf::from("/a/x"), &drives);
+        assert_eq!(pick.videos(&drives), 2);
+        pick.add(PathBuf::from("/a"), &drives);
         assert_eq!(pick.chosen, BTreeSet::from([PathBuf::from("/a")]));
-        assert!(pick.checked(Path::new("/a/y"), &drives[0]));
         assert_eq!(pick.videos(&drives), 5);
-        pick.toggle(&drives, TreeRow::Folder(0, 0));
-        assert_eq!(pick.chosen, BTreeSet::from([PathBuf::from("/a/y")]));
-        assert_eq!(pick.videos(&drives), 3);
-        pick.toggle(&drives, TreeRow::Folder(0, 1));
+        pick.remove(Path::new("/a"));
         assert!(pick.chosen.is_empty());
     }
 
     #[test]
-    fn a_locked_drive_cannot_be_picked() {
-        let drives = vec![drive("/c", &[], true)];
+    fn add_folder_offers_what_the_list_does_not_cover_yet() {
+        let drives = vec![
+            drive("/a", &[("x", 2), ("y", 3)], false),
+            drive("/c", &[], true),
+        ];
         let mut pick = Pick::default();
-        pick.toggle(&drives, TreeRow::Drive(0));
-        assert!(pick.chosen.is_empty());
+        let paths = |pick: &Pick| -> Vec<PathBuf> {
+            pick.candidates(&drives)
+                .into_iter()
+                .map(|c| c.path)
+                .collect()
+        };
+        assert_eq!(
+            paths(&pick),
+            [
+                PathBuf::from("/a"),
+                PathBuf::from("/a/x"),
+                PathBuf::from("/a/y")
+            ]
+        );
+        pick.add(PathBuf::from("/a/x"), &drives);
+        assert_eq!(paths(&pick), [PathBuf::from("/a"), PathBuf::from("/a/y")]);
+        pick.add(PathBuf::from("/a"), &drives);
+        assert!(paths(&pick).is_empty());
+        assert_eq!(pick.candidates(&drives).len(), 0);
+        let fresh = Pick::default().candidates(&drives);
+        assert_eq!(fresh[0].label, "/a (whole drive, 5 videos)");
+        assert_eq!(fresh[1].label, "x on /a, 2 videos");
+    }
+
+    #[test]
+    fn a_chosen_path_is_found_as_a_drive_or_one_of_its_folders() {
+        let drives = vec![drive("/a", &[("x", 2)], false)];
+        assert!(matches!(
+            Pick::describe(Path::new("/a"), &drives),
+            Some((_, None))
+        ));
+        assert!(matches!(
+            Pick::describe(Path::new("/a/x"), &drives),
+            Some((_, Some(f))) if f.name == "x"
+        ));
+        assert!(Pick::describe(Path::new("/gone"), &drives).is_none());
+    }
+
+    #[test]
+    fn a_locked_drive_is_not_offered() {
+        let drives = vec![drive("/c", &[], true)];
+        assert!(Pick::default().candidates(&drives).is_empty());
         assert_eq!(tree(&drives), [TreeRow::Drive(0)]);
     }
 }

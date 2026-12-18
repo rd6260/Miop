@@ -9,7 +9,7 @@ component ThemeCard inherits Rectangle {
     private property <length> bw: root.data.on ? 2.4px : 0.8px;
     width: 218px;
     height: 164.6px;
-    TouchArea {
+    area := TouchArea {
         width: parent.width;
         height: parent.height;
         clicked => {
@@ -25,7 +25,7 @@ component ThemeCard inherits Rectangle {
             border-radius: 16px;
             background: root.data.bg;
             border-width: root.bw;
-            border-color: root.data.on ? Theme.accent : Theme.line;
+            border-color: root.data.on ? Theme.accent : area.has-hover || area.pressed ? Theme.dim : Theme.line;
             HorizontalLayout {
                 x: 10px + root.bw;
                 y: 10px + root.bw;

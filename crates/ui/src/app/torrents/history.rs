@@ -130,6 +130,18 @@ impl App {
         }
     }
 
+    /// Whether a torrent was already picked for this AniList episode.
+    pub(crate) fn torrent_episode_known(&self, show: i64, episode: u32) -> bool {
+        torrent_history::find_episode(&self.torrents.history, &MediaKey::al(show, episode).0)
+            .is_some()
+    }
+
+    /// Plays an AniList episode: the torrent picked for it before if there is one,
+    /// otherwise a fresh search (auto-picked when that is on for the show).
+    pub(crate) fn play_show_episode(&mut self, show: i64, episode: u32) {
+        self.torrent_resume_key(&MediaKey::al(show, episode));
+    }
+
     pub(super) fn torrent_reopen(&mut self, entry: &HistoryEntry, target: Option<Target>) {
         let engine = self.torrent_engine();
         let link = self.history_link(entry);

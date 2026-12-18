@@ -315,7 +315,37 @@ impl App {
         }
     }
 
+    /// The episode the Watch now / Continue button plays, with the button's label:
+    /// the first unwatched aired episode, or the first one again once all are watched.
+    /// None when there is nothing to play it from.
+    pub(super) fn preview_next(&self, id: i64) -> Option<(u32, String)> {
+        let count = self.meta.data.by_id(id).map_or(0, episode_count) as u32;
+        if count == 0 {
+            return None;
+        }
+        let (episode, label) = match (1..=count).find(|n| !self.episode_watched(id, *n)) {
+            None => (1, "Watch again".to_string()),
+            Some(n) => {
+                let started = n > 1
+                    || self
+                        .store
+                        .watch(&mio_core::media::MediaKey::al(id, n))
+                        .ok()
+                        .flatten()
+                        .is_some_and(|r| r.position > 0.0);
+                let label = if started {
+                    format!("Continue episode {n}")
+                } else {
+                    "Watch now".to_string()
+                };
+                (n, label)
+            }
+        };
+        (self.has_sources() || self.torrent_episode_known(id, episode)).then_some((episode, label))
+    }
+
     pub(super) fn preview_data(&mut self, old: &SeriesData) -> Option<SeriesData> {
+        self.torrent_history_load();
         let preview = self.preview.as_ref()?;
         let id = preview.id;
         let full = self.meta.data.full(id);
@@ -329,10 +359,14 @@ impl App {
                 .find(|n| !self.episode_watched(id, *n))
                 .map_or(0, |n| n as usize - 1)
         });
+        let next = self.preview_next(id);
 
         let preview = self.preview.as_mut()?;
         preview.controls.episodes.resize(count);
         preview.controls.other.resize(len);
+        if place && next.is_some() && preview.controls.action == 2 {
+            preview.controls.action = 0;
+        }
         preview.placed |= place;
         if let Some(first) = first {
             preview.controls.episodes.select(first);
@@ -381,6 +415,7 @@ impl App {
             show.and_then(|show| show.episodes).unwrap_or(count as u32),
         );
         Some(SeriesData {
+            primary: next.map(|(_, label)| label).unwrap_or_default().into(),
             sources: reuse(&old.sources, vec![source]),
             files: reuse(&old.files, Vec::new()),
             filler: show

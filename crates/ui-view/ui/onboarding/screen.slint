@@ -10,6 +10,7 @@ import { TimeStep } from "time.slint";
 import { SourcesStep } from "sources.slint";
 import { LibraryStep } from "library.slint";
 import { PlayerStep } from "player.slint";
+import { ProfileStep } from "profile.slint";
 
 export component OnboardingScreen inherits Rectangle {
     in property <bool> keyboard-open;
@@ -252,6 +253,8 @@ export component OnboardingScreen inherits Rectangle {
         everything: Onboarding.everything;
         count: Onboarding.library-count;
         rows: Onboarding.library-rows;
+        add-note: Onboarding.library-add-note;
+        can-add: Onboarding.library-can-add;
         skip-clicked => {
             Onboarding.skip();
         }
@@ -277,5 +280,47 @@ export component OnboardingScreen inherits Rectangle {
             Onboarding.next();
         }
         rows: Onboarding.rows;
+        skip-clicked => {
+            Onboarding.skip();
+        }
+    }
+    if Onboarding.kind == 10: ProfileStep {
+        width: parent.width;
+        height: parent.height;
+        labels: Onboarding.labels;
+        step: Onboarding.step-index;
+        step-picked(i) => {
+            Onboarding.step-picked(i);
+        }
+        stage: Onboarding.profile-stage;
+        title: Onboarding.profile-title;
+        sub: Onboarding.profile-sub;
+        rows: Onboarding.profile-rows;
+        value: Onboarding.profile-value;
+        hint: Onboarding.profile-hint;
+        pin: Onboarding.profile-pin;
+        error: Onboarding.profile-error;
+        busy: Onboarding.profile-busy;
+        next: Onboarding.profile-next;
+        skip: Onboarding.profile-skip;
+        can-back: Onboarding.profile-back;
+        osk: Onboarding.osk;
+        stop: Onboarding.stop;
+        nav-stop: Onboarding.nav-stop;
+        stop-picked(i) => {
+            Onboarding.stop-picked(i);
+        }
+        field-clicked => {
+            Onboarding.field();
+        }
+        back-clicked => {
+            Onboarding.back();
+        }
+        skip-clicked => {
+            Onboarding.skip();
+        }
+        next-clicked => {
+            Onboarding.next();
+        }
     }
 }

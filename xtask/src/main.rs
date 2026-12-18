@@ -210,7 +210,7 @@ fn image_test(_: &[String]) -> Result<(), String> {
         app_env()
     ))?;
     linux_root(&format!(
-        "test -f {BUILD_DIR}/mio-{VERSION}.img && \
+        "test -f {BUILD_DIR}/mio-{VERSION}.img && test -f {BUILD_DIR}/mio-ventoy-{VERSION}.iso && \
          for f in manifest.json vmlinuz initrd.img root.img root.chunks; do \
            test -f {BUILD_DIR}/update/$f || {{ echo \"missing release artifact: update/$f\" >&2; exit 1; }}; \
          done"
@@ -221,7 +221,8 @@ fn image_test(_: &[String]) -> Result<(), String> {
          rc=0; python3 image/test-boot.py {BUILD_DIR}/mio-{VERSION}-test.img --suite || rc=$?; \
          wait $data_pid || rc=$?; cat /tmp/mio-test-data.log; \
          python3 image/test-update.py {BUILD_DIR}/mio-{VERSION}-test.img --jobs 2 || rc=$?; \
-         python3 image/test-dev.py {BUILD_DIR}/mio-{VERSION}-test.img || rc=$?; exit $rc"
+         python3 image/test-dev.py {BUILD_DIR}/mio-{VERSION}-test.img || rc=$?; \
+         python3 image/test-ventoy.py {BUILD_DIR}/mio-ventoy-{VERSION}-test.iso || rc=$?; exit $rc"
     ))
 }
 
@@ -237,6 +238,9 @@ pub(crate) fn linux_release_tests() -> Result<(), String> {
 }
 
 fn vm(args: &[String]) -> Result<(), String> {
+    if args.iter().any(|a| a == "--gtk") && setup::uses_container() {
+        return vm_on_host(args);
+    }
     setup::ensure_build_host()?;
     if args.iter().any(|a| a == "--app") {
         host_app()?;
@@ -252,6 +256,67 @@ fn vm(args: &[String]) -> Result<(), String> {
         app_env(),
         sh_quote(args)
     ))
+}
+
+/// `cargo x vm --gtk` where the image tasks run in a container: the app is still built in the
+/// container, so it runs on the image's Debian, but QEMU runs on this machine so it can open a window.
+fn vm_on_host(args: &[String]) -> Result<(), String> {
+    let on_path = |name: &str| {
+        env::var_os("PATH")
+            .is_some_and(|paths| env::split_paths(&paths).any(|dir| dir.join(name).is_file()))
+    };
+    for (tool, package) in [
+        ("python3", "python"),
+        ("qemu-system-x86_64", "qemu"),
+        ("qemu-img", "qemu"),
+        ("mcopy", "mtools"),
+    ] {
+        if !on_path(tool) {
+            return Err(format!(
+                "--gtk runs the VM on this machine and needs {tool}: install {package}"
+            ));
+        }
+    }
+    let rt =
+        setup::container_runtime().ok_or("--gtk needs Docker or Podman for the build volume")?;
+    let out = Command::new(&rt)
+        .args([
+            "volume",
+            "inspect",
+            "mio-build-cache",
+            "--format",
+            "{{.Mountpoint}}",
+        ])
+        .output()
+        .map_err(|e| format!("cannot start {rt}: {e}"))?;
+    if !out.status.success() {
+        return Err(
+            "no build volume yet: build the test image first (see cargo x image-test)".into(),
+        );
+    }
+    let work = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
+    if !work.join("out").is_dir() {
+        return Err(format!(
+            "{} is missing or not readable from this user (it is with rootless Podman, not with root Docker)",
+            work.join("out").display()
+        ));
+    }
+    let mut cmd = Command::new("python3");
+    cmd.arg("image/vm-shell.py")
+        .args(args)
+        .current_dir(root())
+        .env("WORK", &work);
+    if args.iter().any(|a| a == "--app") {
+        linux_root(
+            "PATH=\"$HOME/.cargo/bin:$PATH\" CARGO_TARGET_DIR=/var/tmp/mio-build/target \
+             python3 image/cargo-build.py --release --manifest-path /work/Cargo.toml -p mio-os -p mio-devd",
+        )?;
+        cmd.env("MIO_APP_BIN", work.join("target/release/mio"));
+    }
+    if args.iter().any(|a| a == "--dev") {
+        cmd.env("MIO_DEV_SEED", dev::vm_seed()?);
+    }
+    run(&mut cmd)
 }
 
 fn sh_quote(args: &[String]) -> String {

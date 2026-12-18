@@ -243,6 +243,11 @@ impl App {
         gamepad_rows(&self.pads.connected, self.bt_snapshot())
     }
 
+    /// The last input came from a gamepad.
+    pub(super) fn pad_active(&self) -> bool {
+        self.pads.active
+    }
+
     pub(super) fn show_focus(&mut self, pad: bool) {
         self.pads.active = pad;
         if let Some(ui) = self.ui() {
@@ -503,6 +508,15 @@ impl App {
             OverlayKind::BtPasskey => self.bt_entry_pad_osk(),
             OverlayKind::AddTorrent => self.torrent_pad_osk(),
             OverlayKind::Repository => self.extension_pad_osk(),
+            OverlayKind::None
+                if self.screen == Screen::Search
+                    && self.search.typing
+                    && !self.search.osk
+                    && !self.modal_open() =>
+            {
+                self.search_focus();
+                true
+            }
             _ => false,
         }
     }

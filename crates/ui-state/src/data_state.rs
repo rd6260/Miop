@@ -7,6 +7,8 @@ pub enum DataState {
     Removed,
     Ejected,
     Failed,
+    /// Started from Ventoy with no persistence file chosen.
+    NoDataFile,
 }
 
 impl DataState {
@@ -26,6 +28,7 @@ impl DataState {
             DataState::Removed => "Stick removed. Nothing is saved.",
             DataState::Ejected => "Stick ejected. Nothing is saved.",
             DataState::Failed => "Could not open the saved data. Nothing is saved.",
+            DataState::NoDataFile => "Started from Ventoy without a data file. Nothing is saved.",
         }
     }
 
@@ -37,6 +40,7 @@ impl DataState {
             DataState::Removed => "Not saved (stick removed)",
             DataState::Ejected => "Not saved (stick ejected)",
             DataState::Failed => "Not saved (could not open the data)",
+            DataState::NoDataFile => "Not saved (no Ventoy data file)",
         }
     }
 }

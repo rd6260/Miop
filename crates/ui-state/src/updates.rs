@@ -439,6 +439,8 @@ pub struct UpdatesView {
     pub previous: Option<String>,
     pub feed: String,
     pub updatable: bool,
+    /// Started from Ventoy: new releases are announced, but they come as a new ISO the user copies over.
+    pub ventoy: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -457,10 +459,18 @@ pub struct CardInput<'a> {
     pub bytes_per_second: f64,
     pub auto_download: bool,
     pub updatable: bool,
+    pub ventoy: bool,
+}
+
+/// What to do with a release when Mio was started from Ventoy: the stick cannot update itself.
+pub fn ventoy_steps(version: &str) -> String {
+    format!(
+        "Download mio-ventoy-{version}.iso, rename it to mio-ventoy.iso and replace the one on your Ventoy stick"
+    )
 }
 
 pub fn card(input: &CardInput) -> Card {
-    if !input.updatable {
+    if !input.updatable && !input.ventoy {
         return Card {
             icon: "info",
             title: "This stick updates only by reflashing".into(),
@@ -486,6 +496,10 @@ pub fn card(input: &CardInput) -> Card {
     };
     let fraction = (input.done as f64 / input.total.max(1) as f64) as f32;
     match (input.phase, input.release) {
+        (Phase::Found, Some(r)) if input.ventoy => Card {
+            status: ventoy_steps(&r.version),
+            ..new(r)
+        },
         (Phase::Found, Some(r)) => Card {
             main: if input.auto_download { "" } else { "Download" },
             main_icon: "download",
@@ -608,6 +622,7 @@ mod tests {
             bytes_per_second: 6_100_000.0,
             auto_download: true,
             updatable: true,
+            ventoy: false,
         }
     }
 
@@ -699,6 +714,31 @@ mod tests {
             ..input(&Phase::Found, Some(&r))
         });
         assert!(single.buttons().is_empty());
+    }
+
+    #[test]
+    fn a_ventoy_start_announces_the_new_iso_without_downloading_it() {
+        let r = release();
+        let found = card(&CardInput {
+            updatable: false,
+            ventoy: true,
+            ..input(&Phase::Found, Some(&r))
+        });
+        assert_eq!(found.title, "Mio 0.5.0");
+        assert_eq!(found.main, "", "nothing to download from inside Mio");
+        assert_eq!(found.buttons(), [Button::Notes]);
+        assert_eq!(
+            found.status,
+            "Download mio-ventoy-0.5.0.iso, rename it to mio-ventoy.iso and replace the one on your Ventoy stick"
+        );
+        let mut current = release();
+        current.version = "0.4.2".into();
+        let up_to_date = card(&CardInput {
+            updatable: false,
+            ventoy: true,
+            ..input(&Phase::UpToDate, Some(&current))
+        });
+        assert_eq!(up_to_date.title, "Mio is up to date");
     }
 
     fn release_of(version: &str) -> Release {

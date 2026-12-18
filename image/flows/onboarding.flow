@@ -7,17 +7,28 @@ exec rm /root/onboarding
 tap "Get started"
 until "text:Keyboard layout"
 tap Next
-until "text:Time zone" "!text:Keyboard layout"
+until "text:Who's watching?" "!text:Keyboard layout"
+tap "New profile"
+until "text:What should this profile be called?"
+type Aki
+key ret
+until "text:Lock this profile?"
+tap "PIN"
+until "text:Choose a PIN"
+type 1234
+until "text:Enter the PIN again"
+type 1234
+until "text:Time zone" "!text:Enter the PIN again"
+tap Next
+until text:Everything "!text:Time zone"
 tap Next
 until screen=Theme text:Midnight
 tap Next
 until screen=SignInStep text:AniList
 tap Next
-until "text:EXTENSION REPOSITORY"
+until "text:Audio language"
 tap Next
-until text:Everything "!text:EXTENSION REPOSITORY"
-tap Next
-until "text:Audio language" "!text:Everything"
+until "text:EXTENSION REPOSITORY" "!text:Audio language"
 tap Done
 until screen=Home !modal
 restart

@@ -9,6 +9,7 @@ export component AddRepositoryModal inherits Rectangle {
     in property <string> title: Overlay.repo-title;
     in property <string> sub: Overlay.repo-sub;
     in property <string> text: Overlay.repo-text;
+    in property <string> after: Overlay.repo-after;
     in property <string> action: Overlay.repo-action;
     in property <bool> osk: Overlay.repo-osk;
     in property <bool> error: Overlay.repo-error;
@@ -60,12 +61,11 @@ export component AddRepositoryModal inherits Rectangle {
             background: Theme.surface;
             border-width: 2px;
             border-color: root.error ? Theme.danger : root.focused == 0 ? Theme.accent : Theme.line;
-            text-view := Text {
+            if root.focused != 0: Text {
                 x: 19.6px;
-                y: 0px;
-                width: parent.width - 39.2px - 4px;
+                width: parent.width - 43.2px;
                 height: parent.height;
-                text: root.text;
+                text: root.text + root.after;
                 color: Theme.text;
                 font-size: Theme.font;
                 font-weight: 400;
@@ -73,13 +73,42 @@ export component AddRepositoryModal inherits Rectangle {
                 vertical-alignment: center;
             }
             if root.focused == 0: Rectangle {
-                x: 19.6px + min(text-view.preferred-width, text-view.width) + 2px;
-                y: (parent.height - self.height) / 2;
-                width: 2px;
-                height: 24px;
-                background: Theme.accent;
+                x: 19.6px;
+                width: parent.width - 43.2px;
+                height: parent.height;
+                clip: true;
+                before := Text {
+                    x: min(0px, parent.width - self.preferred-width - 4px);
+                    width: self.preferred-width;
+                    height: parent.height;
+                    text: root.text;
+                    color: Theme.text;
+                    font-size: Theme.font;
+                    font-weight: 400;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    x: before.x + before.width + 1px;
+                    y: (parent.height - self.height) / 2;
+                    width: 2px;
+                    height: 24px;
+                    background: Theme.accent;
+                }
+                Text {
+                    x: before.x + before.width + 4px;
+                    width: self.preferred-width;
+                    height: parent.height;
+                    text: root.after;
+                    color: Theme.text;
+                    font-size: Theme.font;
+                    font-weight: 400;
+                    vertical-alignment: center;
+                }
             }
             TouchArea {
+                accessible-role: text-input;
+                accessible-label: root.title;
+                accessible-value: root.text + root.after;
                 clicked => {
                     Overlay.repo-tapped();
                 }

@@ -181,8 +181,12 @@ mio_diagnose()
 	d_trailer=$(dd if="$d_dev" bs=1M skip=$((d_want / 1048576)) count=1 iflag=fullblock 2>/dev/null | head -c 200 | head -n 1 | tr -cd 'a-z0-9 -')
 	set -- $d_trailer
 	if [ "$1" != mio-root-sha256 ]; then
-		mio_say "CHECK: no checksum trailer after the root image: the image on the stick is incomplete or damaged."
-		mio_say "CHECK: re-flash it (Rufus: close and reopen it first, so it re-reads the file size)."
+		if [ "$ventoy" = 1 ]; then
+			mio_say "CHECK: no checksum trailer after the root image: the Mio ISO is incomplete or damaged. Copy it to the Ventoy stick again."
+		else
+			mio_say "CHECK: no checksum trailer after the root image: the image on the stick is incomplete or damaged."
+			mio_say "CHECK: re-flash it (Rufus: close and reopen it first, so it re-reads the file size)."
+		fi
 		return 2
 	fi
 	d_expected="$2"
@@ -193,6 +197,9 @@ mio_diagnose()
 	if [ "$d_actual" = "$d_expected" ]; then
 		mio_say "CHECK: the root image on the stick is intact (checksum matches); the failure has another cause."
 		mio_checked=0
+	elif [ "$ventoy" = 1 ]; then
+		mio_say "CHECK: checksum MISMATCH: the Mio ISO is corrupt. Copy it to the Ventoy stick again, or try another stick."
+		mio_checked=1
 	else
 		mio_say "CHECK: checksum MISMATCH: the root image on the stick is corrupt. Re-flash it, or try another stick."
 		mio_checked=1
@@ -200,12 +207,84 @@ mio_diagnose()
 	return "$mio_checked"
 }
 
+mio_damaged()
+{
+	if [ "$ventoy" = 1 ]; then
+		mio_fatal ventoy "$1"
+	fi
+	mio_fatal damaged "$1"
+}
+
 mio_broken()
 {
 	if mio_diagnose "$dev" "$bytes" "$((((bytes + 1048575) / 1048576) * 1048576))"; then
 		mio_fatal failed "$1"
 	fi
-	mio_fatal damaged "$1"
+	mio_damaged "$1"
+}
+
+mio_dm()
+{
+	for m_name in /sys/block/dm-*/dm/name; do
+		[ "$(cat "$m_name" 2>/dev/null)" = "$1" ] || continue
+		m_name=${m_name#/sys/block/}
+		echo "/dev/${m_name%%/*}"
+		return 0
+	done
+	return 1
+}
+
+# Ventoy boots the ISO file from its own partition and leaves maps of where the ISO (and the persistence file the
+# user chose, if any) lie on the stick. Turn them into device-mapper disks with Ventoy's own tools, then hand the
+# root image inside the ISO to the rest of mountroot as if it were the root-a partition.
+mio_ventoy()
+{
+	v_tools=/ventoy/tool
+	v_param=$("$v_tools/vtoydump" -f /ventoy/ventoy_os_param 2>/dev/null)
+	v_disk=${v_param%%#*}
+	v_image=${v_param##*#}
+	case "$v_disk" in
+	/dev/?*) ;;
+	*) mio_fatal failed "mio: Ventoy did not say which disk it started from ($v_param)" ;;
+	esac
+	mio_say "ventoy: started $v_image from $v_disk"
+	mio_message find
+	modprobe dm_mod 2>/dev/null
+	mio_wait_stick "$v_disk" 8 || mio_fatal missing "mio: the Ventoy stick $v_disk did not appear. Is it plugged in?"
+	udevadm settle --timeout=3 2>/dev/null
+	"$v_tools/vtoydm" -p -f /ventoy/ventoy_image_map -d "$v_disk" >"$work/ventoy-iso.table" 2>/dev/null
+	set -- $(head -n 1 "$work/ventoy-iso.table")
+	v_part=$4
+	[ -b "$v_part" ] || mio_fatal failed "mio: cannot find where $v_image lies on the Ventoy stick"
+	mio_wait_stick "$v_part" 8 || mio_fatal missing "mio: the Ventoy partition $v_part did not appear"
+	"$v_tools/dmsetup" create mio-iso --readonly "$work/ventoy-iso.table" >/dev/null 2>&1 ||
+		mio_fatal failed "mio: cannot open $v_image on the Ventoy stick"
+	if [ -f /ventoy/ventoy_persistent_map ]; then
+		if "$v_tools/vtoydm" -p -f /ventoy/ventoy_persistent_map -d "$v_disk" >"$work/ventoy-data.table" 2>/dev/null &&
+			"$v_tools/dmsetup" create mio-data "$work/ventoy-data.table" >/dev/null 2>&1; then
+			mio_say "ventoy: the data file is attached"
+		else
+			mio_say "ventoy: cannot attach the data file, so nothing is saved"
+		fi
+	else
+		mio_say "ventoy: started without a data file, so nothing is saved"
+	fi
+	v_iso=$(mio_dm mio-iso) || mio_fatal failed "mio: the device for $v_image did not appear"
+	mkdir -p "$work/iso"
+	mount -t iso9660 -o ro "$v_iso" "$work/iso" || mio_fatal ventoy "mio: cannot read $v_image"
+	[ -f "$work/iso/mio/root.sfs" ] || mio_fatal ventoy "mio: $v_image is not a Mio ISO"
+	dev=$(losetup -f) && losetup -r "$dev" "$work/iso/mio/root.sfs" || mio_fatal failed "mio: cannot open the root image in $v_image"
+	want_dev=$dev
+	printf '%s\n' "$v_image" >"$work/ventoy"
+	v_part=$(readlink -f "$v_part")
+	echo "${v_part##*/} $(sed -n 's/^DISKSEQ=//p' "/sys/class/block/${v_part##*/}/uevent")" >"$work/root"
+}
+
+mio_ventoy_release()
+{
+	losetup -d "$dev" 2>/dev/null
+	umount "$work/iso" 2>/dev/null && "/ventoy/tool/dmsetup" remove mio-iso >/dev/null 2>&1 &&
+		mio_say "ventoy: the system is in RAM, the ISO is released"
 }
 
 mio_twins()
@@ -290,6 +369,9 @@ mountroot()
 	nocopy=0
 	mio_splash=0
 	mio_checked=
+	ventoy=0
+	work=/run/mio
+	mkdir -p "$work"
 	for x in $(cat /proc/cmdline); do
 		case "$x" in
 		splash) [ -x /bin/plymouth ] || [ -x /usr/bin/plymouth ] || [ -x /sbin/plymouth ] && mio_splash=1 ;;
@@ -303,24 +385,27 @@ mountroot()
 		modprobe "$m" 2>/dev/null
 	done
 
-	want_dev="${rootdev:-/dev/disk/by-partlabel/root-$slot}"
-	dev="$want_dev"
-	mio_say "waiting for $dev"
-	mio_message find
-	mio_wait_stick "$want_dev" 8 || mio_fatal missing "mio: root partition $want_dev did not appear. Is the USB stick plugged in?"
-	mio_message find
-	udevadm settle --timeout=3 2>/dev/null
-	if mio_twins "${rootdev:+${rootdev##*/}}"; then
-		mio_fatal twin "mio: more than one disk has the partition $want_dev. Unplug the other Mio stick."
+	if [ -f /ventoy/ventoy_os_param ] && [ -f /ventoy/ventoy_image_map ] && [ -x /ventoy/tool/vtoydm ]; then
+		ventoy=1
+		mio_ventoy
+	else
+		want_dev="${rootdev:-/dev/disk/by-partlabel/root-$slot}"
+		dev="$want_dev"
+		mio_say "waiting for $dev"
+		mio_message find
+		mio_wait_stick "$want_dev" 8 || mio_fatal missing "mio: root partition $want_dev did not appear. Is the USB stick plugged in?"
+		mio_message find
+		udevadm settle --timeout=3 2>/dev/null
+		if mio_twins "${rootdev:+${rootdev##*/}}"; then
+			mio_fatal twin "mio: more than one disk has the partition $want_dev. Unplug the other Mio stick."
+		fi
+		dev=$(readlink -f "$want_dev")
+
+		echo "${dev##*/} $(sed -n 's/^DISKSEQ=//p' "/sys/class/block/${dev##*/}/uevent")" >"$work/root"
+		mio_resume
 	fi
-	dev=$(readlink -f "$want_dev")
 
-	work=/run/mio
-	mkdir -p "$work"
-	echo "${dev##*/} $(sed -n 's/^DISKSEQ=//p' "/sys/class/block/${dev##*/}/uevent")" >"$work/root"
-	mio_resume
-
-	bytes=$(mio_squashfs_size "$dev") || mio_fatal damaged "mio: $dev does not start with a squashfs image"
+	bytes=$(mio_squashfs_size "$dev") || mio_damaged "mio: $dev does not start with a squashfs image"
 	mio_say "root image is $((bytes / 1048576)) MiB"
 
 	work=/run/mio
@@ -374,7 +459,7 @@ mountroot()
 		else
 			mio_say "WARNING: could not use the RAM copy ($copied of $want bytes): running from the stick, do not remove it"
 			mio_diagnose "$dev" "$bytes" "$want"
-			[ "$mio_checked" != 0 ] && mio_fatal damaged "mio: the root image on the stick is damaged"
+			[ "$mio_checked" != 0 ] && mio_damaged "mio: the root image on the stick is damaged"
 			mode=usb
 			why=copy
 			rm -f "$src"
@@ -401,6 +486,7 @@ mountroot()
 		cp -a /mio-dev/. "${rootmnt}/" && mio_say "development files applied over the root"
 	fi
 
+	[ "$ventoy" = 1 ] && [ "$mode" = ram ] && mio_ventoy_release
 	[ "$mode" = ram ] && mio_message root
 	mio_say "root ready (mode: $mode)"
 }

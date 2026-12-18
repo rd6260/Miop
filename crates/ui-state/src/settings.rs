@@ -20,6 +20,7 @@ pub struct SettingsState {
     pub in_page: bool,
     items: Vec<Item>,
     pub confirm_forget: bool,
+    pub confirm_delete_profile: bool,
     pub device: Option<String>,
     pub pad: Option<usize>,
     pad_right: bool,
@@ -121,6 +122,7 @@ mod tests {
             pads: &NO_PADS,
             pad_page: None,
             mal: true,
+            profile: None,
         }
     }
 
@@ -1237,6 +1239,50 @@ mod tests {
             Some(Outcome::Action(Action::ForgetDevice))
         );
         assert!(!state.confirm_forget);
+    }
+
+    #[test]
+    fn the_signed_in_profile_heads_its_page_and_deleting_it_needs_two_presses() {
+        let mut state = SettingsState::new(false, true);
+        let mut prefs = Prefs::default();
+        let accounts = Category::ALL
+            .iter()
+            .position(|c| *c == Category::Accounts)
+            .unwrap();
+        state.select_category(accounts);
+        let page = state.page(&view(&prefs, &[]));
+        assert!(page.groups.iter().all(|g| g.title != "Profile"));
+        let signed_in = SettingsView {
+            profile: Some(("Aki", "PIN")),
+            ..view(&prefs, &[])
+        };
+        let page = state.page(&signed_in);
+        assert_eq!(page.groups[0].title, "Profile");
+        assert_eq!(page.groups[0].rows[0].value, "Aki");
+        assert_eq!(page.groups[0].rows[1].value, "PIN");
+        let delete = state
+            .items
+            .iter()
+            .position(|i| *i == Item::ProfileDelete)
+            .unwrap();
+        let switch = state
+            .items
+            .iter()
+            .position(|i| *i == Item::ProfileSwitch)
+            .unwrap();
+        assert_eq!(
+            state.activate(switch, &mut prefs),
+            Some(Outcome::Action(Action::SwitchProfile))
+        );
+        assert_eq!(state.activate(delete, &mut prefs), None);
+        assert!(state.confirm_delete_profile);
+        state.activate(switch, &mut prefs);
+        assert!(!state.confirm_delete_profile);
+        assert_eq!(state.activate(delete, &mut prefs), None);
+        assert_eq!(
+            state.activate(delete, &mut prefs),
+            Some(Outcome::Action(Action::DeleteProfile))
+        );
     }
 
     #[test]

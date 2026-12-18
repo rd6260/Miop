@@ -60,6 +60,19 @@ pub fn derive(machine: Option<&MachineId>, salt: &Salt) -> DeviceKeys {
     DeviceKeys { dir_name, key }
 }
 
+/// The key for what the stick keeps for every PC and profile. It depends only on the stick, so
+/// anyone holding the stick can read that data.
+pub fn stick_keys(salt: &Salt) -> DeviceKeys {
+    let mut key = [0u8; 32];
+    Hkdf::<Sha256>::new(Some(salt), b"stick")
+        .expand(b"mio store key", &mut key)
+        .expect("32 bytes fit");
+    DeviceKeys {
+        dir_name: "stick".into(),
+        key,
+    }
+}
+
 pub fn load_or_create_salt(path: &Path) -> Result<Salt> {
     match fs::read(path) {
         Ok(bytes) => bytes

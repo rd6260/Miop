@@ -89,6 +89,7 @@ pub(super) fn verify(repo: &str, tag: &str) -> Result<(), String> {
     let dir = dir.path();
     let version = &tag[1..];
     let image = format!("mio-{version}.img.xz");
+    let iso = format!("mio-ventoy-{version}.iso");
     let signed_files = [
         "manifest.json",
         "root.img",
@@ -96,6 +97,7 @@ pub(super) fn verify(repo: &str, tag: &str) -> Result<(), String> {
         "initrd.img",
         "vmlinuz",
         image.as_str(),
+        iso.as_str(),
     ];
     let mut files = signed_files.to_vec();
     files.extend([
@@ -123,7 +125,9 @@ pub(super) fn verify(repo: &str, tag: &str) -> Result<(), String> {
             return Err(format!("GitHub digest mismatch for {name}"));
         }
     }
-    println!("Verified {tag} signed checksums, disk image and all GitHub asset digests");
+    println!(
+        "Verified {tag} signed checksums, disk image, Ventoy ISO and all GitHub asset digests"
+    );
     Ok(())
 }
 

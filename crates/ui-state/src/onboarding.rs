@@ -1,30 +1,64 @@
 use crate::input::Key;
-use crate::tracks::{LANGUAGES, language};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     Welcome,
     Layout,
+    Profile,
     Wifi,
     Time,
+    Library,
     Theme,
     Accounts,
-    Sources,
-    Library,
     Player,
+    Sources,
 }
 
-const ORDER: [Step; 9] = [
+/// This PC's steps come first, then the profile's, then the stick's.
+const ORDER: [Step; 10] = [
     Step::Welcome,
     Step::Layout,
+    Step::Profile,
     Step::Wifi,
     Step::Time,
+    Step::Library,
     Step::Theme,
     Step::Accounts,
-    Step::Sources,
-    Step::Library,
     Step::Player,
+    Step::Sources,
 ];
+
+/// What still needs setting up, which decides the steps shown.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Plan {
+    /// This PC was never set up.
+    pub machine: bool,
+    /// The signed-in profile was just made.
+    pub profile: bool,
+    /// The stick was never set up.
+    pub stick: bool,
+    pub wifi: bool,
+    /// Profiles can be kept, so one has to be picked.
+    pub profiles: bool,
+    pub signed_in: bool,
+}
+
+impl Plan {
+    pub fn shows(self, step: Step) -> bool {
+        match step {
+            Step::Welcome | Step::Layout | Step::Library => self.machine,
+            Step::Wifi => self.machine && self.wifi,
+            Step::Profile => self.profiles && !self.signed_in,
+            Step::Time => self.machine || self.profile,
+            Step::Theme | Step::Accounts | Step::Player => self.profile,
+            Step::Sources => self.stick,
+        }
+    }
+}
+
+fn at(step: Step) -> usize {
+    ORDER.iter().position(|s| *s == step).unwrap_or(0)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stop {
@@ -53,57 +87,71 @@ impl Stop {
 
 pub const PLAYER_OPTIONS: usize = 4;
 
+/// Kept by this PC: it was set up, and the step setting up stopped at.
 pub const ONBOARDED: &str = "onboarded";
 pub const STEP: &str = "onboarding_step";
+/// Kept by the profile: its own steps were done.
+pub const PROFILE_ONBOARDED: &str = "profile_onboarded";
+/// Kept by the stick: its own steps were done.
+pub const STICK_ONBOARDED: &str = "stick_onboarded";
 
-pub fn start_step(onboarded: bool, saved: Option<&str>) -> Option<Step> {
-    if onboarded {
-        return None;
+fn parse(saved: Option<&str>) -> Option<Step> {
+    ORDER.into_iter().find(|s| Some(saved_name(*s)) == saved)
+}
+
+/// Where setting up starts at boot, if anything is left. A step saved past the profile waits for
+/// the sign-in; [`after_profile`] picks it up again.
+pub fn start_step(plan: Plan, saved: Option<&str>) -> Option<Step> {
+    match parse(saved).filter(|s| plan.machine && plan.shows(*s)) {
+        Some(step) if plan.shows(Step::Profile) && at(step) > at(Step::Profile) => {
+            Some(Step::Profile)
+        }
+        Some(step) => Some(step),
+        None => ORDER.into_iter().find(|s| plan.shows(*s)),
     }
-    Some(
-        ORDER
-            .into_iter()
-            .find(|s| Some(saved_name(*s)) == saved)
-            .unwrap_or(Step::Welcome),
-    )
 }
 
-fn shown(step: Step, wifi_needed: bool) -> bool {
-    step != Step::Wifi || wifi_needed
+/// The step after signing in: the one setting up stopped at, or the next one shown.
+pub fn after_profile(plan: Plan, saved: Option<&str>) -> Option<Step> {
+    parse(saved)
+        .filter(|s| plan.machine && plan.shows(*s) && at(*s) > at(Step::Profile))
+        .or_else(|| next(Step::Profile, plan))
 }
 
-pub fn steps(wifi_needed: bool) -> Vec<Step> {
+pub fn steps(plan: Plan) -> Vec<Step> {
     ORDER
         .into_iter()
-        .filter(|s| *s != Step::Welcome && shown(*s, wifi_needed))
+        .filter(|s| *s != Step::Welcome && plan.shows(*s))
         .collect()
 }
 
-pub fn next(step: Step, wifi_needed: bool) -> Option<Step> {
+pub fn next(step: Step, plan: Plan) -> Option<Step> {
     ORDER
         .into_iter()
         .skip_while(|s| *s != step)
         .skip(1)
-        .find(|s| shown(*s, wifi_needed))
+        .find(|s| plan.shows(*s))
 }
 
-pub fn previous(step: Step, wifi_needed: bool) -> Option<Step> {
+pub fn previous(step: Step, plan: Plan) -> Option<Step> {
     ORDER
         .into_iter()
         .rev()
         .skip_while(|s| *s != step)
         .skip(1)
-        .find(|s| shown(*s, wifi_needed))
+        .find(|s| plan.shows(*s))
 }
 
-pub fn is_last(step: Step) -> bool {
-    ORDER.last() == Some(&step)
+pub fn is_last(step: Step, plan: Plan) -> bool {
+    next(step, plan).is_none()
 }
 
-pub fn stops(step: Step, items: usize) -> Vec<Stop> {
+pub fn stops(step: Step, items: usize, last: bool) -> Vec<Stop> {
     let mut stops = match step {
         Step::Welcome => return vec![Stop::Start, Stop::Layout],
-        Step::Layout | Step::Wifi | Step::Theme | Step::Accounts => return Vec::new(),
+        Step::Layout | Step::Wifi | Step::Theme | Step::Accounts | Step::Profile => {
+            return Vec::new();
+        }
         Step::Time => vec![
             Stop::Zone,
             Stop::Clock,
@@ -115,14 +163,15 @@ pub fn stops(step: Step, items: usize) -> Vec<Stop> {
             .into_iter()
             .chain((0..items).map(Stop::Repo))
             .collect(),
-        Step::Library => [Stop::Everything, Stop::Chosen]
+        Step::Library => [Stop::Chosen, Stop::Everything]
             .into_iter()
             .chain((0..items).map(Stop::Row))
+            .chain([Stop::Add])
             .collect(),
         Step::Player => (0..PLAYER_OPTIONS).map(Stop::Option).collect(),
     };
     stops.push(Stop::Back);
-    if !is_last(step) {
+    if !last {
         stops.push(Stop::Skip);
     }
     stops.push(Stop::Next);
@@ -132,7 +181,7 @@ pub fn stops(step: Step, items: usize) -> Vec<Stop> {
 pub fn first_stop(step: Step) -> Option<Stop> {
     match step {
         Step::Welcome => Some(Stop::Start),
-        Step::Layout | Step::Wifi | Step::Theme | Step::Accounts => None,
+        Step::Layout | Step::Wifi | Step::Theme | Step::Accounts | Step::Profile => None,
         _ => Some(Stop::Next),
     }
 }
@@ -170,6 +219,7 @@ pub fn label(step: Step) -> &'static str {
     match step {
         Step::Welcome => "Welcome",
         Step::Layout => "Keyboard",
+        Step::Profile => "Profile",
         Step::Wifi => "Wi-Fi",
         Step::Time => "Time and titles",
         Step::Theme => "Theme",
@@ -184,6 +234,7 @@ pub fn saved_name(step: Step) -> &'static str {
     match step {
         Step::Welcome => "welcome",
         Step::Layout => "layout",
+        Step::Profile => "profile",
         Step::Wifi => "wifi",
         Step::Time => "time",
         Step::Theme => "theme",
@@ -194,114 +245,164 @@ pub fn saved_name(step: Step) -> &'static str {
     }
 }
 
-pub fn next_language(code: Option<&str>) -> Option<String> {
-    let next = code.and_then(language).map_or(0, |i| i + 1);
-    LANGUAGES.get(next).map(|l| l.codes[0].to_owned())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const NEW: Plan = Plan {
+        machine: true,
+        profile: false,
+        stick: true,
+        wifi: true,
+        profiles: true,
+        signed_in: false,
+    };
+
+    fn signed_in(plan: Plan, made: bool) -> Plan {
+        Plan {
+            signed_in: true,
+            profile: made,
+            ..plan
+        }
+    }
+
     #[test]
     fn a_new_machine_starts_with_the_welcome() {
-        assert_eq!(start_step(false, None), Some(Step::Welcome));
-        assert_eq!(start_step(false, Some("garbage")), Some(Step::Welcome));
+        assert_eq!(start_step(NEW, None), Some(Step::Welcome));
+        assert_eq!(start_step(NEW, Some("garbage")), Some(Step::Welcome));
     }
 
     #[test]
-    fn a_restart_resumes_where_it_stopped() {
-        assert_eq!(start_step(false, Some("wifi")), Some(Step::Wifi));
-        assert_eq!(start_step(false, Some("layout")), Some(Step::Layout));
-        assert_eq!(start_step(false, Some("library")), Some(Step::Library));
+    fn a_restart_before_the_profile_resumes_and_after_it_signs_in_first() {
+        assert_eq!(start_step(NEW, Some("layout")), Some(Step::Layout));
+        assert_eq!(start_step(NEW, Some("wifi")), Some(Step::Profile));
+        assert_eq!(
+            after_profile(signed_in(NEW, false), Some("library")),
+            Some(Step::Library)
+        );
+        assert_eq!(after_profile(signed_in(NEW, false), None), Some(Step::Wifi));
     }
 
     #[test]
-    fn a_finished_machine_skips_it() {
-        assert_eq!(start_step(true, None), None);
-        assert_eq!(start_step(true, Some("wifi")), None);
+    fn a_set_up_pc_asks_only_for_the_profile() {
+        let known = Plan {
+            machine: false,
+            stick: false,
+            ..NEW
+        };
+        assert_eq!(start_step(known, Some("wifi")), Some(Step::Profile));
+        assert_eq!(after_profile(signed_in(known, false), None), None);
+        assert_eq!(start_step(signed_in(known, false), None), None);
+        let made = signed_in(known, true);
+        assert_eq!(after_profile(made, None), Some(Step::Time));
+        assert_eq!(
+            steps(made),
+            [Step::Time, Step::Theme, Step::Accounts, Step::Player]
+        );
+    }
+
+    #[test]
+    fn without_profiles_the_profile_step_is_left_out() {
+        let ram = Plan {
+            profiles: false,
+            profile: true,
+            ..NEW
+        };
+        assert!(!steps(ram).contains(&Step::Profile));
+        assert_eq!(next(Step::Layout, ram), Some(Step::Wifi));
     }
 
     #[test]
     fn the_steps_come_in_the_agreed_order() {
         assert_eq!(
-            steps(true),
+            steps(NEW),
+            [
+                Step::Layout,
+                Step::Profile,
+                Step::Wifi,
+                Step::Time,
+                Step::Library,
+                Step::Sources
+            ]
+        );
+        assert_eq!(
+            steps(signed_in(NEW, true)),
             [
                 Step::Layout,
                 Step::Wifi,
                 Step::Time,
+                Step::Library,
                 Step::Theme,
                 Step::Accounts,
-                Step::Sources,
-                Step::Library,
-                Step::Player
+                Step::Player,
+                Step::Sources
             ]
         );
-        assert_eq!(steps(false).len(), 7);
-        assert!(!steps(false).contains(&Step::Wifi));
+        let wired = Plan { wifi: false, ..NEW };
+        assert!(!steps(wired).contains(&Step::Wifi));
     }
 
     #[test]
-    fn next_walks_the_steps_and_skips_wifi_when_wired() {
-        assert_eq!(next(Step::Welcome, true), Some(Step::Layout));
-        assert_eq!(next(Step::Layout, true), Some(Step::Wifi));
-        assert_eq!(next(Step::Layout, false), Some(Step::Time));
-        assert_eq!(next(Step::Wifi, true), Some(Step::Time));
-        assert_eq!(next(Step::Accounts, true), Some(Step::Sources));
-        assert_eq!(next(Step::Player, true), None);
-    }
-
-    #[test]
-    fn back_undoes_next() {
-        for wifi in [true, false] {
-            for step in ORDER.into_iter().filter(|s| shown(*s, wifi)) {
-                if let Some(after) = next(step, wifi) {
-                    assert_eq!(previous(after, wifi), Some(step));
+    fn back_undoes_next_and_never_returns_to_the_profile_once_signed_in() {
+        for plan in [
+            NEW,
+            signed_in(NEW, true),
+            signed_in(NEW, false),
+            Plan { wifi: false, ..NEW },
+        ] {
+            for step in ORDER.into_iter().filter(|s| plan.shows(*s)) {
+                if let Some(after) = next(step, plan) {
+                    assert_eq!(previous(after, plan), Some(step));
                 }
             }
         }
-        assert_eq!(previous(Step::Time, false), Some(Step::Layout));
-        assert_eq!(previous(Step::Welcome, true), None);
+        assert_eq!(
+            previous(Step::Wifi, signed_in(NEW, true)),
+            Some(Step::Layout)
+        );
+        assert_eq!(previous(Step::Welcome, NEW), None);
     }
 
     #[test]
     fn every_step_but_the_last_can_be_skipped() {
         for step in [Step::Time, Step::Sources, Step::Library] {
-            assert!(stops(step, 0).contains(&Stop::Skip));
+            assert!(stops(step, 0, false).contains(&Stop::Skip));
         }
-        let last = stops(Step::Player, 0);
+        let last = stops(Step::Sources, 0, true);
         assert!(!last.contains(&Stop::Skip));
         assert_eq!(last[last.len() - 2..], [Stop::Back, Stop::Next]);
+        assert!(is_last(Step::Sources, NEW));
+        assert!(is_last(
+            Step::Player,
+            Plan {
+                stick: false,
+                ..signed_in(NEW, true)
+            }
+        ));
     }
 
     #[test]
     fn a_new_step_starts_on_next_and_focus_moves_through_its_stops() {
-        let stops = stops(Step::Library, 2);
+        let stops = stops(Step::Library, 2, false);
         assert_eq!(first_stop(Step::Library), Some(Stop::Next));
         assert_eq!(move_focus(&stops, Some(Stop::Next), -1), Some(Stop::Skip));
         assert_eq!(move_focus(&stops, Some(Stop::Next), 1), Some(Stop::Next));
         assert_eq!(
-            move_focus(&stops, Some(Stop::Chosen), 1),
+            move_focus(&stops, Some(Stop::Everything), 1),
             Some(Stop::Row(0))
         );
+        assert_eq!(move_focus(&stops, Some(Stop::Row(1)), 1), Some(Stop::Add));
         assert_eq!(
-            move_focus(&stops, Some(Stop::Everything), -1),
-            Some(Stop::Everything)
+            move_focus(&stops, Some(Stop::Chosen), -1),
+            Some(Stop::Chosen)
         );
         assert_eq!(first_stop(Step::Welcome), Some(Stop::Start));
         assert_eq!(move_focus(&[], Some(Stop::Start), 1), None);
     }
 
     #[test]
-    fn languages_cycle_through_the_list_and_back_to_the_file_default() {
-        assert_eq!(next_language(None).as_deref(), Some("ja"));
-        assert_eq!(next_language(Some("ja")).as_deref(), Some("en"));
-        assert_eq!(next_language(Some("tr")), None);
-    }
-
-    #[test]
     fn sources_arrows_follow_the_layout() {
-        let two = stops(Step::Sources, 2);
+        let two = stops(Step::Sources, 2, false);
         let go = |at, key| move_sources(&two, Some(at), key);
         assert_eq!(go(Stop::Field, Key::Left), Some(Stop::Field));
         assert_eq!(go(Stop::Field, Key::Right), Some(Stop::Add));
@@ -315,7 +416,7 @@ mod tests {
         assert_eq!(go(Stop::Next, Key::Left), Some(Stop::Skip));
         assert_eq!(go(Stop::Back, Key::Left), Some(Stop::Back));
         assert_eq!(go(Stop::Back, Key::Down), Some(Stop::Back));
-        let empty = stops(Step::Sources, 0);
+        let empty = stops(Step::Sources, 0, false);
         assert_eq!(
             move_sources(&empty, Some(Stop::Field), Key::Down),
             Some(Stop::Next)

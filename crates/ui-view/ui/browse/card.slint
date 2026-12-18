@@ -4,6 +4,7 @@ import { Icon } from "../components/icon.slint";
 import { Icons } from "../icons.slint";
 import { FocusRing } from "../components/focus-ring.slint";
 import { HoldArea } from "../components/hold-area.slint";
+import { Star } from "../components/star.slint";
 
 component Art inherits Rectangle {
     in property <CardData> data;
@@ -94,17 +95,26 @@ export component Poster inherits Rectangle {
     in property <bool> accent-meta: false;
     callback clicked();
     callback held();
-    private property <bool> full-title: (root.focused || hold.hover) && measure.preferred-width > root.width;
+    private property <length> art-height: root.card-width * 1.5;
+    private property <bool> lifted: root.focused || hold.hover;
+    private property <float> lift: root.lifted ? 1.04 : 1.0;
+    animate lift {
+        duration: 140ms;
+        easing: ease-out;
+    }
+    private property <bool> long-title: measure.preferred-width > root.width;
+    private property <bool> has-info: root.long-title || root.data.score != "" || root.data.details != "" || root.data.genres != "";
+    private property <length> info-bottom: root.data.list-status > 0 ? 46px : root.data.progress >= 0 ? 17px : 12px;
     width: root.card-width;
-    height: art.height + 53.5px;
+    height: root.art-height + 53.5px;
     art := Rectangle {
-        x: 0px;
-        y: 0px;
-        width: parent.width;
-        height: root.card-width * 1.5;
-        drop-shadow-color: (root.focused || hold.hover) ? Theme.shadow : transparent;
-        drop-shadow-blur: (root.focused || hold.hover) ? 16px : 0px;
-        drop-shadow-offset-y: (root.focused || hold.hover) ? 6px : 0px;
+        x: root.width * (1 - root.lift) / 2;
+        y: root.art-height * (1 - root.lift) / 2;
+        width: root.width * root.lift;
+        height: root.art-height * root.lift;
+        drop-shadow-color: root.lifted ? Theme.shadow : transparent;
+        drop-shadow-blur: root.lifted ? 18px : 0px;
+        drop-shadow-offset-y: root.lifted ? 8px : 0px;
         Rectangle {
             x: 0px;
             y: 0px;
@@ -120,6 +130,66 @@ export component Poster inherits Rectangle {
                 width: parent.width;
                 height: parent.height;
                 data: root.data;
+            }
+            if root.has-info: Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                opacity: root.lifted ? 1 : 0;
+                animate opacity {
+                    duration: 140ms;
+                    easing: ease-out;
+                }
+                background: @linear-gradient(180deg, #00000000 35%, #000000d8 100%);
+                VerticalLayout {
+                    x: 12px;
+                    y: parent.height - self.height - root.info-bottom;
+                    width: parent.width - 24px;
+                    height: self.preferred-height;
+                    spacing: 4px;
+                    if root.long-title: Text {
+                        height: min(self.preferred-height, 3 * 19px);
+                        text: root.data.title;
+                        color: #ffffff;
+                        font-size: Theme.font-small;
+                        font-weight: 700;
+                        wrap: word-wrap;
+                        overflow: elide;
+                    }
+                    if root.data.score != "" || root.data.details != "": HorizontalLayout {
+                        spacing: 5px;
+                        alignment: start;
+                        if root.data.score != "": VerticalLayout {
+                            alignment: center;
+                            Star {
+                                width: 13px;
+                                height: 13px;
+                            }
+                        }
+                        if root.data.score != "": Text {
+                            text: root.data.score;
+                            color: Theme.warn;
+                            font-size: Theme.font-small;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                        if root.data.details != "": Text {
+                            horizontal-stretch: 1;
+                            text: root.data.score != "" ? "· " + root.data.details : root.data.details;
+                            color: #ffffffd8;
+                            font-size: Theme.font-small;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                    }
+                    if root.data.genres != "": Text {
+                        text: root.data.genres;
+                        color: #ffffffa8;
+                        font-size: Theme.font-small;
+                        overflow: elide;
+                    }
+                }
             }
             if root.data.count > 0: Rectangle {
                 x: parent.width - self.width - 8px;
@@ -167,20 +237,19 @@ export component Poster inherits Rectangle {
     }
     Text {
         x: 0px;
-        y: art.height + 10px;
+        y: root.art-height + 10px;
         width: parent.width;
-        height: root.full-title ? 43.5px : 21.6px;
+        height: 21.6px;
         text: root.data.title;
         color: Theme.text;
         font-size: Theme.font;
         font-weight: 600;
-        wrap: root.full-title ? word-wrap : no-wrap;
         overflow: elide;
-        vertical-alignment: root.full-title ? top : center;
+        vertical-alignment: center;
     }
-    if !root.full-title: Text {
+    Text {
         x: 0px;
-        y: art.height + 34.6px;
+        y: root.art-height + 34.6px;
         width: parent.width;
         height: 18.9px;
         text: root.data.meta;

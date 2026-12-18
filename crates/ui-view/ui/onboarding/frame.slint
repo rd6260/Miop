@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Button } from "../components/button.slint";
 import { SettingsRow, SettingsRowData } from "../settings/parts.slint";
+import { Onboarding } from "state.slint";
 
 export component ChoiceList inherits Rectangle {
     in property <[SettingsRowData]> rows;
@@ -55,9 +56,11 @@ export component ChoiceList inherits Rectangle {
 
 export component StepNav inherits Rectangle {
     in property <bool> back: true;
-    in property <bool> skip: true;
+    in property <bool> skip: !Onboarding.last;
     in property <bool> next-chevron: true;
-    in property <string> next: "Next";
+    in property <string> next: Onboarding.last ? @tr("Done") : @tr("Next");
+    in property <bool> next-shown: true;
+    in property <bool> next-enabled: true;
     in property <int> nav-stop: -1;
     callback back-clicked();
     callback skip-clicked();
@@ -85,19 +88,21 @@ export component StepNav inherits Rectangle {
                 root.skip-clicked();
             }
         }
-        if root.next-chevron: Button {
+        if root.next-shown && root.next-chevron: Button {
             text: root.next;
             icon: Icons.chevron-right;
             icon-end: true;
             kind: "primary";
+            enabled: root.next-enabled;
             focused: root.nav-stop == 2;
             clicked => {
                 root.next-clicked();
             }
         }
-        if !root.next-chevron: Button {
+        if root.next-shown && !root.next-chevron: Button {
             text: root.next;
             kind: "primary";
+            enabled: root.next-enabled;
             focused: root.nav-stop == 2;
             clicked => {
                 root.next-clicked();

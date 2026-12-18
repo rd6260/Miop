@@ -6,6 +6,8 @@ mod json;
 pub mod keys;
 pub mod machine_id;
 mod memory;
+pub mod profiles;
+mod split;
 pub mod torrent_history;
 
 use std::path::{Path, PathBuf};
@@ -14,11 +16,12 @@ use anyhow::Result;
 use mio_core::media::MediaKey;
 
 pub use common::CommonCache;
-pub use crypt::{DeviceKeys, Salt, derive, load_or_create_salt};
+pub use crypt::{DeviceKeys, Salt, derive, load_or_create_salt, stick_keys};
 pub use file::{FileStore, out_of_space, rekey};
 pub use json::{load_json, save_json};
 pub use keys::AliasStore;
 pub use memory::MemoryStore;
+pub use split::{Scope, SplitStore, blob_scope, setting_scope};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WatchRecord {

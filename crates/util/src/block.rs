@@ -6,6 +6,18 @@ pub fn boot_partition() -> Option<PathBuf> {
     boot_partition_in(Path::new("/run/mio/root"), Path::new("/sys/class/block"))
 }
 
+/// The ISO Ventoy started Mio from, when it did: the initramfs records it. The stick then belongs to Ventoy (its
+/// partitions are Ventoy's, the saved data is a persistence file) and Mio updates only by a new ISO.
+pub fn ventoy_image() -> Option<String> {
+    let text = fs::read_to_string("/run/mio/ventoy").ok()?;
+    let image = text.trim();
+    (!image.is_empty()).then(|| image.to_owned())
+}
+
+pub fn booted_from_ventoy() -> bool {
+    Path::new("/run/mio/ventoy").exists()
+}
+
 fn boot_partition_in(record: &Path, sys: &Path) -> Option<PathBuf> {
     let text = fs::read_to_string(record).ok()?;
     let (name, seq) = text.trim().split_once(' ')?;

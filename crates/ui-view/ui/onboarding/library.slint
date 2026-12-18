@@ -9,7 +9,7 @@ component LibraryRow inherits Rectangle {
     in property <LibraryRowData> data;
     in property <bool> divider: true;
     in property <bool> focused;
-    callback toggled();
+    callback removed();
     height: 64px;
     if root.divider: Rectangle {
         y: 63.2px;
@@ -17,26 +17,16 @@ component LibraryRow inherits Rectangle {
         height: 0.8px;
         background: Theme.line;
     }
-    TouchArea {
-        enabled: !root.data.locked;
-        accessible-role: checkbox;
-        accessible-label: root.data.title;
-        accessible-checkable: true;
-        accessible-checked: root.data.checked;
-        clicked => {
-            root.toggled();
-        }
-    }
     Icon {
-        x: root.data.folder ? 52px : 18px;
+        x: 18px;
         y: 22px;
         source: root.data.folder ? Icons.folder : Icons.hard-drive;
-        tint: root.data.checked ? Theme.accent : Theme.dim;
+        tint: Theme.accent;
         size: 20px;
     }
     VerticalLayout {
-        x: root.data.folder ? 88px : 54px;
-        width: parent.width - self.x - 44px;
+        x: 54px;
+        width: parent.width - self.x - 64px;
         height: parent.height;
         alignment: center;
         spacing: 2px;
@@ -59,21 +49,31 @@ component LibraryRow inherits Rectangle {
         }
     }
     Rectangle {
-        x: parent.width - 28px;
-        y: 18px;
-        width: 28px;
-        height: 28px;
-        border-radius: 8px;
-        background: root.data.checked ? Theme.accent : transparent;
-        border-width: root.data.checked ? 0px : 2px;
-        border-color: Theme.faint;
-        opacity: root.data.locked ? 0.4 : 1.0;
-        if root.data.checked: Icon {
-            x: 6px;
-            y: 6px;
-            source: Icons.check;
-            tint: Theme.on-accent;
-            size: 16px;
+        x: parent.width - 52px;
+        y: (parent.height - self.height) / 2;
+        width: Theme.touch;
+        height: Theme.touch;
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 34px;
+            height: 34px;
+            border-radius: 17px;
+            background: remove-area.pressed || remove-area.has-hover || (root.focused && Focus.visible) ? Theme.surface-3 : transparent;
+            Icon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                source: Icons.x;
+                tint: remove-area.has-hover || (root.focused && Focus.visible) ? Theme.text : Theme.dim;
+                size: 18px;
+            }
+        }
+        remove-area := TouchArea {
+            accessible-role: button;
+            accessible-label: @tr("Remove {}", root.data.title);
+            clicked => {
+                root.removed();
+            }
         }
     }
     if root.focused && Focus.visible: Rectangle {
@@ -81,7 +81,73 @@ component LibraryRow inherits Rectangle {
         y: 3px;
         width: parent.width - 6px;
         height: parent.height - 6px;
-        border-radius: 15px;
+        border-radius: 12px;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+component AddRow inherits Rectangle {
+    in property <string> note;
+    in property <bool> enabled: true;
+    in property <bool> focused;
+    callback clicked();
+    height: 64px;
+    border-radius: 12px;
+    background: root.enabled && (area.pressed || area.has-hover) ? Theme.surface-2 : transparent;
+    opacity: root.enabled ? 1.0 : 0.5;
+    area := TouchArea {
+        enabled: root.enabled;
+        accessible-role: button;
+        accessible-label: @tr("Add folder");
+        clicked => {
+            root.clicked();
+        }
+    }
+    Rectangle {
+        x: 12px;
+        y: 16px;
+        width: 32px;
+        height: 32px;
+        border-radius: 16px;
+        background: Theme.accent;
+        Icon {
+            x: 7px;
+            y: 7px;
+            source: Icons.plus;
+            tint: Theme.on-accent;
+            size: 18px;
+        }
+    }
+    VerticalLayout {
+        x: 54px;
+        width: parent.width - self.x - 16px;
+        height: parent.height;
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: @tr("Add folder");
+            color: Theme.text;
+            font-size: Theme.font;
+            font-weight: 600;
+            height: 21.6px;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.note;
+            color: Theme.dim;
+            font-size: Theme.font-small;
+            overflow: elide;
+            height: 18.9px;
+            vertical-alignment: center;
+        }
+    }
+    if root.focused && Focus.visible: Rectangle {
+        x: 3px;
+        y: 3px;
+        width: parent.width - 6px;
+        height: parent.height - 6px;
+        border-radius: 12px;
         border-width: 2px;
         border-color: Theme.accent;
     }
@@ -91,6 +157,8 @@ export component LibraryStep inherits OnboardingFrame {
     in property <bool> everything;
     in property <string> count;
     in property <[LibraryRowData]> rows;
+    in property <string> add-note;
+    in property <bool> can-add;
     in property <int> stop: -1;
     in property <int> nav-stop: -1;
     in property <bool> can-back: true;
@@ -98,10 +166,11 @@ export component LibraryStep inherits OnboardingFrame {
     callback back-clicked();
     callback skip-clicked();
     callback next-clicked();
-    private property <int> room: max(2, floor((root.height - 470px) / 64px));
-    private property <int> shown: root.everything ? 0 : min(root.rows.length, root.room);
-    private property <length> list-h: root.shown > 0 ? root.shown * 64px + 14px : 0px;
-    panel-height: 40.5px + 20px + 49.6px + root.list-h + 26px + 52px + 73.6px;
+    private property <int> room: max(1, floor((root.height - 534px) / 64px));
+    private property <int> shown: min(root.rows.length, root.room);
+    private property <length> list-h: root.everything ? 0px : 14px + root.shown * 64px + 64px;
+    private property <length> note-h: 44px;
+    panel-height: 40.5px + 20px + 49.6px + root.list-h + root.note-h + 26px + 52px + 73.6px;
     Text {
         text: @tr("Library");
         color: Theme.text;
@@ -118,10 +187,10 @@ export component LibraryStep inherits OnboardingFrame {
         spacing: 12px;
         FilterSeg {
             items: [
-                { label: @tr("Everything"), count: "", on: root.everything, disabled: false },
                 { label: @tr("Chosen folders"), count: "", on: !root.everything, disabled: false },
+                { label: @tr("Everything"), count: "", on: root.everything, disabled: false },
             ];
-            current: root.everything ? 0 : 1;
+            current: root.everything ? 1 : 0;
             focused: root.stop >= 0 && root.stop <= 1 ? root.stop : -1;
             picked(i) => {
                 root.stop-picked(i);
@@ -138,10 +207,11 @@ export component LibraryStep inherits OnboardingFrame {
             vertical-alignment: center;
         }
     }
-    if root.shown > 0: VerticalLayout {
+    if !root.everything: VerticalLayout {
         height: root.list-h;
         padding-top: 14px;
-        Rectangle {
+        if root.shown > 0: Rectangle {
+            height: root.shown * 64px;
             list := Flickable {
                 x: 0px;
                 y: 0px;
@@ -152,7 +222,6 @@ export component LibraryStep inherits OnboardingFrame {
                     y: i * 64px;
                     width: parent.width;
                     data: row;
-                    divider: i < root.rows.length - 1;
                     focused: root.stop == i + 2;
                     changed focused => {
                         if (self.focused) {
@@ -163,12 +232,32 @@ export component LibraryStep inherits OnboardingFrame {
                             }
                         }
                     }
-                    toggled => {
+                    removed => {
                         root.stop-picked(i + 2);
                     }
                 }
             }
         }
+        AddRow {
+            note: root.add-note;
+            enabled: root.can-add;
+            focused: root.stop == root.rows.length + 2;
+            clicked => {
+                root.stop-picked(root.rows.length + 2);
+            }
+        }
+    }
+    Text {
+        height: root.note-h;
+        text: root.everything
+            ? @tr("Every video on this PC's drives shows up in the library.")
+            : root.rows.length == 0
+                ? @tr("Add the folders that hold your videos. With none added, nothing from this PC shows up in the library.")
+                : @tr("Only these folders show up in the library. You can change them later in Settings.");
+        color: Theme.dim;
+        font-size: Theme.font-small;
+        wrap: word-wrap;
+        vertical-alignment: center;
     }
     Rectangle {
         height: 26px;

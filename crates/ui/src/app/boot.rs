@@ -12,6 +12,7 @@ use super::extensionsui;
 use super::findui;
 use super::metaui;
 use super::onboardingui;
+use super::profilesui;
 use super::scan;
 use super::schedule;
 use super::shell;
@@ -160,6 +161,7 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
 
     let meta = crate::meta::Meta::new(metaui::MetaUi::start_service(deps.store.clone(), 0));
     let ext = extensionsui::ExtState::start(deps.store.clone());
+    let profile = profilesui::ProfileUi::new(deps.profiles, deps.split);
     let aliases = Arc::new(mio_store::AliasStore::new(deps.store));
     let tune = crate::tune::Tune {
         boost,
@@ -224,6 +226,7 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
         btstate: bluetooth::BtState::default(),
         onboarding: None,
         setup: onboardingui::Setup::default(),
+        profile,
         ejecting: false,
         stick_back_waiting: false,
         deleted: None,

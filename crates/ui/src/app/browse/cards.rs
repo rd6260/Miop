@@ -29,6 +29,7 @@ pub(super) fn card_data(
         Some(show) if card.title == card.art => show.title().to_string(),
         _ => card.title.clone(),
     };
+    let (score, details, genres) = card_extras(show);
     CardData {
         title: title.into(),
         meta: card.meta.clone().into(),
@@ -43,7 +44,32 @@ pub(super) fn card_data(
         initials: art::initials(&card.art).into(),
         list_status: badge.0,
         list_progress: badge.1,
+        score,
+        details,
+        genres,
     }
+}
+
+/// What a poster adds while it is focused or hovered: score, length and genres.
+pub(crate) fn card_extras(show: Option<&Show>) -> (SharedString, SharedString, SharedString) {
+    let Some(show) = show else {
+        return Default::default();
+    };
+    let length = if show.is_movie() {
+        show.duration
+            .map_or_else(String::new, |m| format!("{m} min"))
+    } else {
+        match (show.episodes, show.aired()) {
+            (Some(n), _) if n > 0 => count(n as usize, "episode"),
+            (_, Some(n)) if n > 0 => format!("{} so far", count(n as usize, "episode")),
+            _ => String::new(),
+        }
+    };
+    (
+        show.score_label().into(),
+        length.into(),
+        dots(show.genres.iter().take(3)).into(),
+    )
 }
 
 pub(crate) fn series_facts(show: &Show, files: usize) -> Vec<String> {

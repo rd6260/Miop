@@ -60,6 +60,8 @@ Download `mio-<version>.img.xz` from the [latest release](https://github.com/hey
 
 </details>
 
+Already use a [Ventoy](https://www.ventoy.net) stick? Mio can start from it too: see [Mio on a Ventoy stick](docs/ventoy.md).
+
 ## Development
 
 Mio is written in Rust. The UI is [Slint](https://slint.dev), playback is [libmpv](https://mpv.io), torrents are [librqbit](https://github.com/ikatson/rqbit), and the system is Debian 13 built with [mkosi](https://github.com/systemd/mkosi), running a fork of the [cage](https://github.com/cage-kiosk/cage) Wayland kiosk.

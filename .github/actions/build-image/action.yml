@@ -125,8 +125,9 @@ runs:
       shell: bash
       env:
         IMG: ${{ steps.paths.outputs.test-image }}
+        VERSION: ${{ inputs.version }}
       run: |
-        trap 'rm -f -- "$IMG"; df -h "$WORK" /tmp' EXIT
+        trap 'rm -f -- "$IMG" "$WORK/out/mio-ventoy-$VERSION-test.iso"; df -h "$WORK" /tmp' EXIT
         export MIO_APP_BIN="$MIO_TARGET_DIR/release/mio"
         test -x "$MIO_APP_BIN"
         rc=0
@@ -135,6 +136,7 @@ runs:
         cat /tmp/mio-test-data.log
         python3 image/test-update.py "$IMG" --jobs 2 || rc=$?
         python3 image/test-dev.py "$IMG" || rc=$?
+        python3 image/test-ventoy.py "$WORK/out/mio-ventoy-$VERSION-test.iso" || rc=$?
         exit "$rc"
 
     - if: failure()

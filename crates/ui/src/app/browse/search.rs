@@ -359,6 +359,7 @@ impl App {
         let title = s.title().to_string();
         let (c1, c2) = art::colors(&title);
         let badge = self.list_badge(Some(s.id));
+        let (score, details, genres) = super::cards::card_extras(Some(s));
         CardData {
             title: title.as_str().into(),
             meta: meta.into(),
@@ -373,6 +374,9 @@ impl App {
             initials: art::initials(&title).into(),
             list_status: badge.0,
             list_progress: badge.1,
+            score,
+            details,
+            genres,
         }
     }
 

@@ -573,7 +573,9 @@ impl App {
         let g = ui.global::<Overlay>();
         g.set_repo_title(title.into());
         g.set_repo_sub(sub.into());
-        g.set_repo_text(s.text.as_str().into());
+        let (before, after) = super::field::split_at_caret(&s.text, s.caret);
+        g.set_repo_text(before.into());
+        g.set_repo_after(after.into());
         g.set_repo_action(action.into());
         g.set_repo_osk(s.osk);
         g.set_repo_error(s.error);

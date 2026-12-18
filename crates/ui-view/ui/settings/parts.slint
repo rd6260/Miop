@@ -114,13 +114,22 @@ export component SettingsRow inherits Rectangle {
         width: parent.width;
         height: parent.height;
         opacity: root.disabled ? 0.45 : 1.0;
+        if row-area.has-hover || row-area.pressed: Rectangle {
+            x: 4px;
+            y: 2px;
+            width: parent.width - 8px;
+            height: parent.height - 4px;
+            border-radius: 12px;
+            background: Theme.surface-2;
+            opacity: row-area.pressed ? 1.0 : 0.7;
+        }
         if root.divider: Rectangle {
             y: 63.2px;
             width: parent.width;
             height: 0.8px;
             background: Theme.line;
         }
-        TouchArea {
+        row-area := TouchArea {
             enabled: !root.disabled;
             clicked => {
                 root.clicked();

@@ -39,6 +39,7 @@ pub(super) struct Releases {
     retry: Timer,
     retries: usize,
     updatable: bool,
+    ventoy: bool,
     previous: Option<String>,
     slots_read: Option<Instant>,
     switch_after_stop: bool,
@@ -70,6 +71,7 @@ impl App {
             .filter(|_| mio_update::has_slot_b());
         let r = &mut self.releases;
         r.updatable = mio_update::updatable();
+        r.ventoy = !r.updatable && mio_util::block::booted_from_ventoy();
         r.up = Updater::restore(feed::running_version(), stage);
         if let Some(stage) = &r.up.stage {
             r.shown = if stage.ready {
@@ -185,7 +187,7 @@ impl App {
         let feed = GitHub::new(self.feed_setting().as_deref());
         let channel = self.prefs.update_channel;
         let r = &mut self.releases;
-        if !r.updatable {
+        if !r.updatable && !r.ventoy {
             return;
         }
         let Some(id) = r.up.begin_check(Instant::now()) else {
@@ -221,9 +223,9 @@ impl App {
             eprintln!("mio: cannot check for updates: {e}");
         }
         self.schedule_release_retry(result.is_err());
-        let auto = self.prefs.update_download;
+        let auto = self.prefs.update_download && self.releases.updatable;
         self.step(|up| up.checked(result, auto));
-        if !self.releases_downloading() {
+        if self.releases.updatable && !self.releases_downloading() {
             self.releases.slots_read = Some(Instant::now());
             std::thread::spawn(super::updateui::post_slots);
         }
@@ -265,7 +267,7 @@ impl App {
         let Some(release) = self.releases.up.release.clone() else {
             return;
         };
-        if !self.releases.up.may_download() || self.updates_busy() {
+        if !self.releases.updatable || !self.releases.up.may_download() || self.updates_busy() {
             return;
         }
         let stage = self
@@ -397,7 +399,7 @@ impl App {
     pub(super) fn sync_update_badge(&self) {
         let Some(ui) = self.ui() else { return };
         let r = &self.releases;
-        let newer = r.updatable && r.up.offered();
+        let newer = (r.updatable || r.ventoy) && r.up.offered();
         ui.global::<crate::Settings>()
             .set_updates_badge(if newer { "1" } else { "" }.into());
     }
@@ -417,6 +419,7 @@ impl App {
             bytes_per_second: r.rate.bytes_per_second(),
             auto_download: self.prefs.update_download,
             updatable: r.updatable,
+            ventoy: r.ventoy,
         });
         UpdatesView {
             card,
@@ -426,6 +429,7 @@ impl App {
             previous: r.previous.clone().filter(|_| !r.up.writing_over_previous()),
             feed: self.feed_setting().unwrap_or_else(|| "GitHub".into()),
             updatable: r.updatable,
+            ventoy: r.ventoy,
         }
     }
 
@@ -445,6 +449,14 @@ impl App {
     }
 
     fn update_main(&mut self) {
+        if !self.releases.updatable {
+            match self.releases.up.phase {
+                Phase::Failed(_) => self.check_release(),
+                Phase::UpToDate => self.open_release_notes(),
+                _ => {}
+            }
+            return;
+        }
         match self.releases.up.phase {
             Phase::Found | Phase::Paused => self.start_download(),
             Phase::Downloading => self.releases.stop.store(true, Ordering::Relaxed),

@@ -217,17 +217,32 @@ fn groups_of(state: &SettingsState, view: &SettingsView) -> Vec<(&'static str, V
             ("", vec![Item::TorrentUpload, Item::TorrentUploadLimit]),
             ("", vec![Item::TorrentHistory, Item::TorrentClear]),
         ],
-        Category::Accounts => vec![
-            ("", vec![Item::Account(0), Item::Account(1)]),
-            (
-                "Sync",
-                vec![Item::SyncPrimary, Item::MarkWatched, Item::PrivateMode]
-                    .into_iter()
-                    .chain(view.mal.then_some(Item::MalAdult))
-                    .chain([Item::EpisodeAlerts])
-                    .collect(),
-            ),
-        ],
+        Category::Accounts => view
+            .profile
+            .map(|_| {
+                (
+                    "Profile",
+                    vec![
+                        Item::ProfileName,
+                        Item::ProfileLock,
+                        Item::ProfileSwitch,
+                        Item::ProfileDelete,
+                    ],
+                )
+            })
+            .into_iter()
+            .chain([
+                ("", vec![Item::Account(0), Item::Account(1)]),
+                (
+                    "Sync",
+                    vec![Item::SyncPrimary, Item::MarkWatched, Item::PrivateMode]
+                        .into_iter()
+                        .chain(view.mal.then_some(Item::MalAdult))
+                        .chain([Item::EpisodeAlerts])
+                        .collect(),
+                ),
+            ])
+            .collect(),
         Category::Player => vec![
             (
                 "",
@@ -328,6 +343,8 @@ fn update_groups(view: &SettingsView) -> Vec<(&'static str, Vec<Item>)> {
     let mut stick = vec![Item::UpdateVersion];
     if view.updates.updatable {
         stick.extend([Item::UpdateCheck, Item::UpdateDownload, Item::UpdateChannel]);
+    } else if view.updates.ventoy {
+        stick.extend([Item::UpdateCheck, Item::UpdateChannel]);
     }
     if view.updates.previous.is_some() {
         stick.push(Item::UpdatePrevious);
@@ -397,6 +414,7 @@ impl SettingsState {
             in_page: false,
             items: Vec::new(),
             confirm_forget: false,
+            confirm_delete_profile: false,
             device: None,
             pad: None,
             pad_right: false,
@@ -435,6 +453,7 @@ impl SettingsState {
     pub fn select_category(&mut self, index: usize) {
         self.cat.select(index);
         self.confirm_forget = false;
+        self.confirm_delete_profile = false;
         self.licences = false;
         self.device = None;
         self.pad = None;
@@ -452,6 +471,7 @@ impl SettingsState {
     pub fn open_device(&mut self, address: Option<String>) {
         self.device = address;
         self.confirm_forget = false;
+        self.confirm_delete_profile = false;
         self.reset_rows();
     }
 
@@ -995,6 +1015,34 @@ impl SettingsState {
                 ..row
             },
             Item::Eject => row.link("usb", "Eject the stick", ""),
+            Item::ProfileName => row.link(
+                "user-round",
+                "Name",
+                view.profile.map_or("", |(name, _)| name),
+            ),
+            Item::ProfileLock => row.link(
+                "lock",
+                "PIN or password",
+                view.profile.map_or("", |(_, lock)| lock),
+            ),
+            Item::ProfileSwitch => row.link("users", "Switch profile", ""),
+            Item::ProfileDelete => {
+                if self.confirm_delete_profile {
+                    PageRow {
+                        icon: "trash-2",
+                        accent: true,
+                        title: "Press again to delete this profile".into(),
+                        sub: "Its history, settings and sign-ins go for good".into(),
+                        ..row
+                    }
+                } else {
+                    PageRow {
+                        icon: "trash-2",
+                        title: "Delete this profile".into(),
+                        ..row
+                    }
+                }
+            }
             Item::Forget => {
                 if self.confirm_forget {
                     PageRow {
@@ -1018,7 +1066,7 @@ impl SettingsState {
                 title: "Mio version".into(),
                 sub: view.updates.checked.clone(),
                 value: view.updates.running.clone(),
-                button: if view.updates.updatable {
+                button: if view.updates.updatable || view.updates.ventoy {
                     "Check now"
                 } else {
                     ""

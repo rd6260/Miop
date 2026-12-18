@@ -63,6 +63,9 @@ impl SettingsState {
         if !matches!(item, Item::Forget | Item::DevForget) {
             self.confirm_forget = false;
         }
+        if item != Item::ProfileDelete {
+            self.confirm_delete_profile = false;
+        }
         if let Some(on) = preference_switch(item, prefs) {
             *on = !*on;
             return Some(Outcome::PrefsChanged);
@@ -149,6 +152,13 @@ impl SettingsState {
             Item::HiddenShows if !prefs.hidden.is_empty() => Some(Outcome::Choose(item)),
             Item::HiddenShows => None,
             Item::Eject => Some(Outcome::Action(Action::EjectStick)),
+            Item::ProfileName => Some(Outcome::Action(Action::RenameProfile)),
+            Item::ProfileLock => Some(Outcome::Action(Action::ChangeProfileLock)),
+            Item::ProfileSwitch => Some(Outcome::Action(Action::SwitchProfile)),
+            Item::ProfileDelete => {
+                self.confirm_delete_profile = !self.confirm_delete_profile;
+                (!self.confirm_delete_profile).then_some(Outcome::Action(Action::DeleteProfile))
+            }
             Item::Forget => {
                 self.confirm_forget = !self.confirm_forget;
                 (!self.confirm_forget).then_some(Outcome::Action(Action::ForgetDevice))

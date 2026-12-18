@@ -20,6 +20,7 @@ pub(super) enum Pick {
     VpnProfile(usize),
     VpnScope,
     BtPad(usize),
+    SetupFolder,
 }
 
 pub(super) struct PickerState {
@@ -121,6 +122,7 @@ impl App {
             Pick::VpnProfile(profile) => self.vpn_profile_picked(profile, index),
             Pick::VpnScope => self.vpn_scope_picked(index),
             Pick::BtPad(pad) => self.bt_pad_picked(pad, index),
+            Pick::SetupFolder => self.setup_folder_picked(index),
         }
     }
 
