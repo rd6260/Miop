@@ -7,10 +7,14 @@ use super::settingsui::{choice, close, to_row};
 use super::{App, post, with_app};
 use crate::input::{Input, Key};
 use crate::library_pick::{self, Drive, Pick};
+use crate::nav::grid_step;
 use crate::onboarding::{self, Step, Stop};
 use crate::screen::{Action, Screen};
 use crate::settings::{FoldersState, Item, PageRow};
 use crate::{LibraryRowData, Onboarding, ext_page, fmt};
+
+/// How many themes the theme step shows side by side.
+const THEME_COLS: usize = 3;
 
 #[derive(Default)]
 pub(super) struct Setup {
@@ -83,6 +87,14 @@ impl App {
             });
             let g = ui.global::<Onboarding>();
             g.set_kind(3);
+            let (stop, nav) = match self.net.pw_focus {
+                None => (0, -1),
+                Some(Stop::Back) => (-1, 0),
+                Some(Stop::Next) => (-1, 2),
+                Some(_) => (1, -1),
+            };
+            g.set_stop(stop);
+            g.set_nav_stop(nav);
             g.set_step_index(at as i32);
             g.set_labels(ModelRc::new(VecModel::from(labels)));
             let hidden = self.net.hidden.as_ref();
@@ -228,6 +240,16 @@ impl App {
         g.set_stop(stop);
         g.set_nav_stop(nav);
         g.set_last(onboarding::is_last(step, plan));
+        g.set_can_skip(self.step_skips(step));
+        g.set_account_note(
+            match self.profile_name() {
+                Some((name, _)) => {
+                    format!("Optional. Only for {name}: every profile has its own.")
+                }
+                None => "Optional. You can do this later in Settings.".to_owned(),
+            }
+            .into(),
+        );
         self.sync_setup(&g, step);
         let (lines, done) = self.sign_in_lines();
         g.set_account_lines(ModelRc::new(VecModel::from(lines)));
@@ -258,6 +280,7 @@ impl App {
         }
         if self.screen == Screen::Wifi && !(self.net.picked && self.net.list.nav.index() == index) {
             if index < self.net.list.networks.len() {
+                self.setup.focus = None;
                 self.net.list.nav.select(index);
                 self.net.picked = true;
                 self.show_screen();
@@ -304,32 +327,50 @@ impl App {
         }
     }
 
-    fn setup_stops(&self, step: Step) -> Vec<Stop> {
+    /// Skip only stays where it does something Next does not: on Wi-Fi, Next joins the picked
+    /// network.
+    fn step_skips(&self, step: Step) -> bool {
+        step == Step::Wifi && !self.net.list.networks.iter().any(|n| n.connected)
+    }
+
+    fn step_rows(&self, step: Step) -> Vec<Vec<Stop>> {
         if step == Step::Profile {
-            return self.profile_stops();
+            return self.profile_rows();
         }
         let items = match step {
             Step::Sources => self.ext.repositories.len(),
             Step::Library => self.setup.pick.chosen.len(),
             _ => 0,
         };
-        let stops = onboarding::stops(step, items, onboarding::is_last(step, self.plan()));
+        let back = onboarding::previous(step, self.plan()).is_some();
+        let mut rows = onboarding::rows(step, items, back, self.step_skips(step));
         if step == Step::Library && self.setup.pick.everything {
-            return stops
-                .into_iter()
-                .filter(|s| !matches!(s, Stop::Row(_) | Stop::Add))
-                .collect();
+            rows.retain(|row| !matches!(row.first(), Some(Stop::Row(_) | Stop::Add)));
         }
-        stops
+        rows
+    }
+
+    /// What is chosen in the rows that offer a choice, where the focus lands on entering them.
+    fn step_chosen(&self, step: Step) -> Vec<Stop> {
+        match step {
+            Step::Time => TitleLanguage::ALL
+                .iter()
+                .position(|t| *t == self.prefs.titles)
+                .map(Stop::Titles)
+                .into_iter()
+                .collect(),
+            Step::Library if self.setup.pick.everything => vec![Stop::Everything],
+            _ => Vec::new(),
+        }
     }
 
     fn setup_focus(&self, step: Step) -> (i32, i32) {
-        let stops = self.setup_stops(step);
         let focus = if step == Step::Profile {
             self.profile.focus
         } else {
             self.setup.focus
         };
+        let stops = self.step_rows(step).concat();
         let Some(at) = stops.iter().position(|s| Some(*s) == focus) else {
             return (-1, -1);
         };
@@ -338,6 +379,127 @@ impl App {
             Stop::Skip => (-1, 1),
             Stop::Next => (-1, 2),
             _ => (at as i32, -1),
+        }
+    }
+
+    fn on_own_list(&self) -> Option<Step> {
+        let step = self.onboarding.filter(|s| onboarding::has_own_list(*s))?;
+        let shown = match step {
+            Step::Layout => Screen::Keyboard,
+            Step::Wifi => Screen::Wifi,
+            Step::Theme => Screen::Theme,
+            _ => Screen::SignInStep,
+        };
+        (self.screen == shown).then_some(step)
+    }
+
+    fn own_list_at_end(&self, step: Step) -> bool {
+        let nav = match step {
+            Step::Layout => &self.choices.kb_search.nav,
+            Step::Wifi => &self.net.list.nav,
+            Step::Theme => {
+                let nav = &self.choices.theme_nav;
+                return grid_step(nav.index(), nav.len(), THEME_COLS, Key::Down).is_none();
+            }
+            _ => &self.accounts.nav,
+        };
+        nav.index() + 1 >= nav.len()
+    }
+
+    /// The bottom buttons of the steps that are one list. Up and down stay with the list, and
+    /// reach the buttons past its end; left and right go straight to them, so a long list does not
+    /// have to be scrolled through. Returns whether the key was used up here.
+    pub(super) fn input_step_buttons(&mut self, input: Input) -> bool {
+        let Some(step) = self.on_own_list() else {
+            return false;
+        };
+        let row = self.step_rows(step);
+        let at = self
+            .setup
+            .focus
+            .filter(|s| s.is_nav() && row.concat().contains(s));
+        let end = self.own_list_at_end(step);
+        let to = match (at, input.key) {
+            (Some(stop), Key::Enter | Key::Space) => {
+                self.setup_activate(stop);
+                return true;
+            }
+            (Some(_), Key::Left | Key::Right) => onboarding::move_focus(&row, at, input.key, &[]),
+            (Some(_), Key::Up) if end => None,
+            (Some(_), Key::Down) if end => at,
+            (Some(_), Key::Escape) => return false,
+            (Some(_), _) => {
+                self.setup.focus = None;
+                return false;
+            }
+            (None, Key::Down) if end && self.list_lit(step) => Some(Stop::Next),
+            (None, Key::Left) if step != Step::Theme => row.concat().first().copied(),
+            (None, Key::Right) if step != Step::Theme => Some(Stop::Next),
+            (None, Key::Up | Key::Down | Key::Enter) if !self.list_lit(step) => {
+                self.net.picked = true;
+                None
+            }
+            (None, _) => return false,
+        };
+        self.setup.focus = to;
+        self.show_screen();
+        true
+    }
+
+    /// Whether the list shows what is selected. The Wi-Fi list starts with nothing picked.
+    fn list_lit(&self, step: Step) -> bool {
+        step != Step::Wifi || self.net.picked || self.net.list.networks.is_empty()
+    }
+
+    /// The themes are a grid, and moving to one shows it.
+    pub(super) fn input_theme_step(&mut self, input: Input) -> Option<Action> {
+        let nav = &mut self.choices.theme_nav;
+        if let Some(to) = grid_step(nav.index(), nav.len(), THEME_COLS, input.key) {
+            nav.select(to);
+            self.pick_theme(to);
+            return None;
+        }
+        match input.key {
+            Key::Enter | Key::Space => self.setup.focus = Some(Stop::Next),
+            Key::Escape | Key::Backspace => self.onboarding_back(),
+            _ => {}
+        }
+        None
+    }
+
+    /// What the gamepad's north button opens a keyboard for, if anything.
+    pub(super) fn step_keyboard_label(&self) -> Option<&'static str> {
+        if self.password_card() {
+            return self.net.pw_typing.then_some("Keyboard");
+        }
+        self.onboarding?;
+        match self.screen {
+            Screen::Keyboard | Screen::Timezone => Some("Search"),
+            Screen::Onboarding
+                if self.onboarding == Some(Step::Sources) || self.profile_typing() =>
+            {
+                Some("Keyboard")
+            }
+            _ => None,
+        }
+    }
+
+    pub(super) fn open_step_keyboard(&mut self) {
+        if self.profile_screen() {
+            self.profile_field_tapped();
+        } else if self.onboarding == Some(Step::Sources) && self.screen == Screen::Onboarding {
+            self.setup.focus = Some(Stop::Field);
+            self.setup_activate(Stop::Field);
+        }
+    }
+
+    /// The Next button: on Wi-Fi it joins the picked network.
+    fn step_next(&mut self) {
+        if let Some(i) = self.picked_network() {
+            let action = self.activate(i);
+            self.after_action(action);
+        } else {
+            self.setup_next();
         }
     }
 
@@ -504,7 +666,8 @@ impl App {
         let Some(step) = self.onboarding else { return };
         if step == Step::Profile {
             if let Some(stop) = self
-                .profile_stops()
+                .profile_rows()
+                .concat()
                 .into_iter()
                 .filter(|s| !s.is_nav())
                 .nth(index)
@@ -515,7 +678,8 @@ impl App {
             return;
         }
         let Some(stop) = self
-            .setup_stops(step)
+            .step_rows(step)
+            .concat()
             .into_iter()
             .filter(|s| !s.is_nav())
             .nth(index)
@@ -603,7 +767,7 @@ impl App {
             }
             Stop::Back => self.onboarding_back(),
             Stop::Skip => self.onboarding_next(),
-            Stop::Next => self.setup_next(),
+            Stop::Next => self.step_next(),
         }
     }
 
@@ -707,34 +871,27 @@ impl App {
         if step == Step::Profile {
             return self.input_profile(input);
         }
-        if step == Step::Sources {
-            if self.input_sources_field(input) {
-                return None;
-            }
-            if matches!(input.key, Key::Up | Key::Down | Key::Left | Key::Right) {
-                let stops = self.setup_stops(step);
-                self.setup.focus = onboarding::move_sources(&stops, self.setup.focus, input.key);
-                self.sync_onboarding();
-                return None;
-            }
+        if step == Step::Sources && self.input_sources_field(input) {
+            return None;
         }
-        let delta = match input.key {
-            Key::Up | Key::Left => -1,
-            Key::Down | Key::Right => 1,
+        match input.key {
+            Key::Up | Key::Down | Key::Left | Key::Right => {
+                self.setup.focus = onboarding::move_focus(
+                    &self.step_rows(step),
+                    self.setup.focus,
+                    input.key,
+                    &self.step_chosen(step),
+                );
+                self.sync_onboarding();
+            }
             Key::Enter | Key::Space => {
                 if let Some(stop) = self.setup.focus {
                     self.setup_activate(stop);
                 }
-                return None;
             }
-            Key::Escape | Key::Backspace => {
-                self.onboarding_back();
-                return None;
-            }
-            _ => return None,
-        };
-        self.setup.focus = onboarding::move_focus(&self.setup_stops(step), self.setup.focus, delta);
-        self.sync_onboarding();
+            Key::Escape | Key::Backspace => self.onboarding_back(),
+            _ => {}
+        }
         None
     }
 
@@ -744,6 +901,9 @@ impl App {
             Key::Escape if self.setup.osk => {
                 self.setup.osk = false;
                 self.show_screen();
+            }
+            Key::Enter if typing && self.pad_active() && !self.setup.osk => {
+                self.setup_activate(Stop::Field)
             }
             Key::Enter if typing => self.submit_repository_field(),
             Key::Backspace if typing => self.type_repository_field(input.key),
@@ -855,11 +1015,8 @@ pub(super) fn wire(ui: &crate::AppWindow) {
             if a.password_card() {
                 a.choices.osk_kept = true;
                 a.submit_password();
-            } else if let Some(i) = a.picked_network() {
-                let action = a.activate(i);
-                a.after_action(action);
             } else {
-                a.setup_next();
+                a.step_next();
             }
         });
     });
@@ -881,6 +1038,7 @@ pub(super) fn wire(ui: &crate::AppWindow) {
                 a.profile_field_tapped();
             } else if a.password_card() && a.net.list.busy.is_none() {
                 a.net.pw_typing = true;
+                a.net.pw_focus = None;
                 a.net.pw_osk = true;
                 a.choices.osk_kept = true;
                 a.show_screen();

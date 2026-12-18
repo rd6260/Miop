@@ -119,6 +119,7 @@ api! {
     mpv_render_context_update: unsafe extern "C" fn(*mut c_void) -> u64,
     mpv_render_context_render: unsafe extern "C" fn(*mut c_void, *mut RenderParam) -> c_int,
     mpv_render_context_free: unsafe extern "C" fn(*mut c_void),
+    mpv_render_context_report_swap: unsafe extern "C" fn(*mut c_void),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -517,6 +518,13 @@ impl Player {
             },
         ];
         unsafe { (self.api.mpv_render_context_render)(ctx, params.as_mut_ptr()) };
+    }
+
+    pub fn report_swap(&self) {
+        let guard = self.render.read().unwrap();
+        if !guard.is_null() {
+            unsafe { (self.api.mpv_render_context_report_swap)(*guard) };
+        }
     }
 
     pub fn destroy_render_context(&self) {

@@ -31,7 +31,7 @@ export component SettingsScreen inherits Rectangle {
             Settings.row-picked(i);
         }
     }
-    if Settings.kind != SettingsPageKind.network: SettingsFrame {
+    if Settings.kind != SettingsPageKind.network: frame := SettingsFrame {
         width: parent.width;
         height: parent.height;
         active: Settings.page;
@@ -85,11 +85,19 @@ export component SettingsScreen inherits Rectangle {
         }
         if Settings.kind == SettingsPageKind.accounts: AccountsHeader {
             key-stop: Settings.key-stop;
+            account-stop: Settings.account-stop;
+            profile: Settings.profile-groups;
             anilist: Settings.anilist;
             mal: Settings.mal;
             actions: true;
             account-action(i) => {
                 Settings.account-action(i);
+            }
+            row-picked(id) => {
+                Settings.row-picked(id);
+            }
+            at-focus(y, h) => {
+                frame.reveal(y, h);
             }
         }
         if Settings.device-name != "": DeviceHeader {

@@ -6,6 +6,7 @@ import { Star } from "../components/star.slint";
 import { Icons } from "../icons.slint";
 import { HeroData, ShelfData } from "../types.slint";
 import { Poster, Wide } from "card.slint";
+import { Browse } from "state.slint";
 
 component HeroLayer inherits Rectangle {
     private property <length> title-slack: max(0px, 92.4px - hero-title.preferred-height);
@@ -188,6 +189,14 @@ component HeroLayer inherits Rectangle {
 
 }
 
+// The heights are also added up for pages to scroll to a kept position before
+// their shelves are laid out: until then Slint takes the page for empty.
+export global HomeSizes {
+    out property <length> hero: 420px;
+    out property <length> shelf: 398.9px;
+    out property <length> wide-shelf: 317.5px;
+}
+
 component Hero inherits Rectangle {
     in property <HeroData> data;
     in property <[HeroData]> slides;
@@ -199,7 +208,7 @@ component Hero inherits Rectangle {
     callback details();
     callback more();
     callback slide(int);
-    height: 420px;
+    height: HomeSizes.hero;
     clip: true;
     private property <length> offset;
     private property <bool> dragging;
@@ -345,16 +354,26 @@ export component ShelfRow inherits Rectangle {
     in property <ShelfData> data;
     in property <int> focus-col;
     in property <bool> outline;
+    in property <length> start-x;
+    out property <length> scroll-x: flick.content-x;
     callback clicked(int);
     callback held(int);
     callback more-clicked();
+    callback focus-moved();
+    // A row that has just been made reports its focus as a change, and that
+    // must not scroll a page that was come back to.
+    private property <int> seen-col: -1;
+    init => {
+        flick.content-x = root.start-x;
+        root.seen-col = root.focus-col;
+    }
     private property <length> card-w: root.data.wide ? 330px : 178px;
     private property <length> step: root.card-w + 20px;
     private property <length> head-h: 28.4px;
     private property <length> cards-y: 34px + root.head-h + 16px;
-    private property <length> cards-h: root.data.wide ? 239.1px : 320.5px;
+    private property <length> cards-h: (root.data.wide ? HomeSizes.wide-shelf : HomeSizes.shelf) - root.cards-y;
     private property <length> ring-room: 16px;
-    height: root.cards-y + root.cards-h;
+    height: root.data.wide ? HomeSizes.wide-shelf : HomeSizes.shelf;
 
     Rectangle {
         x: 40px;
@@ -481,6 +500,13 @@ export component ShelfRow inherits Rectangle {
         }
     }
     changed focus-col => {
+        if (root.focus-col == root.seen-col) {
+            return;
+        }
+        root.seen-col = root.focus-col;
+        if (Focus.visible && root.focus-col >= 0) {
+            root.focus-moved();
+        }
         if (Focus.visible && root.focus-col >= 0 && root.focus-col < root.data.cards.length) {
             if (root.focus-col * root.step < -flick.content-x) {
                 flick.content-x = root.ring-room - root.focus-col * root.step;
@@ -518,7 +544,8 @@ export component HomeScreen inherits Rectangle {
         y: 0px;
         width: parent.width;
         height: parent.height;
-        content-height: content.preferred-height + 40px;
+        content-y <=> Browse.home-y;
+        content-height: (root.has-hero ? HomeSizes.hero : 0px) + (root.shelves.length - Browse.home-wide) * HomeSizes.shelf + Browse.home-wide * HomeSizes.wide-shelf + 40px;
         content := VerticalLayout {
             x: 0px;
             y: 0px;
@@ -551,6 +578,10 @@ export component HomeScreen inherits Rectangle {
                 data: shelf;
                 outline: root.outline;
                 focus-col: root.focus-row == i + root.hero-rows ? root.focus-col : -1;
+                start-x: Browse.home-x[i];
+                changed scroll-x => {
+                    Browse.home-x[i] = self.scroll-x;
+                }
                 clicked(c) => {
                     root.card-clicked(i + root.hero-rows, c);
                 }
@@ -560,13 +591,11 @@ export component HomeScreen inherits Rectangle {
                 more-clicked => {
                     root.shelf-more(i);
                 }
-                changed focus-col => {
-                    if (Focus.visible && self.focus-col >= 0) {
-                        if (self.y < -page.content-y + 80px) {
-                            page.content-y = 80px - self.y;
-                        } else if (self.y + self.height > -page.content-y + page.height) {
-                            page.content-y = page.height - 24px - self.y - self.height;
-                        }
+                focus-moved => {
+                    if (self.y < -page.content-y + 80px) {
+                        page.content-y = 80px - self.y;
+                    } else if (self.y + self.height > -page.content-y + page.height) {
+                        page.content-y = page.height - 24px - self.y - self.height;
                     }
                 }
             }

@@ -17,6 +17,7 @@ pub(super) enum Popup {
 
 const SLOW_SEEK: Duration = Duration::from_millis(400);
 const HUD_TIME: Duration = Duration::from_millis(800);
+const SEEK_BAR_TIME: Duration = Duration::from_millis(1500);
 const WATCH_EVERY: Duration = Duration::from_secs(1);
 const STALL_AFTER: f64 = 2.0;
 const STILLS_AROUND: u32 = 12;

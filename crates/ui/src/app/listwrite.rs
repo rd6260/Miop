@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use mio_accounts::{
     Change, Decision, Entry, Job, Kind, ListStatus, Outcome, Provider, Queue, Writer, decide, now,
-    run,
+    run, step_back,
 };
 use mio_anilist::Show;
 use mio_anilist::pace::Priority;
@@ -860,6 +860,40 @@ impl App {
             title: meta.map_or_else(String::new, |s| s.title().to_string()),
         };
         self.list_played(played, false);
+    }
+
+    /// How far the accounts have got in a show, and when they last changed.
+    pub(super) fn list_reach(&self, show: i64) -> Option<(u32, i64)> {
+        self.counted(show)
+            .map(|(_, e)| (e.progress, e.updated_at as i64))
+            .max()
+    }
+
+    fn counted(&self, show: i64) -> impl Iterator<Item = (Provider, &Entry)> {
+        self.accounts_for(show)
+            .into_iter()
+            .filter_map(move |p| Some((p, self.accounts.lists.get(&p)?.get(show)?)))
+    }
+
+    /// Whether taking `episode` back changes more on an account than that one episode.
+    pub(super) fn list_loses_more_than(&self, show: i64, episode: u32) -> bool {
+        !self.prefs.private_mode
+            && self.counted(show).any(|(_, e)| {
+                e.progress > episode || (e.progress == episode && e.status == ListStatus::Completed)
+            })
+    }
+
+    pub(super) fn unmark_on_list(&mut self, show: i64, episode: u32) {
+        if self.prefs.private_mode {
+            return;
+        }
+        let changes: Vec<_> = self
+            .counted(show)
+            .filter_map(|(p, e)| Some((p, e.mal, step_back(e, episode)?)))
+            .collect();
+        for (provider, mal, change) in changes {
+            self.list_edit(provider, show, mal, change);
+        }
     }
 }
 

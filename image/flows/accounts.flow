@@ -2,7 +2,7 @@
 expect up screen=Home
 tap Settings
 until screen=Settings
-tap "Profile & accounts"
+tap "Profile"
 tap "Sign in"
 until text:mockanilist --timeout 15
 tap "Sign in"

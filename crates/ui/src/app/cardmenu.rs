@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use mio_core::resume::{Progress, ResumeState, classify};
-use mio_store::WatchRecord;
+use mio_store::{WatchRecord, torrent_history};
 use slint::{ComponentHandle, Image};
 
 use super::menu::{MenuKey, menu_items, menu_key};
@@ -16,17 +16,18 @@ use crate::{Browse, CardMenu};
 enum Item {
     Play,
     StartOver,
-    Episodes,
+    Details,
     Watched,
     Remove,
 }
 
 pub(super) struct MenuState {
-    path: PathBuf,
+    play: Action,
     title: String,
     meta: String,
     record: Option<WatchRecord>,
     series: Option<usize>,
+    details: Option<Action>,
     items: Vec<Item>,
     focus: usize,
 }
@@ -42,6 +43,27 @@ fn unfinished(record: &WatchRecord) -> bool {
 }
 
 impl App {
+    /// The page of the series a watched file belongs to: the one in the library,
+    /// or the show itself for an episode that was streamed.
+    fn details_of(
+        &mut self,
+        series: Option<usize>,
+        record: Option<&WatchRecord>,
+    ) -> Option<Action> {
+        if let Some(index) = series {
+            return Some(Action::OpenSeries(index));
+        }
+        let key = &record?.key;
+        if let Some((show, _)) = key.parse_al() {
+            return Some(Action::OpenShow(show));
+        }
+        self.torrent_history_load();
+        torrent_history::find_episode(&self.torrents.history, &key.0)
+            .map(|(entry, _)| entry.show)
+            .filter(|show| *show != 0)
+            .map(Action::OpenShow)
+    }
+
     fn open_card_menu(
         &mut self,
         path: PathBuf,
@@ -55,8 +77,9 @@ impl App {
         if going && record.as_ref().is_some_and(|r| r.position > 5.0) {
             items.push(Item::StartOver);
         }
-        if series.is_some() {
-            items.push(Item::Episodes);
+        let details = self.details_of(series, record.as_ref());
+        if details.is_some() {
+            items.push(Item::Details);
         }
         if going && record.as_ref().is_some_and(|r| r.duration > 0.0) {
             items.push(Item::Watched);
@@ -70,17 +93,23 @@ impl App {
             thumbs.open(Some(&path));
             thumbs.request(record.as_ref().map_or(0.0, |r| r.position.max(1.0)));
         }
-        self.modals.card_menu = Some(MenuState {
-            path,
+        let menu = MenuState {
+            play: Action::Play { path, series },
             title,
             meta,
             record,
             series,
+            details,
             items,
             focus: 0,
-        });
+        };
+        self.show_card_menu(menu, Image::default());
+    }
+
+    fn show_card_menu(&mut self, menu: MenuState, frame: Image) {
+        self.modals.card_menu = Some(menu);
         if let Some(ui) = self.ui() {
-            ui.global::<CardMenu>().set_frame(Image::default());
+            ui.global::<CardMenu>().set_frame(frame);
         }
         self.sync_card_menu();
     }
@@ -89,9 +118,12 @@ impl App {
         if self.ignore_input || self.screen != Screen::Home {
             return;
         }
-        let Some(Cell::Continue { record, series }) = self.home.cell_at(row, col) else {
+        let Some(cell) = self.home.cell_at(row, col) else {
             return;
         };
+        if !matches!(cell, Cell::Continue { .. } | Cell::NextUp { .. }) {
+            return;
+        }
         self.home.nav.select(row, col);
         let card = self
             .home
@@ -99,12 +131,37 @@ impl App {
             .and_then(|s| s.cards.get(col))
             .cloned()
             .unwrap_or_default();
+        let frame = match cell {
+            Cell::NextUp { .. } => self.card_art(&card, Some(&cell), true).1,
+            _ => Image::default(),
+        };
         let meta = if card.on_art.is_empty() {
             card.meta
         } else {
             card.on_art
         };
-        self.open_card_menu(record.key.to_path(), card.title, meta, Some(record), series);
+        match cell {
+            Cell::Continue { record, series } => {
+                self.open_card_menu(record.key.to_path(), card.title, meta, Some(record), series);
+            }
+            Cell::NextUp { show, .. } => {
+                let Some(play) = self.home.activate(row, col) else {
+                    return;
+                };
+                let menu = MenuState {
+                    play,
+                    title: card.title,
+                    meta,
+                    record: None,
+                    series: None,
+                    details: Some(Action::OpenShow(show)),
+                    items: vec![Item::Play, Item::Details],
+                    focus: 0,
+                };
+                self.show_card_menu(menu, frame);
+            }
+            _ => {}
+        }
     }
 
     pub(super) fn hero_more(&mut self) {
@@ -135,7 +192,7 @@ impl App {
                 Item::Play if going => ("Resume", "play"),
                 Item::Play => ("Play", "play"),
                 Item::StartOver => ("Start over", "rotate-ccw"),
-                Item::Episodes => ("Episodes", "list-video"),
+                Item::Details => ("Series details", "info"),
                 Item::Watched => ("Mark as watched", "circle-check"),
                 Item::Remove => ("Remove from history", "trash-2"),
             };
@@ -191,11 +248,12 @@ impl App {
         let Some(item) = menu.items.get(index).copied() else {
             return;
         };
-        let (path, series, record) = (menu.path.clone(), menu.series, menu.record.clone());
+        let (play, series, record) = (menu.play.clone(), menu.series, menu.record.clone());
+        let details = menu.details.clone();
         self.close_card_menu();
         let now = mio_util::time::unix_now();
         let action = match item {
-            Item::Play => Some(Action::Play { path, series }),
+            Item::Play => Some(play),
             Item::StartOver => {
                 if let Some(r) = record {
                     let fresh = WatchRecord {
@@ -207,9 +265,9 @@ impl App {
                         eprintln!("mio: cannot save progress: {e:#}");
                     }
                 }
-                Some(Action::Play { path, series })
+                Some(play)
             }
-            Item::Episodes => series.map(Action::OpenSeries),
+            Item::Details => details,
             Item::Watched | Item::Remove => {
                 if let Some(r) = record {
                     let result = if item == Item::Watched {

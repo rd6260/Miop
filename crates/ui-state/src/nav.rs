@@ -67,6 +67,17 @@ impl ListNav {
     }
 }
 
+/// Where an arrow key goes in a grid, or `None` at its edge.
+pub fn grid_step(index: usize, len: usize, cols: usize, key: Key) -> Option<usize> {
+    match key {
+        Key::Left if !index.is_multiple_of(cols) => Some(index - 1),
+        Key::Right if !(index + 1).is_multiple_of(cols) && index + 1 < len => Some(index + 1),
+        Key::Up => index.checked_sub(cols),
+        Key::Down if index + cols < len => Some(index + cols),
+        _ => None,
+    }
+}
+
 const PAGE_ROWS: isize = 8;
 
 pub fn toolbar_step(
@@ -103,6 +114,19 @@ impl ListNav {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_grid_moves_in_all_four_directions_and_stops_at_its_edges() {
+        let go = |at, key| grid_step(at, 6, 3, key);
+        assert_eq!(go(0, Key::Right), Some(1));
+        assert_eq!(go(0, Key::Down), Some(3));
+        assert_eq!(go(4, Key::Up), Some(1));
+        assert_eq!(go(4, Key::Left), Some(3));
+        assert_eq!(go(2, Key::Right), None);
+        assert_eq!(go(3, Key::Left), None);
+        assert_eq!(go(1, Key::Up), None);
+        assert_eq!(go(5, Key::Down), None);
+    }
 
     #[test]
     fn clamps_at_both_ends() {

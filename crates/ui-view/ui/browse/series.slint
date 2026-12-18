@@ -9,6 +9,8 @@ import { Button } from "../components/button.slint";
 import { Tag } from "../components/tag.slint";
 import { Chip } from "../components/chip.slint";
 import { Star } from "../components/star.slint";
+import { Heart } from "../components/heart.slint";
+import { HoldArea } from "../components/hold-area.slint";
 import { FilterSeg, ScrollSeg } from "../components/seg.slint";
 import { Icon } from "../components/icon.slint";
 import { Icons } from "../icons.slint";
@@ -57,12 +59,13 @@ component HeartButton inherits Rectangle {
     background: root.on ? #ff5c8a2e : Theme.surface-2;
     border-width: 1px;
     border-color: root.on ? #ff5c8a66 : Theme.line;
-    Icon {
+    Heart {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        source: Icons.heart;
+        width: 22px;
+        height: 22px;
+        filled: root.on;
         tint: root.on ? #ff5c8a : Theme.text;
-        size: 22px;
     }
     TouchArea {
         accessible-role: button;
@@ -174,6 +177,7 @@ export component SeriesScreen inherits Rectangle {
     private property <length> synopsis-grow: Browse.series-synopsis-open ? max(0px, root.synopsis-full - root.synopsis-clamp) : 0px;
     private property <length> below-shift: root.synopsis-grow + (Browse.series-synopsis-open && root.synopsis-long ? 26px : 0px);
     private property <bool> menu-open: LibraryMenu.open;
+    private property <bool> header-menu: root.menu-open && Browse.series-menu-episode < 0;
 
     page := Flickable {
         content-y <=> Browse.series-y;
@@ -799,6 +803,18 @@ export component SeriesScreen inherits Rectangle {
                 border-radius: 14px;
                 background: ep.current ? Theme.accent-soft : transparent;
                 opacity: ep.faded ? 0.5 : 1.0;
+                HoldArea {
+                    width: parent.width;
+                    height: parent.height;
+                    label: ep.number + " " + ep.label;
+                    holdable: !ep.upcoming;
+                    clicked => {
+                        Browse.series-episode-picked(i);
+                    }
+                    held => {
+                        Browse.series-episode-menu(i);
+                    }
+                }
                 HorizontalLayout {
                     padding: 14px;
                     spacing: 20px;
@@ -926,28 +942,31 @@ export component SeriesScreen inherits Rectangle {
                             }
                         }
                     }
-                    if root.data.local || root.data.play: VerticalLayout {
+                    if !ep.upcoming: VerticalLayout {
                         alignment: center;
-                        Button {
+                        options := Button {
+                            private property <bool> menu-here: root.menu-open && Browse.series-menu-episode == i;
                             width: 44px;
                             text: "";
-                            icon: ep.watched ? Icons.rotate-ccw : Icons.play;
-                            label: ep.watched ? @tr("Watch {} again", ep.number) : @tr("Play {}", ep.number);
+                            icon: Icons.ellipsis-vertical;
+                            label: @tr("Options for episode {}", ep.number);
                             kind: "ghost";
                             small: true;
-                            focused: root.focus-part == 2 && i == root.episode;
+                            focused: root.focus-part == 2 && i == root.episode && Browse.series-episode-options;
                             clicked => {
-                                Browse.series-episode-picked(i);
+                                Browse.series-episode-menu(i);
+                            }
+                            changed menu-here => {
+                                if self.menu-here {
+                                    LibraryMenu.card-x = self.absolute-position.x;
+                                    LibraryMenu.card-y = self.absolute-position.y;
+                                    LibraryMenu.card-w = self.width;
+                                }
                             }
                         }
                     }
                 }
-                TouchArea {
-                    clicked => {
-                        Browse.series-episode-picked(i);
-                    }
-                }
-                if root.focus-part == 2 && i == root.episode: Rectangle {
+                if root.focus-part == 2 && i == root.episode && !Browse.series-episode-options: Rectangle {
                     x: 3px;
                     y: 3px;
                     width: parent.width - 6px;
@@ -968,8 +987,8 @@ export component SeriesScreen inherits Rectangle {
         ? root.body-top + 1px + root.episode * 64px
         : root.body-top + root.episode * root.row-step;
     private property <length> ring-h: root.data.tab == 3 ? 64px : root.data.tab == 1 ? root.rel-h : root.data.tab == 2 ? root.person-h : root.row-h;
-    changed menu-open => {
-        if root.menu-open {
+    changed header-menu => {
+        if root.header-menu {
             LibraryMenu.card-x = more.absolute-position.x;
             LibraryMenu.card-y = more.absolute-position.y;
             LibraryMenu.card-w = more.width;

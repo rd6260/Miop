@@ -7,7 +7,7 @@ use mio_system::{Backlight, Cancel, LAYOUTS, current_layout, request_layout, rou
 use slint::TimerMode;
 
 use super::{App, post, with_app};
-use crate::onboarding::{self, Step};
+use crate::onboarding::{self, Step, Stop};
 use crate::overlays::{Kind, Modal, Toast};
 use crate::screen::{Action, Screen};
 use crate::settings::DataState;
@@ -73,6 +73,8 @@ pub(super) struct NetUi {
     pub(super) pw_typing: bool,
     pub(super) pw_osk: bool,
     pub(super) pw_caret: usize,
+    /// What is focused on the password card, or `None` for the field or the choices.
+    pub(super) pw_focus: Option<Stop>,
     pub(super) show_password: bool,
 }
 
@@ -96,6 +98,7 @@ impl NetUi {
             pw_typing: false,
             pw_osk: false,
             pw_caret: 0,
+            pw_focus: None,
             show_password: false,
         }
     }
@@ -103,6 +106,7 @@ impl NetUi {
         self.password_for = None;
         self.password.clear();
         self.pw_caret = 0;
+        self.pw_focus = None;
         self.pw_typing = false;
         self.pw_osk = false;
         self.show_password = false;
@@ -423,7 +427,8 @@ impl App {
 
     pub(super) fn open_wifi(&mut self) {
         self.screen = Screen::Wifi;
-        self.net.picked = false;
+        // A gamepad or keyboard needs to see where it is; a mouse picks by clicking.
+        self.net.picked = self.pad_active();
         self.net.list = WifiState::new();
         self.net.hidden = None;
         self.net.clear_password();
@@ -623,6 +628,7 @@ impl App {
                 {
                     self.net.pw_typing = true;
                     self.net.pw_osk = true;
+                    self.net.pw_focus = None;
                     self.choices.osk_kept = true;
                 }
             }
@@ -720,6 +726,7 @@ impl App {
         self.net.password_for = Some(join.network());
         self.net.show_password = join.step == HiddenStep::Name;
         self.net.pw_caret = self.net.password.chars().count();
+        self.net.pw_focus = None;
         self.net.pw_typing = join.typing();
         self.net.pw_osk = join.typing();
         self.choices.osk_kept = true;
@@ -757,6 +764,66 @@ impl App {
             join.secured = secured;
             self.show_screen();
         }
+    }
+
+    /// Moves between the password card's field, its Show button and the buttons below. Returns
+    /// whether the key was used up here.
+    pub(super) fn input_password_focus(&mut self, input: crate::input::Input) -> bool {
+        use crate::input::Key;
+        const SHOW: Stop = Stop::Option(0);
+        if self.net.list.busy.is_some() {
+            return false;
+        }
+        let typing = self.net.pw_typing;
+        let can_show = typing
+            && self
+                .net
+                .hidden
+                .as_ref()
+                .is_none_or(|h| h.step == HiddenStep::Password);
+        let at_end = self.net.pw_caret >= self.net.password.chars().count();
+        let to = match (self.net.pw_focus, input.key) {
+            (Some(Stop::Back), Key::Enter | Key::Space) => {
+                self.cancel_password();
+                return true;
+            }
+            (Some(Stop::Next), Key::Enter | Key::Space) => {
+                self.net.pw_focus = None;
+                self.submit_password();
+                return true;
+            }
+            (Some(_), Key::Enter | Key::Space) => {
+                self.net.show_password = !self.net.show_password;
+                self.show_screen();
+                return true;
+            }
+            (None, Key::Enter) if typing && self.pad_active() && !self.net.pw_osk => {
+                self.net.pw_osk = true;
+                self.choices.osk_kept = true;
+                self.show_screen();
+                return true;
+            }
+            (Some(SHOW), Key::Left | Key::Up) => None,
+            (Some(SHOW), Key::Down) => Some(Stop::Next),
+            (Some(SHOW), Key::Right) => Some(SHOW),
+            (Some(_), Key::Up) => None,
+            (Some(_), Key::Left) => Some(Stop::Back),
+            (Some(_), Key::Right) => Some(Stop::Next),
+            (Some(nav), Key::Down) => Some(nav),
+            (Some(_), Key::Escape) => return false,
+            (Some(_), _) => {
+                self.net.pw_focus = None;
+                return false;
+            }
+            (None, Key::Down) if typing => Some(Stop::Next),
+            (None, Key::Right) if can_show && at_end => Some(SHOW),
+            (None, Key::Left) if !typing => Some(Stop::Back),
+            (None, Key::Right) if !typing => Some(Stop::Next),
+            (None, _) => return false,
+        };
+        self.net.pw_focus = to;
+        self.show_screen();
+        true
     }
 
     pub(super) fn input_hidden_security(&mut self, input: crate::input::Input) {

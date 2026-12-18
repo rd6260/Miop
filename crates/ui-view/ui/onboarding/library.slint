@@ -164,7 +164,6 @@ export component LibraryStep inherits OnboardingFrame {
     in property <bool> can-back: true;
     callback stop-picked(int);
     callback back-clicked();
-    callback skip-clicked();
     callback next-clicked();
     private property <int> room: max(1, floor((root.height - 534px) / 64px));
     private property <int> shown: min(root.rows.length, root.room);
@@ -267,9 +266,6 @@ export component LibraryStep inherits OnboardingFrame {
         nav-stop: root.nav-stop;
         back-clicked => {
             root.back-clicked();
-        }
-        skip-clicked => {
-            root.skip-clicked();
         }
         next-clicked => {
             root.next-clicked();

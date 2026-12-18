@@ -113,6 +113,12 @@ pub fn delay_text(ms: i32) -> String {
 }
 
 impl Tune {
+    /// Only frames marked as interlaced: "yes" would split every progressive frame into two
+    /// half-height ones shown in turn, which makes the picture jitter at twice its frame rate.
+    fn deinterlace_value(&self) -> &'static str {
+        if self.deinterlace { "auto" } else { "no" }
+    }
+
     pub fn step_sub_delay(&mut self, direction: i32) {
         self.sub_delay = (self.sub_delay + direction * 100).clamp(-10_000, 10_000);
     }
@@ -242,13 +248,21 @@ impl Tune {
         player.set_property("panscan", self.panscan());
         player.set_property("video-zoom", self.zoom_value().to_string());
         player.set_property("deband", if self.deband { "yes" } else { "no" });
-        player.set_property("deinterlace", if self.deinterlace { "yes" } else { "no" });
+        player.set_property("deinterlace", self.deinterlace_value());
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn progressive_video_is_never_deinterlaced() {
+        let mut t = Tune::default();
+        assert_eq!(t.deinterlace_value(), "auto");
+        t.deinterlace = false;
+        assert_eq!(t.deinterlace_value(), "no");
+    }
 
     #[test]
     fn the_limiter_comes_after_the_boost_gain() {

@@ -412,6 +412,22 @@ impl HomeState {
         }
     }
 
+    /// The title of the focused shelf and the place on it.
+    pub fn shelf_focus(&self) -> Option<(String, usize)> {
+        let at = self
+            .nav
+            .row()
+            .checked_sub(usize::from(self.hero.is_some()))?;
+        Some((self.shelves.get(at)?.title.clone(), self.nav.col()))
+    }
+
+    /// Focuses a shelf again once a rebuilt page has all of its shelves.
+    pub fn focus_shelf(&mut self, title: &str, col: usize) {
+        if let Some(at) = self.shelves.iter().position(|s| s.title == title) {
+            self.nav.select(at + usize::from(self.hero.is_some()), col);
+        }
+    }
+
     pub fn add_shelf(&mut self, shelf: Shelf) {
         let at = self
             .shelves
@@ -638,7 +654,10 @@ impl HomeState {
         {
             return hero.show.is_none();
         }
-        matches!(self.cell_at(row, col), Some(Cell::Continue { .. }))
+        matches!(
+            self.cell_at(row, col),
+            Some(Cell::Continue { .. } | Cell::NextUp { .. })
+        )
     }
 
     pub fn select_label(&self, row: usize, col: usize) -> &'static str {
@@ -907,7 +926,7 @@ mod tests {
         let row = usize::from(streams.hero.is_some());
         assert!(streams.has_options(row, 0));
         assert_eq!(streams.select_label(row, 0), "Play");
-        assert!(!streams.has_options(row, 2));
+        assert!(streams.has_options(row, 2));
         assert_eq!(streams.select_label(row, 2), "Find");
     }
 
@@ -1112,6 +1131,7 @@ mod tests {
         empty.add_next_up(vec![up(7)]);
         assert_eq!(empty.shelves[0].title, "Continue watching");
         let row = usize::from(empty.hero.is_some());
+        assert!(empty.has_options(row, 0));
         assert_eq!(
             empty.activate(row, 0),
             Some(Action::Find {
@@ -1178,5 +1198,35 @@ mod tests {
             cells[state.nav.col()],
             Cell::NextUp { show: 6, .. }
         ));
+    }
+
+    #[test]
+    fn a_rebuilt_page_keeps_the_focus_on_a_shelf_added_late() {
+        let shelf = |title: &str| Shelf {
+            kind: ShelfKind::Other,
+            title: title.into(),
+            wide: false,
+            tag: "",
+            tag_icon: "",
+            tag_accent: false,
+            more: More::None,
+            cells: vec![Cell::Show(1), Cell::Show(2), Cell::Show(3)],
+            cards: vec![Card::default(); 3],
+        };
+        let mut home = HomeState::default();
+        home.push_shelf(shelf("Trending now"));
+        home.push_shelf(shelf("Top rated"));
+        home.nav.select(1, 2);
+        let (title, col) = home.shelf_focus().unwrap();
+        assert_eq!((title.as_str(), col), ("Top rated", 2));
+
+        let mut rebuilt = HomeState::default();
+        for title in ["Airing this week", "Trending now", "Top rated"] {
+            rebuilt.push_shelf(shelf(title));
+        }
+        rebuilt.focus_shelf(&title, col);
+        assert_eq!((rebuilt.nav.row(), rebuilt.nav.col()), (2, 2));
+        rebuilt.focus_shelf("Gone", 0);
+        assert_eq!((rebuilt.nav.row(), rebuilt.nav.col()), (2, 2));
     }
 }

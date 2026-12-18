@@ -1,10 +1,12 @@
 import { Theme, ThemeSwatch } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Icon } from "../components/icon.slint";
+import { FocusRing } from "../components/focus-ring.slint";
 import { OnboardingFrame, StepNav } from "frame.slint";
 
 component ThemeCard inherits Rectangle {
     in property <ThemeSwatch> data;
+    in property <bool> focused;
     callback picked();
     private property <length> bw: root.data.on ? 2.4px : 0.8px;
     width: 218px;
@@ -26,6 +28,11 @@ component ThemeCard inherits Rectangle {
             background: root.data.bg;
             border-width: root.bw;
             border-color: root.data.on ? Theme.accent : area.has-hover || area.pressed ? Theme.dim : Theme.line;
+            FocusRing {
+                active: root.focused;
+                radius: 16px;
+                inset: true;
+            }
             HorizontalLayout {
                 x: 10px + root.bw;
                 y: 10px + root.bw;
@@ -79,10 +86,10 @@ export component LookStep inherits OnboardingFrame {
     in property <[ThemeSwatch]> themes;
     callback theme-picked(int);
     callback back-clicked();
-    callback skip-clicked();
     callback next-clicked();
     in property <bool> can-back: true;
-    step: 3;
+    in property <int> nav-stop: -1;
+    step: 5;
     panel-height: 559.3px;
     Text {
         text: "Theme";
@@ -104,6 +111,7 @@ export component LookStep inherits OnboardingFrame {
             alignment: start;
             for i in [0, 1, 2]: ThemeCard {
                 data: root.themes[i];
+                focused: root.themes[i].on && root.nav-stop < 0;
                 picked => {
                     root.theme-picked(i);
                 }
@@ -115,6 +123,7 @@ export component LookStep inherits OnboardingFrame {
             alignment: start;
             for i in [3, 4, 5]: ThemeCard {
                 data: root.themes[i];
+                focused: root.themes[i].on && root.nav-stop < 0;
                 picked => {
                     root.theme-picked(i);
                 }
@@ -126,11 +135,9 @@ export component LookStep inherits OnboardingFrame {
     }
     StepNav {
         back: root.can-back;
+        nav-stop: root.nav-stop;
         back-clicked => {
             root.back-clicked();
-        }
-        skip-clicked => {
-            root.skip-clicked();
         }
         next-clicked => {
             root.next-clicked();

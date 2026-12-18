@@ -1,10 +1,11 @@
-import { Theme } from "../theme.slint";
+import { Theme, Focus } from "../theme.slint";
 import { TrackerGlyph } from "../components/tracker-glyph.slint";
 import { Icons } from "../icons.slint";
 import { Tag } from "../components/tag.slint";
 import { Icon } from "../components/icon.slint";
 import { Button } from "../components/button.slint";
 import { SettingsHeading } from "frame.slint";
+import { SettingsGroup, SettingsGroupData } from "parts.slint";
 
 export struct AccountData {
     logo: color,
@@ -23,6 +24,12 @@ component AccountPanel inherits Rectangle {
     in property <bool> actions;
     in property <bool> focused;
     callback action();
+    callback at-focus(length, length);
+    changed focused => {
+        if Focus.visible && root.focused {
+            root.at-focus(self.absolute-position.y, self.height);
+        }
+    }
     height: 101.6px;
     background: Theme.surface;
     border-radius: 14px;
@@ -144,10 +151,33 @@ component AccountPanel inherits Rectangle {
 
 export component AccountsHeader inherits VerticalLayout {
     in property <int> key-stop: -1;
+    in property <int> account-stop: -1;
+    in property <[SettingsGroupData]> profile;
     in property <AccountData> anilist;
     in property <AccountData> mal;
     in property <bool> actions: false;
     callback account-action(int);
+    callback row-picked(int);
+    callback at-focus(length, length);
+    if root.profile.length > 0: SettingsHeading {
+        text: "Profile";
+    }
+    for group in root.profile: SettingsGroup {
+        data: group;
+        key-stop: root.key-stop;
+        picked(id) => {
+            root.row-picked(id);
+        }
+        switched(id, on) => {
+            root.row-picked(id);
+        }
+        at-focus(y, h) => {
+            root.at-focus(y, h);
+        }
+    }
+    if root.profile.length > 0: Rectangle {
+        height: 32px;
+    }
     SettingsHeading {
         text: "Accounts";
     }
@@ -160,7 +190,10 @@ export component AccountsHeader inherits VerticalLayout {
         AccountPanel {
             data: root.anilist;
             actions: root.actions;
-            focused: root.key-stop == 0;
+            focused: root.account-stop >= 0 && root.key-stop == root.account-stop;
+            at-focus(y, h) => {
+                root.at-focus(y, h);
+            }
             action => {
                 root.account-action(0);
             }
@@ -168,7 +201,10 @@ export component AccountsHeader inherits VerticalLayout {
         AccountPanel {
             data: root.mal;
             actions: root.actions;
-            focused: root.key-stop == 1;
+            focused: root.account-stop >= 0 && root.key-stop == root.account-stop + 1;
+            at-focus(y, h) => {
+                root.at-focus(y, h);
+            }
             action => {
                 root.account-action(1);
             }

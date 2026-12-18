@@ -96,7 +96,8 @@ impl Smoothing {
     fn id(self) -> &'static str {
         match self {
             Smoothing::Off => "off",
-            Smoothing::Resample => "resample",
+            // Not "resample": that was saved for everyone while it was the default.
+            Smoothing::Resample => "display",
             Smoothing::Smooth => "smooth",
         }
     }
@@ -158,7 +159,7 @@ impl Default for Prefs {
             files_sort: crate::browser::Sort::Name,
             files_hidden: false,
             hidden: Vec::new(),
-            smoothing: Smoothing::Resample,
+            smoothing: Smoothing::Smooth,
             countdown: Some(10),
             thumbs_on_low_battery: false,
             audio_language: None,

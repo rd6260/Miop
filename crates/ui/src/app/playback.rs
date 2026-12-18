@@ -450,6 +450,7 @@ impl App {
         let position = self.player.position().unwrap_or(0.0);
         if let Some(to) = skip_target(&self.view.skips, position) {
             self.player.seek_absolute(to);
+            self.flash_seek();
         }
     }
 
@@ -495,13 +496,13 @@ impl App {
             ButtonAction::NextEpisode => self.play_next(),
             ButtonAction::PreviousEpisode => self.play_previous(),
             ButtonAction::Forward | ButtonAction::Back => {
-                self.poke_overlay(false);
                 let step = if action == ButtonAction::Forward {
                     BUTTON_SEEK
                 } else {
                     -BUTTON_SEEK
                 };
                 self.player.seek_relative(step);
+                self.flash_seek();
             }
             ButtonAction::SkipOpening => self.skip(),
             ButtonAction::Nothing => {}
@@ -601,7 +602,17 @@ impl App {
         self.apply_prefs_to_player();
         self.save_prefs_soon();
         match self.screen {
-            Screen::Player => self.poke_overlay(true),
+            Screen::Player => {
+                // The bar alone is enough, unless the controls or the mixer are already up.
+                if self.modal_open() {
+                    self.poke_overlay(true);
+                } else {
+                    if self.view.overlay_shown {
+                        self.poke_overlay(true);
+                    }
+                    self.flash_volume();
+                }
+            }
             Screen::Settings => self.sync_settings(),
             _ => {}
         }
@@ -685,7 +696,12 @@ impl App {
             input.key,
             Key::Enter | Key::Escape | Key::Backspace | Key::Char('c' | 'C' | 'k' | 'K')
         );
-        if !(card_key && self.next_shown()) {
+        // Volume and seeking show their own bar.
+        let bar_key = matches!(
+            input.key,
+            Key::Up | Key::Down | Key::Left | Key::Right | Key::Char('m' | 'M' | 's' | 'S')
+        );
+        if !bar_key && !(card_key && self.next_shown()) {
             self.poke_overlay(false);
         }
         let step = if input.shift {
@@ -702,8 +718,11 @@ impl App {
                     self.toggle_pause();
                 }
             }
-            Key::Left => self.player.seek_relative(-step),
-            Key::Right => self.player.seek_relative(step),
+            Key::Left | Key::Right => {
+                self.player
+                    .seek_relative(if input.key == Key::Left { -step } else { step });
+                self.flash_seek();
+            }
             Key::Up => self.step_volume(i32::from(self.prefs.volume_step)),
             Key::Down => self.step_volume(-i32::from(self.prefs.volume_step)),
             Key::Escape | Key::Backspace => {

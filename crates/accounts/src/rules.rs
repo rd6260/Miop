@@ -121,6 +121,23 @@ pub fn decide(remote: Option<&Entry>, episode: u32, total: Option<u32>, today: &
     }
 }
 
+/// What takes `episode` back off an entry, or `None` when it does not count it.
+/// A list only keeps how far it got, so the later episodes come off with it.
+pub fn step_back(entry: &Entry, episode: u32) -> Option<Change> {
+    if episode == 0 || entry.progress < episode {
+        return None;
+    }
+    let mut change = Change {
+        progress: Some(episode - 1),
+        ..Change::default()
+    };
+    if entry.status == ListStatus::Completed {
+        change.status = Some(ListStatus::Watching);
+        change.finished = Some(String::new());
+    }
+    Some(change)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,5 +295,21 @@ mod tests {
             (ListStatus::Completed, 12)
         );
         assert!(Change::default().is_empty());
+    }
+
+    #[test]
+    fn taking_an_episode_back_leaves_the_ones_before_it() {
+        let back = |status, progress, episode| step_back(&entry(status, progress), episode);
+        let change = back(ListStatus::Watching, 5, 5).unwrap();
+        assert_eq!((change.status, change.progress), (None, Some(4)));
+        assert_eq!(back(ListStatus::Watching, 4, 5), None);
+        assert_eq!(back(ListStatus::Watching, 4, 0), None);
+
+        let change = back(ListStatus::Completed, 12, 3).unwrap();
+        let mut entry = entry(ListStatus::Completed, 12);
+        entry.finished = Some("2026-02-01".into());
+        change.apply(&mut entry);
+        assert_eq!((entry.status, entry.progress), (ListStatus::Watching, 2));
+        assert_eq!(entry.finished, None);
     }
 }

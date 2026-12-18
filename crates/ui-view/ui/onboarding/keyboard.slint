@@ -11,12 +11,12 @@ export component KeyboardStep inherits OnboardingFrame {
     in property <string> search-query;
     in property <bool> searching: false;
     in property <bool> can-back: true;
+    in property <int> nav-stop: -1;
     in property <bool> osk: false;
     callback row-picked(int);
     callback search-tapped();
     callback field-clicked();
     callback back-clicked();
-    callback skip-clicked();
     callback next-clicked();
     step: 0;
     panel-height: 291.2px + max(1, min(root.rows.length, root.osk ? 1 : 4)) * 64px;
@@ -77,6 +77,7 @@ export component KeyboardStep inherits OnboardingFrame {
     if root.rows.length > 0: ChoiceList {
         rows: root.rows;
         selected: root.selected;
+        focused: root.nav-stop < 0;
         max-rows: root.osk ? 1 : 4;
         picked(i) => {
             root.row-picked(i);
@@ -135,11 +136,9 @@ export component KeyboardStep inherits OnboardingFrame {
     }
     StepNav {
         back: root.can-back;
+        nav-stop: root.nav-stop;
         back-clicked => {
             root.back-clicked();
-        }
-        skip-clicked => {
-            root.skip-clicked();
         }
         next-clicked => {
             root.next-clicked();

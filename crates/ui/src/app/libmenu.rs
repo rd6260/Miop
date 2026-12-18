@@ -3,11 +3,11 @@ use slint::ComponentHandle;
 
 use super::listui::ListTarget;
 use super::menu::{MenuKey, menu_items, menu_key};
-use super::{App, bitlockerui, sharesui, with_app};
-use crate::LibraryMenu;
+use super::{App, bitlockerui, episodemenu, sharesui, with_app};
 use crate::input::Input;
 use crate::overlays::{Kind, Toast};
 use crate::screen::{Action, Screen};
+use crate::{Browse, LibraryMenu};
 
 const OPEN: &str = "Open";
 const ADD: &str = "Add to list";
@@ -22,6 +22,7 @@ enum Target {
     Preview(i64),
     Share(String),
     Drive(std::path::PathBuf),
+    Episode(episodemenu::Target),
 }
 
 pub(super) struct MenuState {
@@ -40,7 +41,11 @@ impl App {
         };
         let items = menu_items(menu.items.iter().map(|label| {
             let glyph = match *label {
-                OPEN => "play",
+                OPEN | episodemenu::PLAY => "play",
+                episodemenu::REPLAY => "rotate-ccw",
+                episodemenu::WATCHED => "circle-check",
+                episodemenu::UNWATCHED => "circle",
+                episodemenu::FIND | episodemenu::CHANGE => "magnet",
                 ADD => "list-plus",
                 WATCHED => "circle-check",
                 FIX => "search",
@@ -81,6 +86,7 @@ impl App {
             Target::Preview(show) => self.preview_menu_picked(show, choice),
             Target::Share(id) => self.share_menu_picked(&id, choice),
             Target::Drive(path) => self.drive_menu_picked(path, choice),
+            Target::Episode(episode) => self.episode_menu_picked(episode, choice),
         }
     }
 
@@ -168,6 +174,23 @@ impl App {
         self.sync_library_menu();
     }
 
+    pub(super) fn open_episode_menu(
+        &mut self,
+        row: usize,
+        target: episodemenu::Target,
+        items: Vec<&'static str>,
+    ) {
+        self.modals.library_menu = Some(MenuState {
+            target: Target::Episode(target),
+            items,
+            focus: 0,
+        });
+        if let Some(ui) = self.ui() {
+            ui.global::<Browse>().set_series_menu_episode(row as i32);
+        }
+        self.sync_library_menu();
+    }
+
     pub(super) fn open_series_menu(&mut self) {
         let target = match self.screen {
             Screen::Series => match &self.series {
@@ -184,6 +207,9 @@ impl App {
             Target::Series(_) => vec![WATCHED, FIX],
             _ => vec![WATCHED],
         };
+        if let Some(ui) = self.ui() {
+            ui.global::<Browse>().set_series_menu_episode(-1);
+        }
         self.modals.library_menu = Some(MenuState {
             target,
             items,

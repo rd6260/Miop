@@ -73,15 +73,16 @@ impl App {
         browse.set_series_synopsis_open(controls.synopsis_open);
         browse.set_series_action(controls.action as i32);
         browse.set_series_episode(controls.selected() as i32);
+        browse.set_series_episode_options(controls.options);
     }
 
-    fn sync_series_focus(&self) {
+    pub(crate) fn sync_series_focus(&self) {
         if let Some(ui) = self.ui() {
             self.set_series_focus(&ui.global::<Browse>());
         }
     }
 
-    fn series_controls(&self) -> Option<&SeriesNav> {
+    pub(crate) fn series_controls(&self) -> Option<&SeriesNav> {
         match self.screen {
             Screen::Series => self.series.as_ref().map(|state| &state.controls),
             Screen::Preview => self.preview.as_ref().map(|state| &state.controls),
@@ -89,7 +90,7 @@ impl App {
         }
     }
 
-    fn series_controls_mut(&mut self) -> Option<&mut SeriesNav> {
+    pub(crate) fn series_controls_mut(&mut self) -> Option<&mut SeriesNav> {
         match self.screen {
             Screen::Series => self.series.as_mut().map(|state| &mut state.controls),
             Screen::Preview => self.preview.as_mut().map(|state| &mut state.controls),
@@ -753,11 +754,15 @@ impl App {
                 let index = controls.selected();
                 self.series_item_picked(index);
             }
+            SeriesKey::Options => {
+                let index = controls.selected();
+                self.series_episode_menu(index);
+            }
         }
         None
     }
 
-    fn preview_id(&self) -> Option<i64> {
+    pub(crate) fn preview_id(&self) -> Option<i64> {
         self.preview
             .as_ref()
             .filter(|_| self.screen == Screen::Preview)
@@ -1066,6 +1071,7 @@ enum SeriesKey {
     Tab,
     Action,
     Episode,
+    Options,
 }
 
 fn next_action(from: usize, forward: bool, order: &[usize]) -> usize {
@@ -1093,7 +1099,16 @@ fn series_key(
     if input.is_back() {
         return SeriesKey::Back;
     }
-    let before = (nav.focus, nav.action, nav.selected(), nav.synopsis_open);
+    let seen = |nav: &SeriesNav| {
+        (
+            nav.focus,
+            nav.action,
+            nav.selected(),
+            nav.synopsis_open,
+            nav.options,
+        )
+    };
+    let before = seen(nav);
     let range = nav.range();
     let above_episodes = if nav.tab == 0 && nav.range_shown() {
         Range
@@ -1121,7 +1136,10 @@ fn series_key(
         }
         (Range, Up) => nav.focus = Tabs,
         (Range, Down) => nav.focus = Episodes,
+        (Episodes, Menu) if nav.tab == 0 => return SeriesKey::Options,
+        (Episodes, Enter | Space) if nav.tab == 0 && nav.options => return SeriesKey::Options,
         (Episodes, Enter | Space) if nav.tab != 2 => return SeriesKey::Episode,
+        (Episodes, Left | Right) if nav.tab == 0 => nav.options = input.key == Right,
         (Episodes, Up) if nav.tab == 0 && nav.selected() == 0 => nav.focus = above_episodes,
         (Episodes, _) if nav.tab == 0 && local => {
             nav.episodes.apply(input);
@@ -1145,9 +1163,12 @@ fn series_key(
         }
         _ => {}
     }
+    if nav.focus != Episodes {
+        nav.options = false;
+    }
     if range != nav.range() {
         SeriesKey::Data
-    } else if before != (nav.focus, nav.action, nav.selected(), nav.synopsis_open) {
+    } else if before != seen(nav) {
         SeriesKey::Focus
     } else {
         SeriesKey::None
@@ -1280,5 +1301,31 @@ mod tests {
             1,
         );
         assert_eq!(state.controls.focus, Focus::Actions);
+    }
+
+    #[test]
+    fn right_goes_to_the_options_button_and_back() {
+        for local in [true, false] {
+            let mut nav = SeriesNav {
+                episodes: crate::nav::ListNav::new(3),
+                ..SeriesNav::default()
+            };
+            let step = |nav: &mut SeriesNav, key| {
+                series_key(nav, Input::plain(key), local, false, &[], [0; 2], 1)
+            };
+            assert_eq!(step(&mut nav, Key::Enter), SeriesKey::Episode);
+            assert_eq!(step(&mut nav, Key::Menu), SeriesKey::Options);
+            assert_eq!(step(&mut nav, Key::Right), SeriesKey::Focus);
+            assert!(nav.options);
+            assert_eq!(step(&mut nav, Key::Enter), SeriesKey::Options);
+            assert_eq!(step(&mut nav, Key::Down), SeriesKey::Focus);
+            assert_eq!((nav.options, nav.selected()), (true, 1));
+            assert_eq!(step(&mut nav, Key::Left), SeriesKey::Focus);
+            assert_eq!((nav.options, nav.selected()), (false, 1));
+            step(&mut nav, Key::Right);
+            step(&mut nav, Key::Up);
+            step(&mut nav, Key::Up);
+            assert_eq!((nav.focus, nav.options), (Focus::Tabs, false));
+        }
     }
 }

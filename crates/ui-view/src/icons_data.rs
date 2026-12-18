@@ -161,6 +161,11 @@ pub(crate) const ICONS: &[(&str, &[u8], bool)] = &[
         include_bytes!("../ui/icons/ellipsis.svg"),
         false,
     ),
+    (
+        "ellipsis-vertical",
+        include_bytes!("../ui/icons/ellipsis-vertical.svg"),
+        false,
+    ),
     ("eye", include_bytes!("../ui/icons/eye.svg"), false),
     ("eye-off", include_bytes!("../ui/icons/eye-off.svg"), false),
     ("file", include_bytes!("../ui/icons/file.svg"), false),

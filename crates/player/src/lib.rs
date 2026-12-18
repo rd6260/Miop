@@ -708,6 +708,12 @@ impl Player {
         self.inner.core.mpv.render(fbo, width, height);
     }
 
+    /// Tells mpv that the frame it last drew was handed to the display. Matching the frames to the
+    /// display's refresh needs it: without it mpv times them by how soon the UI got to draw.
+    pub fn report_swap(&self) {
+        self.inner.core.mpv.report_swap();
+    }
+
     pub fn destroy_render_context(&self) {
         self.inner.core.mpv.destroy_render_context();
     }

@@ -49,6 +49,7 @@ mod devquery;
 mod devtree;
 mod eapui;
 mod editui;
+mod episodemenu;
 mod extensionsui;
 mod field;
 mod findui;
@@ -67,6 +68,7 @@ mod modal;
 mod night;
 mod onboardingui;
 mod picker;
+mod places;
 mod playback;
 mod playerui;
 mod pppoeui;
@@ -247,6 +249,8 @@ struct Search {
     bar: Option<usize>,
     shelf: usize,
     nav: ListNav,
+    /// Another tab was picked, so coming back finds it as it was.
+    resume: bool,
     anilist: AniSearch,
 }
 
@@ -361,6 +365,8 @@ struct PlayerView {
     tap_timer: Timer,
     hud_timer: Timer,
     seek_slow: bool,
+    seek_shown: bool,
+    seek_bar_timer: Timer,
     seek_timer: Timer,
     segs_key: Option<(usize, u64)>,
     raised: Option<bool>,
@@ -429,6 +435,8 @@ impl PlayerView {
             tap_timer: Timer::default(),
             hud_timer: Timer::default(),
             seek_slow: false,
+            seek_shown: false,
+            seek_bar_timer: Timer::default(),
             seek_timer: Timer::default(),
             segs_key: None,
             raised: None,
@@ -524,6 +532,8 @@ pub struct App {
     hero_turns: crate::home::HeroTurns,
     preview: Option<preview::Preview>,
     detail_history: Vec<preview::DetailPage>,
+    search_parked: Option<places::ParkedSearch>,
+    sheet_places: Vec<places::SheetPlace>,
     shows: Option<shows::ShowsState>,
     schedule: schedule::ScheduleState,
     ext: extensionsui::ExtState,
@@ -892,6 +902,7 @@ impl App {
             self.ask_list_shows();
             self.mark_list_watched(&mut history);
         }
+        let focus = self.home.shelf_focus();
         let roots = self.library_roots();
         self.home = HomeState::build(
             &history,
@@ -966,6 +977,9 @@ impl App {
         }
         for shelf in self.anilist_shelves() {
             self.home.push_shelf(shelf);
+        }
+        if let Some((title, col)) = focus {
+            self.home.focus_shelf(&title, col);
         }
         self.ask_home_lists();
     }
@@ -1128,6 +1142,9 @@ impl App {
         ui.set_note(note.into());
         let first_run = self.first_run_view();
         let choices = self.choice_view();
+        if self.screen == Screen::Home && ui.get_view() != crate::ScreenView::Home {
+            self.follow_home_shelves();
+        }
         ui.set_view(screen_view(self.screen, first_run, choices));
         self.sync_screen(true);
         if first_run {
@@ -1181,6 +1198,8 @@ impl App {
                 || self.profile_osk()
                 || self.files_osk(),
         );
+        // The hints follow the keyboard, which has only now been shown or hidden.
+        self.sync_hints();
         ui.set_osk_layout(self.current_layout_code().into());
         self.retime_torrents();
         self.arm_hero_timer(false);
@@ -1336,6 +1355,10 @@ impl App {
             Screen::Wifi => {
                 match self.net.list.activate(item)? {
                     NetAction::Connect(network) => self.connect_network(network, None),
+                    // Setting up, the network that is already connected is the one to go on with.
+                    NetAction::Disconnect if self.onboarding.is_some() => {
+                        return Some(Action::OnboardingNext);
+                    }
                     NetAction::Disconnect => self.disconnect_network(),
                     NetAction::Enterprise(network) => self.open_eap_form(network, None),
                     NetAction::AskPassword(network) => self.ask_wifi_password(network),
@@ -1422,6 +1445,9 @@ impl App {
             return;
         }
         if self.password_card() {
+            if self.input_password_focus(input) {
+                return;
+            }
             if self.net.pw_typing {
                 self.input_password(input);
             } else if self.net.hidden.is_some() {
@@ -1446,6 +1472,9 @@ impl App {
     fn input_list(&mut self, input: Input) -> Option<Action> {
         if self.screen == Screen::Home && self.search.typing {
             self.input_home_search(input);
+            return None;
+        }
+        if self.input_step_buttons(input) {
             return None;
         }
         match self.screen {
@@ -1491,7 +1520,8 @@ impl App {
             }
             (Screen::Wifi | Screen::Keyboard, Key::Escape | Key::Backspace) => {
                 if self.onboarding.is_some() {
-                    Some(Action::OnboardingNext)
+                    self.onboarding_back();
+                    None
                 } else {
                     Some(Action::Back)
                 }
@@ -1678,6 +1708,7 @@ impl App {
                 if self.screen == Screen::Player {
                     self.park(Screen::Settings);
                 }
+                self.sheet_places.clear();
                 self.settings =
                     SettingsState::new(self.energy.backlight.is_some(), self.data.on_stick());
                 self.screen = Screen::Settings;
@@ -1778,6 +1809,7 @@ impl App {
                 }
                 Screen::Series | Screen::Preview => self.detail_back(),
                 Screen::Shows => self.leave_shows(),
+                Screen::Settings if !self.sheet_places.is_empty() => self.back_to_sheet(),
                 Screen::Settings if self.parked() => self.unpark(),
                 Screen::Library
                 | Screen::Browser
@@ -1804,6 +1836,9 @@ impl App {
             Action::Play { path, series } => self.start(path, series),
             Action::MarkSeriesWatched(index) => self.mark_series_watched(index),
             Action::MarkShowWatched(id) => self.mark_show_watched(id),
+            Action::UnwatchEpisode { key, show, episode } => {
+                self.unwatch_episode(&key, Some((show, episode)));
+            }
             Action::OpenShow(id) => self.open_show(id),
             Action::Find {
                 show,
@@ -1898,6 +1933,7 @@ impl App {
             | Action::OpenShow(..)
             | Action::MarkSeriesWatched(..)
             | Action::MarkShowWatched(..)
+            | Action::UnwatchEpisode { .. }
             | Action::OpenBrowser(..)
             | Action::LoadSubtitle(..)
             | Action::SelectLayout(..)

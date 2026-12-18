@@ -144,6 +144,7 @@ pub struct Video {
     gl: Gl,
     target: Option<Target>,
     was_visible: bool,
+    swap_due: bool,
 }
 
 impl Video {
@@ -175,6 +176,7 @@ impl Video {
             gl,
             target: None,
             was_visible: false,
+            swap_due: false,
         })
     }
 
@@ -215,12 +217,18 @@ impl Video {
         };
         if player.frame_pending() || !target.drawn || entered {
             target.drawn = true;
+            self.swap_due = true;
             let mut saved = 0i32;
             unsafe { (gl.get_integerv)(GL_FRAMEBUFFER_BINDING, &mut saved) };
             player.render(target.fbo as i32, target.w as i32, target.h as i32);
             unsafe { (gl.bind_framebuffer)(GL_FRAMEBUFFER, saved as u32) };
             counters.video_draws.fetch_add(1, Ordering::Relaxed);
         }
+    }
+
+    /// Whether this pass drew a video frame that mpv has not been told is on its way out.
+    pub fn take_swap(&mut self) -> bool {
+        std::mem::take(&mut self.swap_due)
     }
 
     pub fn teardown(&mut self, player: &Player) {

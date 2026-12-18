@@ -407,7 +407,7 @@ impl App {
         self.rail_of(self.screen, 0)
     }
 
-    fn rail_of(&self, screen: Screen, depth: u8) -> RailItem {
+    pub(super) fn rail_of(&self, screen: Screen, depth: u8) -> RailItem {
         let follow = |back: Option<Screen>| match back {
             Some(
                 back @ (Screen::Search
@@ -452,12 +452,18 @@ impl App {
     }
 
     pub(super) fn enter_search(&mut self) {
+        self.search_parked = None;
+        let resume = std::mem::take(&mut self.search.resume);
         if self.screen != Screen::Search {
             self.screen = Screen::Search;
             self.rebuild_library();
-            self.refresh_search();
+            let (shelf, at) = (self.search.shelf, self.search.nav.index());
+            self.filter_anilist_results();
+            self.select_result(shelf, at);
         }
-        self.search.typing = true;
+        if !resume {
+            self.search.typing = true;
+        }
     }
 
     pub(super) fn leave_screen(&mut self) {
@@ -473,6 +479,7 @@ impl App {
         if self.ignore_input || self.onboarding.is_some() {
             return;
         }
+        self.leave_tab(id);
         match id {
             RailItem::Home => {
                 if self.screen == Screen::Home {
@@ -492,6 +499,9 @@ impl App {
                 }
             }
             RailItem::Search => {
+                if self.resume_search() {
+                    return;
+                }
                 self.leave_screen();
                 self.enter_search();
                 self.show_screen();

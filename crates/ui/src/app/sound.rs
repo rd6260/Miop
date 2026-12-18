@@ -394,10 +394,14 @@ impl App {
                 }
             }
             Step::Adopt(level) => {
+                let changed = (self.prefs.volume, self.prefs.muted) != (level.volume, level.mute);
                 self.prefs.volume = level.volume;
                 self.prefs.muted = level.mute;
                 self.sound.volumes.insert(id, level.volume);
                 self.save_sound();
+                if changed && self.screen == Screen::Player && !self.modal_open() {
+                    self.flash_volume();
+                }
             }
         }
         self.sync_sound_ui();
@@ -445,7 +449,7 @@ impl App {
         self.sync_sheet();
         match self.screen {
             Screen::Settings => self.sync_settings(),
-            Screen::Player => self.poke_overlay(false),
+            Screen::Player => self.sync_player(),
             _ => {}
         }
     }

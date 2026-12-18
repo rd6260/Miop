@@ -40,6 +40,7 @@ export component OnboardingScreen inherits Rectangle {
         search-query: Onboarding.kb-query;
         searching: Onboarding.kb-searching;
         can-back: Onboarding.can-back;
+        nav-stop: Onboarding.nav-stop;
         osk: Onboarding.osk;
         search-tapped => {
             Onboarding.kb-search-tapped();
@@ -52,9 +53,6 @@ export component OnboardingScreen inherits Rectangle {
         }
         back-clicked => {
             Onboarding.back();
-        }
-        skip-clicked => {
-            Onboarding.skip();
         }
         next-clicked => {
             Onboarding.next();
@@ -72,6 +70,8 @@ export component OnboardingScreen inherits Rectangle {
         selected: Onboarding.selected;
         note: Onboarding.note;
         can-back: Onboarding.can-back;
+        nav-stop: Onboarding.nav-stop;
+        can-skip: Onboarding.can-skip;
         row-picked(i) => {
             Onboarding.row-picked(i);
         }
@@ -98,14 +98,12 @@ export component OnboardingScreen inherits Rectangle {
         }
         themes: Theme.swatches;
         can-back: Onboarding.can-back;
+        nav-stop: Onboarding.nav-stop;
         theme-picked(i) => {
             Onboarding.theme-picked(i);
         }
         back-clicked => {
             Onboarding.back();
-        }
-        skip-clicked => {
-            Onboarding.skip();
         }
         next-clicked => {
             Onboarding.next();
@@ -123,14 +121,13 @@ export component OnboardingScreen inherits Rectangle {
         done: Onboarding.account-done;
         selected: Onboarding.selected;
         can-back: Onboarding.can-back;
+        nav-stop: Onboarding.nav-stop;
+        sub: Onboarding.account-note;
         sign-in-clicked(i) => {
             Onboarding.account-tapped(i);
         }
         back-clicked => {
             Onboarding.back();
-        }
-        skip-clicked => {
-            Onboarding.skip();
         }
         next-clicked => {
             Onboarding.next();
@@ -159,6 +156,8 @@ export component OnboardingScreen inherits Rectangle {
         error: Onboarding.error;
         join: Onboarding.join;
         can-back: true;
+        stop: Onboarding.stop;
+        nav-stop: Onboarding.nav-stop;
         back-clicked => {
             Onboarding.back();
         }
@@ -195,9 +194,6 @@ export component OnboardingScreen inherits Rectangle {
         zone: Onboarding.zone;
         clock-24h: Onboarding.clock-24h;
         titles: Onboarding.titles;
-        skip-clicked => {
-            Onboarding.skip();
-        }
     }
     if Onboarding.kind == 7: SourcesStep {
         width: parent.width;
@@ -226,9 +222,6 @@ export component OnboardingScreen inherits Rectangle {
         busy: Onboarding.field-busy;
         ready: Onboarding.field-ready;
         osk: Onboarding.osk;
-        skip-clicked => {
-            Onboarding.skip();
-        }
     }
     if Onboarding.kind == 8: LibraryStep {
         width: parent.width;
@@ -255,9 +248,6 @@ export component OnboardingScreen inherits Rectangle {
         rows: Onboarding.library-rows;
         add-note: Onboarding.library-add-note;
         can-add: Onboarding.library-can-add;
-        skip-clicked => {
-            Onboarding.skip();
-        }
     }
     if Onboarding.kind == 9: PlayerStep {
         width: parent.width;
@@ -280,9 +270,6 @@ export component OnboardingScreen inherits Rectangle {
             Onboarding.next();
         }
         rows: Onboarding.rows;
-        skip-clicked => {
-            Onboarding.skip();
-        }
     }
     if Onboarding.kind == 10: ProfileStep {
         width: parent.width;

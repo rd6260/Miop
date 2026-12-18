@@ -7,7 +7,9 @@ export component WifiStep inherits OnboardingFrame {
     in property <[SettingsRowData]> rows;
     in property <int> selected;
     in property <string> note;
+    in property <bool> can-skip: false;
     in property <bool> can-back: true;
+    in property <int> nav-stop: -1;
     callback row-picked(int);
     callback back-clicked();
     callback skip-clicked();
@@ -28,6 +30,7 @@ export component WifiStep inherits OnboardingFrame {
     ChoiceList {
         rows: root.rows;
         selected: root.selected;
+        focused: root.nav-stop < 0;
         picked(i) => {
             root.row-picked(i);
         }
@@ -46,6 +49,8 @@ export component WifiStep inherits OnboardingFrame {
     }
     StepNav {
         back: root.can-back;
+        skip: root.can-skip;
+        nav-stop: root.nav-stop;
         back-clicked => {
             root.back-clicked();
         }

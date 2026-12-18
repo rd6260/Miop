@@ -4,7 +4,8 @@ import { FilterSeg } from "../components/seg.slint";
 import { Chip } from "../components/chip.slint";
 import { Icon } from "../components/icon.slint";
 import { Icons } from "../icons.slint";
-import { ShelfRow } from "home.slint";
+import { ShelfRow, HomeSizes } from "home.slint";
+import { Browse } from "state.slint";
 
 export component SearchScreen inherits Rectangle {
     in property <string> text;
@@ -168,7 +169,8 @@ export component SearchScreen inherits Rectangle {
         y: root.top;
         width: parent.width;
         height: parent.height - root.top;
-        content-height: content.preferred-height + 40px;
+        content-y <=> Browse.search-y;
+        content-height: root.shelves.length * HomeSizes.shelf + 40px;
         content := VerticalLayout {
             x: 0px;
             y: 0px;
@@ -177,6 +179,10 @@ export component SearchScreen inherits Rectangle {
             for shelf[s] in root.shelves: ShelfRow {
                 data: shelf;
                 focus-col: s == root.selected-shelf ? root.selected : -1;
+                start-x: Browse.search-x[s];
+                changed scroll-x => {
+                    Browse.search-x[s] = self.scroll-x;
+                }
                 clicked(c) => {
                     root.result(s, c);
                 }

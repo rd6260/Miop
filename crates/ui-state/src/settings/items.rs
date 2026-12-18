@@ -47,7 +47,7 @@ impl Category {
             Category::Network => "Network",
             Category::Torrents => "Torrents",
             Category::Extensions => "Extensions",
-            Category::Accounts => "Profile & accounts",
+            Category::Accounts => "Profile",
             Category::Storage => "Storage & stick",
             Category::Input => "Input & gamepad",
             Category::Updates => "Updates",
@@ -215,7 +215,8 @@ pub enum BtPick {
 pub struct OutputExtra {
     pub icon: &'static str,
     pub value: String,
-    pub forget: bool,
+    /// Plays through a Bluetooth device, so it can be disconnected.
+    pub bluetooth: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -367,6 +368,9 @@ pub struct PageRow {
     pub danger: bool,
     pub button: &'static str,
     pub button_icon: &'static str,
+    /// The button does something else than the row it is on.
+    pub own_button: bool,
+    pub button_focused: bool,
 }
 
 impl PageRow {
@@ -440,4 +444,6 @@ pub struct Page {
     pub groups: Vec<PageGroup>,
     pub checking: bool,
     pub update: Option<crate::updates::Header>,
+    /// The id of the first account's button; the second one follows it.
+    pub accounts: Option<usize>,
 }

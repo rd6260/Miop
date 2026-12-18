@@ -50,37 +50,49 @@ pub(super) fn episode_count(show: &Show) -> usize {
 
 impl App {
     fn enter_detail(&mut self) -> Screen {
-        let back = match self.screen {
-            Screen::Preview => self.preview.as_ref().map_or(Screen::Home, |p| p.back),
-            Screen::Series => self.view.series_back,
-            screen => screen,
-        };
-        let previous = match self.screen {
-            Screen::Preview => self.preview.take().map(Detail::Online),
-            Screen::Series => self.series.take().and_then(|state| {
-                let key = self.library.series.get(state.index)?.key.clone();
-                Some(Detail::Local(key, state.controls))
-            }),
-            _ => {
-                self.detail_history.clear();
-                None
-            }
-        };
+        let back = self.detail_root(self.screen);
+        if !matches!(self.screen, Screen::Preview | Screen::Series) {
+            self.detail_history.clear();
+        }
+        if let Some(page) = self.take_detail(self.screen) {
+            self.detail_history.push(page);
+        }
         if let Some(ui) = self.ui() {
             let b = ui.global::<Browse>();
-            if let Some(detail) = previous {
-                self.detail_history.push(DetailPage {
-                    detail,
-                    y: b.get_series_y(),
-                    related_x: b.get_related_x(),
-                    recommended_x: b.get_recommended_x(),
-                });
-            }
             b.set_series_y(0.0);
             b.set_related_x(0.0);
             b.set_recommended_x(0.0);
         }
         back
+    }
+
+    /// The screen under the details pages that `screen` is the top one of.
+    pub(super) fn detail_root(&self, screen: Screen) -> Screen {
+        match screen {
+            Screen::Preview => self.preview.as_ref().map_or(Screen::Home, |p| p.back),
+            Screen::Series => self.view.series_back,
+            screen => screen,
+        }
+    }
+
+    /// Takes the open details page with its scroll positions.
+    pub(super) fn take_detail(&mut self, screen: Screen) -> Option<DetailPage> {
+        let detail = match screen {
+            Screen::Preview => self.preview.take().map(Detail::Online),
+            Screen::Series => self.series.take().and_then(|state| {
+                let key = self.library.series.get(state.index)?.key.clone();
+                Some(Detail::Local(key, state.controls))
+            }),
+            _ => None,
+        }?;
+        let ui = self.ui()?;
+        let b = ui.global::<Browse>();
+        Some(DetailPage {
+            detail,
+            y: b.get_series_y(),
+            related_x: b.get_related_x(),
+            recommended_x: b.get_recommended_x(),
+        })
     }
 
     fn load_local_series(&mut self, index: usize) {
@@ -130,6 +142,18 @@ impl App {
             Screen::Preview => self.preview.take().map_or(Screen::Home, |p| p.back),
             _ => self.view.series_back,
         };
+        if self.restore_detail(back) {
+            return;
+        }
+        if self.screen == Screen::Series {
+            self.rebuild_home();
+        }
+        self.screen = back;
+        self.show_screen();
+    }
+
+    /// Opens the last page of the details history again.
+    pub(super) fn restore_detail(&mut self, back: Screen) -> bool {
         while let Some(page) = self.detail_history.pop() {
             match page.detail {
                 Detail::Online(preview) => {
@@ -156,13 +180,9 @@ impl App {
                 b.set_related_x(page.related_x);
                 b.set_recommended_x(page.recommended_x);
             }
-            return;
+            return true;
         }
-        if self.screen == Screen::Series {
-            self.rebuild_home();
-        }
-        self.screen = back;
-        self.show_screen();
+        false
     }
 
     pub(super) fn page_cols(&self, step: f32) -> usize {
@@ -402,6 +422,7 @@ impl App {
                             number: next.to_string().into(),
                             label: format!("Episode {next}").into(),
                             left: calendar::airs_label(at, now, offset).into(),
+                            upcoming: true,
                             progress: -1.0,
                             ..EpisodeData::default()
                         }),
@@ -421,7 +442,6 @@ impl App {
             filler: show
                 .is_some_and(|show| show.episode_info.values().any(|episode| episode.filler)),
             episodes: reuse(&old.episodes, episodes),
-            play: controls.tab == 0 && self.has_sources(),
             ..self.series_view(old, controls, show, None, id)
         })
     }

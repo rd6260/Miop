@@ -1,3 +1,4 @@
+import { SettingsGroupData } from "../../../crates/ui-view/ui/settings/parts.slint";
 import { Theme, ThemeSwatch } from "../../../crates/ui-view/ui/theme.slint";
 import { ThemeCards } from "../../../crates/ui-view/ui/components/theme-cards.slint";
 import { SettingsFrame, SettingsHeading } from "../../../crates/ui-view/ui/settings/frame.slint";
@@ -56,6 +57,8 @@ export component ExtensionsScreen inherits SettingsFrame {
 }
 
 export component AccountsScreen inherits SettingsFrame {
+    in property <[SettingsGroupData]> profile;
+    in property <int> account-stop: -1;
     in property <AccountData> anilist;
     in property <AccountData> mal;
     in property <bool> actions: false;
@@ -63,6 +66,8 @@ export component AccountsScreen inherits SettingsFrame {
     active: 7;
     AccountsHeader {
         key-stop: root.key-stop;
+        account-stop: root.account-stop;
+        profile: root.profile;
         anilist: root.anilist;
         mal: root.mal;
         actions: root.actions;

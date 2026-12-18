@@ -78,7 +78,7 @@ impl App {
             None => {}
         }
         let query = &self.search.query;
-        if self.password_card() && self.net.pw_typing {
+        if self.password_card() && self.net.pw_typing && self.net.pw_focus.is_none() {
             return Some(TextField {
                 secret: true,
                 caret: true,

@@ -18,7 +18,6 @@ export component SourcesStep inherits OnboardingFrame {
     in property <bool> can-back: true;
     callback stop-picked(int);
     callback back-clicked();
-    callback skip-clicked();
     callback next-clicked();
     private property <int> shown: max(1, min(root.rows.length, root.osk ? 1 : 3));
     private property <image> no-icon;
@@ -174,9 +173,6 @@ export component SourcesStep inherits OnboardingFrame {
         nav-stop: root.nav-stop;
         back-clicked => {
             root.back-clicked();
-        }
-        skip-clicked => {
-            root.skip-clicked();
         }
         next-clicked => {
             root.next-clicked();

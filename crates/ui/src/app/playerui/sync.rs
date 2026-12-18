@@ -55,6 +55,7 @@ impl App {
         p.set_loading(!self.live.state.loaded);
         p.set_error(self.live.state.error.clone().unwrap_or_default().into());
         p.set_controls(controls);
+        p.set_seek_shown(self.view.seek_shown && !controls);
         self.sync_speed(&p);
         self.sync_sleep(&p);
         p.set_volume(self.prefs.volume as f32 / 100.0);
@@ -85,7 +86,7 @@ impl App {
                 .collect();
             p.set_segs(ModelRc::new(VecModel::from(segs)));
         }
-        self.raise_subtitles(controls);
+        self.raise_subtitles(controls || self.view.seek_shown);
     }
 
     pub(crate) fn sync_player_fast(&mut self) {
@@ -183,7 +184,7 @@ impl App {
     }
 
     pub(crate) fn apply_tune(&mut self) {
-        let controls = self.overlay_visible();
+        let controls = self.overlay_visible() || self.view.seek_shown;
         self.view.raised = Some(controls);
         self.live.tune.apply(&self.player, controls);
     }
@@ -231,8 +232,8 @@ impl App {
         let playing = self.live.state.loaded && !self.live.state.paused && !self.live.state.ended;
         let card = self.next_card().is_some();
         let needed = self.screen == crate::screen::Screen::Player
-            && playing
-            && (card || self.overlay_visible() || self.show_stats);
+            && (self.view.seek_shown
+                || playing && (card || self.overlay_visible() || self.show_stats));
         if needed && !self.live.tick_timer.running() {
             self.live.tick_timer.start(TimerMode::Repeated, TICK, || {
                 with_app(App::tick);

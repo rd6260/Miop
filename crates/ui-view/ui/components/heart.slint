@@ -1,0 +1,13 @@
+import { Theme } from "../theme.slint";
+
+export component Heart inherits Path {
+    in property <color> tint: Theme.text;
+    in property <bool> filled;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: "M 19 14 c 1.49 -1.46 3 -3.21 3 -5.5 A 5.5 5.5 0 0 0 16.5 3 c -1.76 0 -3 0.5 -4.5 2 c -1.5 -1.5 -2.74 -2 -4.5 -2 A 5.5 5.5 0 0 0 2 8.5 c 0 2.3 1.5 4.05 3 5.5 l 7 7 Z";
+    fill: root.filled ? root.tint : transparent;
+    stroke: root.tint;
+    stroke-width: 2px;
+    stroke-line-join: round;
+}

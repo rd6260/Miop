@@ -265,7 +265,7 @@ impl App {
         }
         match self.settings.item_at(id) {
             Some(Item::Repository(index)) => self.remove_repository_at(index),
-            Some(Item::BtPaired(index)) => self.bt_forget_paired(index),
+            Some(Item::BtPaired(index)) => self.bt_connect_paired(index),
             Some(Item::PadPaired(index)) => self.bt_forget_pad(index),
             Some(Item::DevPaired(index)) => self.forget_pairing(index),
             Some(Item::Output(index)) => {
@@ -275,7 +275,7 @@ impl App {
                     .get(index)
                     .and_then(|o| super::bluetooth::address_of_output(&o.id));
                 if let Some(address) = address {
-                    self.bt_forget(&address);
+                    self.bt_toggle(&address);
                 }
             }
             _ => {}

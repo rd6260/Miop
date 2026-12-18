@@ -66,6 +66,7 @@ impl App {
             None => b.set_has_hero(false),
         }
         self.arm_hero_timer(false);
+        b.set_home_wide(self.home.shelves.iter().filter(|s| s.wide).count() as i32);
         let shelves = self.home.shelves.iter().map(|shelf| {
             let cards = self.cards_data(&shelf.cards, &shelf.cells, shelf.wide);
             (
@@ -97,6 +98,14 @@ impl App {
             ""
         };
         b.set_note(note.into());
+    }
+
+    /// Home is about to be shown again, maybe with its shelves in other places.
+    pub(crate) fn follow_home_shelves(&self) {
+        let Some(ui) = self.ui() else { return };
+        let b = ui.global::<Browse>();
+        let titles: Vec<&str> = self.home.shelves.iter().map(|s| s.title.as_str()).collect();
+        crate::models::follow_shelves(&b.get_shelves(), &b.get_home_x(), &titles);
     }
 
     fn sync_home_focus(&self, browse: &Browse) {
@@ -188,6 +197,9 @@ impl App {
         }
         self.home_history = on;
         self.home = Default::default();
+        if let Some(ui) = self.ui() {
+            ui.global::<Browse>().set_home_y(0.0);
+        }
         self.rebuild_home();
         self.show_screen();
     }

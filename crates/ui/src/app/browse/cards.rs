@@ -135,7 +135,7 @@ impl App {
             .collect()
     }
 
-    pub(super) fn card_art(
+    pub(crate) fn card_art(
         &self,
         card: &Card,
         cell: Option<&Cell>,

@@ -333,6 +333,8 @@ impl App {
         scene.bar = self.pads.bar.is_some();
         scene.mapping = self.screen == Screen::Settings && self.open_pad().is_some();
         scene.listening = scene.mapping && self.pads.listening.is_some();
+        scene.setup = self.onboarding.is_some() || self.password_card();
+        scene.setup_north = self.step_keyboard_label();
         match self.screen {
             Screen::Home => {
                 let (row, col) = (self.home.nav.row(), self.home.nav.col());
@@ -348,6 +350,7 @@ impl App {
                 scene.options = grid;
             }
             Screen::Browser => scene.options = self.files_has_options(),
+            Screen::Series | Screen::Preview => scene.options = self.episode_has_options(),
             _ => {}
         }
         scene
@@ -524,12 +527,23 @@ impl App {
 
     fn pad_search(&mut self) {
         if self.password_card() {
-            self.net.pw_typing = true;
-            self.net.pw_osk = true;
-            self.show_screen();
+            if self.net.pw_typing {
+                self.net.pw_focus = None;
+                self.net.pw_osk = true;
+                self.show_screen();
+            }
+            return;
+        }
+        if self.screen == Screen::Keyboard {
+            self.open_keyboard_search();
+            return;
+        }
+        if self.onboarding.is_some() && self.screen != Screen::Timezone {
+            self.open_step_keyboard();
             return;
         }
         if !matches!(self.screen, Screen::Search | Screen::Timezone) {
+            self.search_parked = None;
             self.navigate(RailItem::Search);
             if self.screen != Screen::Search {
                 return;

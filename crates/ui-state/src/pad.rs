@@ -232,6 +232,10 @@ pub struct HintScene {
     pub settings: bool,
     pub mapping: bool,
     pub listening: bool,
+    /// Setting up, where the sections and quick settings are out of reach.
+    pub setup: bool,
+    /// What the north button does while setting up.
+    pub setup_north: Option<&'static str>,
 }
 
 impl HintScene {
@@ -252,6 +256,8 @@ impl HintScene {
             settings: false,
             mapping: false,
             listening: false,
+            setup: false,
+            setup_north: None,
         }
     }
 }
@@ -315,10 +321,16 @@ fn scene_hints(scene: &HintScene) -> Vec<Hint> {
             hint(&[PadButton::East], "Close"),
         ],
         Screen::Player => player_hints(scene),
-        Screen::Onboarding => vec![
-            hint(&[PadButton::South], "Select"),
-            hint(&[PadButton::East], "Back"),
-        ],
+        _ if scene.setup => {
+            let mut list = vec![
+                hint(&[PadButton::South], "Select"),
+                hint(&[PadButton::East], "Back"),
+            ];
+            if let Some(label) = scene.setup_north {
+                list.push(hint(&[PadButton::North], label));
+            }
+            list
+        }
         _ => browse_hints(scene),
     }
 }
@@ -593,6 +605,20 @@ mod tests {
                 "Home"
             ]
         );
+    }
+
+    #[test]
+    fn setting_up_only_offers_what_works_there() {
+        let wifi = HintScene {
+            setup: true,
+            ..HintScene::new(Screen::Wifi)
+        };
+        assert_eq!(labels(&wifi), ["Select", "Back"]);
+        let layout = HintScene {
+            setup_north: Some("Search"),
+            ..wifi
+        };
+        assert_eq!(labels(&layout), ["Select", "Back", "Search"]);
     }
 
     #[test]

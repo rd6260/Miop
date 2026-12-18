@@ -57,3 +57,46 @@ pub fn sync_shelves(
         .collect();
     sync(current, shelves, set);
 }
+
+const SHELVES: usize = 32;
+
+/// A sideways scroll position for each shelf of a page.
+pub fn shelf_scrolls() -> ModelRc<f32> {
+    ModelRc::new(VecModel::from(vec![0.0; SHELVES]))
+}
+
+/// Moves the scroll positions with their shelves when those change places.
+pub fn follow_shelves(old: &ModelRc<ShelfData>, xs: &ModelRc<f32>, titles: &[&str]) {
+    let before: Vec<(String, f32)> = old
+        .iter()
+        .zip(xs.iter())
+        .map(|(shelf, x)| (shelf.title.to_string(), x))
+        .collect();
+    for i in 0..xs.row_count() {
+        let x = titles
+            .get(i)
+            .and_then(|title| before.iter().find(|(old, _)| old == title))
+            .map_or(0.0, |(_, x)| *x);
+        xs.set_row_data(i, x);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scroll_positions_move_with_their_shelves() {
+        let shelf = |title: &str| ShelfData {
+            title: title.into(),
+            ..ShelfData::default()
+        };
+        let old = ModelRc::new(VecModel::from(vec![shelf("Trending"), shelf("Popular")]));
+        let xs = shelf_scrolls();
+        xs.set_row_data(0, -40.0);
+        xs.set_row_data(1, -90.0);
+        follow_shelves(&old, &xs, &["Continue watching", "Trending", "Popular"]);
+        let now: Vec<f32> = xs.iter().take(4).collect();
+        assert_eq!(now, [0.0, -40.0, -90.0, 0.0]);
+    }
+}

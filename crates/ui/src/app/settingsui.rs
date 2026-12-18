@@ -263,9 +263,18 @@ impl App {
         }
         if self.settings.nav.apply(input) {
             self.settings.confirm_forget = false;
+            self.settings.leave_button();
+            return None;
+        }
+        if self.settings.button_step(input.key) {
             return None;
         }
         let index = self.settings.nav.index();
+        if self.settings.on_button() && matches!(input.key, Key::Enter | Key::Space) {
+            self.settings.leave_button();
+            self.settings_action(index);
+            return None;
+        }
         match input.key {
             Key::Space
                 if matches!(
@@ -293,6 +302,7 @@ impl App {
                 }
                 None
             }
+            key if self.leaves_sheet_page(key) => Some(Action::Back),
             Key::Escape | Key::Backspace => {
                 self.leave_settings_page();
                 None
@@ -325,19 +335,16 @@ impl App {
     }
 
     pub(super) fn input_theme(&mut self, input: Input) -> Option<Action> {
+        if self.onboarding.is_some() {
+            return self.input_theme_step(input);
+        }
         if self.choices.theme_nav.apply(input) {
             let at = self.choices.theme_nav.index();
             self.pick_theme(at);
             return None;
         }
         match input.key {
-            Key::Enter | Key::Space | Key::Escape | Key::Backspace => {
-                Some(if self.onboarding.is_some() {
-                    Action::OnboardingNext
-                } else {
-                    Action::Back
-                })
-            }
+            Key::Enter | Key::Space | Key::Escape | Key::Backspace => Some(Action::Back),
             _ => None,
         }
     }
@@ -382,7 +389,7 @@ impl App {
                         .as_deref()
                         .and_then(|a| self.bt_battery(a))
                         .map_or_else(String::new, |b| format!("{b}%")),
-                    forget: address.is_some(),
+                    bluetooth: address.is_some(),
                 }
             })
             .collect();
@@ -471,14 +478,30 @@ impl App {
             .find_map(|g| g.switch.filter(|_| g.title.is_empty()));
         settings.set_wifi_switch(wifi.map_or(0, |(_, on)| if on { 2 } else { 1 }));
         settings.set_wifi_id(wifi.map_or(-1, |(id, _)| id as i32));
+        // The profile's own rows stand above the account cards, everything else below them.
+        let above = usize::from(
+            page.accounts.is_some() && page.groups.first().is_some_and(|g| g.title == "Profile"),
+        );
+        let (profile, groups) = page.groups.split_at(above);
+        let profile: Vec<PageGroup> = profile
+            .iter()
+            .map(|g| PageGroup {
+                title: String::new(),
+                ..g.clone()
+            })
+            .collect();
         sync_groups(
-            settings.get_groups(),
-            &page.groups,
+            settings.get_profile_groups(),
+            &profile,
             &self.meta.data,
             |groups| {
-                settings.set_groups(groups);
+                settings.set_profile_groups(groups);
             },
         );
+        settings.set_account_stop(page.accounts.map_or(-1, |id| id as i32));
+        sync_groups(settings.get_groups(), groups, &self.meta.data, |groups| {
+            settings.set_groups(groups);
+        });
         settings.set_key_stop(key_stop);
         settings.set_nav_focused(!self.settings.in_page);
         settings.set_checking(page.checking);
@@ -729,6 +752,8 @@ pub(super) fn to_row(row: &PageRow) -> SettingsRowData {
         button_text: row.button.into(),
         button_icon: icons::icon(row.button_icon),
         button_opacity: 1.0,
+        own_button: row.own_button,
+        button_focused: row.button_focused,
         slider_on: row.slider.is_some(),
         slider: row.slider.unwrap_or(0.0),
         swatches: if row.swatches {

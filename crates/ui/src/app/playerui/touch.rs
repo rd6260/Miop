@@ -1,5 +1,6 @@
 use super::super::{App, OVERLAY_TIMEOUT, POKE_THROTTLE, with_app};
 use super::HUD_TIME;
+use super::SEEK_BAR_TIME;
 use super::SLOW_SEEK;
 use crate::Player;
 use crate::fmt;
@@ -79,7 +80,7 @@ impl App {
             Outcome::Seek(target) => {
                 self.hide_scrub();
                 self.player.seek_absolute(target);
-                self.poke_overlay(true);
+                self.flash_seek();
             }
             Outcome::Cancelled => self.hide_scrub(),
             Outcome::LevelDone => self.schedule_hud_hide(),
@@ -163,7 +164,6 @@ impl App {
     }
 
     pub(super) fn apply_level(&mut self, kind: Level, value: f32) {
-        let text = format!("{}%", (value * 100.0).round() as i32);
         match kind {
             Level::Volume => {
                 self.prefs.volume = (value * 100.0).round() as u8;
@@ -176,6 +176,26 @@ impl App {
                 self.set_brightness_fraction(value);
             }
         }
+        self.show_level(kind, value);
+        self.view.hud_timer.stop();
+    }
+
+    pub(crate) fn flash_volume(&mut self) {
+        let value = if self.prefs.muted {
+            0.0
+        } else {
+            self.prefs.volume as f32 / 100.0
+        };
+        self.show_level(Level::Volume, value);
+        self.schedule_hud_hide();
+    }
+
+    fn show_level(&self, kind: Level, value: f32) {
+        let text = if kind == Level::Volume && self.prefs.muted {
+            "Muted".to_owned()
+        } else {
+            format!("{}%", (value * 100.0).round() as i32)
+        };
         if let Some(ui) = self.ui() {
             let p = ui.global::<Player>();
             p.set_level_kind(
@@ -190,7 +210,6 @@ impl App {
             p.set_volume(self.prefs.volume as f32 / 100.0);
             p.set_volume_icon(icon(volume_icon(self.prefs.muted, self.prefs.volume)));
         }
-        self.view.hud_timer.stop();
     }
 
     pub(super) fn schedule_hud_hide(&mut self) {
@@ -208,6 +227,26 @@ impl App {
             p.set_level_kind(SharedString::new());
         }
         self.sync_player();
+    }
+
+    /// Shows where a seek landed: the seek bar alone, or the controls for longer if they are up.
+    pub(crate) fn flash_seek(&mut self) {
+        if self.overlay_visible() {
+            self.poke_overlay(true);
+            return;
+        }
+        self.view.seek_shown = true;
+        self.view
+            .seek_bar_timer
+            .start(TimerMode::SingleShot, SEEK_BAR_TIME, || {
+                with_app(|app| {
+                    app.view.seek_shown = false;
+                    app.sync_player();
+                    app.retime();
+                });
+            });
+        self.sync_player();
+        self.retime();
     }
 
     pub(crate) fn follow_seek(&mut self, started: bool) {

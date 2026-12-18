@@ -11,6 +11,8 @@ pub(super) struct Modals {
     pub(super) picker: Option<picker::PickerState>,
     pub(super) status_facet: Option<usize>,
     pub(super) sheet_focus: usize,
+    /// The place in quick settings that the open sheet goes back to.
+    pub(super) sheet_under: Option<usize>,
     pub(super) fix: Option<fixmatch::FixState>,
     pub(super) fix_timer: slint::Timer,
 }

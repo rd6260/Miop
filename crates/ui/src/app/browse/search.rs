@@ -542,6 +542,19 @@ impl App {
             .map_or(0, |k| self.search_targets(*k));
         self.search.nav = ListNav::new(len);
         self.search.shelf = 0;
+        if let Some(ui) = self.ui() {
+            ui.global::<Browse>().set_search_y(0.0);
+        }
+    }
+
+    pub(crate) fn select_result(&mut self, shelf: usize, at: usize) {
+        let kinds = self.search_kinds();
+        self.search.shelf = shelf.min(kinds.len().saturating_sub(1));
+        let len = kinds
+            .get(self.search.shelf)
+            .map_or(0, |kind| self.search_targets(*kind));
+        self.search.nav = ListNav::new(len);
+        self.search.nav.select(at);
     }
 
     pub(crate) fn search_scope_picked(&mut self, index: usize) {

@@ -1,4 +1,4 @@
-# Quick settings and the sound mixer open from the status pill and close with Esc: cargo x dev run image/flows/overlays.flow
+# Quick settings and the sound mixer open from the status pill, Esc goes back one step at a time: cargo x dev run image/flows/overlays.flow
 expect up screen=Home !modal
 tap 1860 38
 until "text:Keep awake" text:Restart "text:Power off"
@@ -11,14 +11,17 @@ expect screen=Home "text:Keep awake"
 key ret left down up ret
 until screen=Settings !modal
 key esc
+until screen=Home "text:Keep awake"
 key esc
-until screen=Home
+until "!text:Keep awake" screen=Home
 tap Network
 until "text:Keep awake"
 key down down ret
 until text:Volume "!text:Keep awake"
 key esc
-until !text:Volume !modal
+until "text:Keep awake"
+key esc
+until "!text:Keep awake" !modal
 tap Network
 until "text:Keep awake"
 tap 1000 60

@@ -30,6 +30,8 @@ pub struct SeriesNav {
     pub action: usize,
     pub tab: usize,
     pub synopsis_open: bool,
+    /// On the options button of the selected episode rather than on its row.
+    pub options: bool,
 }
 
 impl SeriesNav {

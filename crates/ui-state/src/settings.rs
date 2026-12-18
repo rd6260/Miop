@@ -31,6 +31,9 @@ pub struct SettingsState {
     pub licences: bool,
     want: Option<Item>,
     switches: Vec<Option<bool>>,
+    own_buttons: Vec<usize>,
+    /// On the button of the selected row rather than on the row.
+    on_button: bool,
     scale_cap: f32,
 }
 
@@ -39,6 +42,7 @@ mod tests {
     use super::*;
     use crate::bluetooth::GamepadRow;
     use crate::ext_page;
+    use crate::input::Key;
     use crate::screen::Action;
     use crate::theme::Theme;
     use mio_extensions::RepositoryInfo;
@@ -697,7 +701,7 @@ mod tests {
             titles: mio_anilist::TitleLanguage::Native,
             dim_idle: true,
             open_episode: crate::prefs::OpenEpisode::Ask,
-            smoothing: crate::prefs::Smoothing::Smooth,
+            smoothing: crate::prefs::Smoothing::Resample,
             skip_filler: true,
             dim_filler: true,
             mal_adult: false,
@@ -840,6 +844,22 @@ mod tests {
         assert!(page.groups.is_empty(), "{category:?} shows rows");
         assert!(!page.cards);
         assert_eq!(state.nav.index(), 0);
+    }
+
+    #[test]
+    fn the_old_default_frame_sync_becomes_smooth_and_a_chosen_one_stays() {
+        use crate::prefs::Smoothing;
+        let store = MemoryStore::new();
+        store.set_setting("frame_sync", "resample").unwrap();
+        assert_eq!(Prefs::load(&store).smoothing, Smoothing::Smooth);
+        for chosen in Smoothing::ALL {
+            Prefs {
+                smoothing: chosen,
+                ..Prefs::default()
+            }
+            .save(&store);
+            assert_eq!(Prefs::load(&store).smoothing, chosen);
+        }
     }
 
     #[test]
@@ -1282,6 +1302,10 @@ mod tests {
         let page = state.page(&signed_in);
         assert_eq!(page.groups[0].title, "Profile");
         assert_eq!(page.groups[0].rows[0].value, "Aki");
+        let delete_id = page.groups[0].rows.last().unwrap().id;
+        assert_eq!(page.accounts, Some(delete_id + 1));
+        assert_eq!(state.item_at(delete_id + 2), Some(Item::Account(1)));
+        assert_eq!(page.groups[1].title, "Sync");
         assert_eq!(page.groups[0].rows[1].value, "PIN");
         let delete = state
             .items
@@ -1569,5 +1593,52 @@ mod tests {
             state.activate(7, &mut prefs),
             Some(Outcome::Bluetooth(BtPick::PadFound(0)))
         );
+    }
+
+    #[test]
+    fn paired_devices_connect_from_the_list_and_right_reaches_the_button() {
+        let mut state = SettingsState::new(true, true);
+        let prefs = Prefs::default();
+        let at = Category::ALL.iter().position(|c| *c == Category::Sound);
+        state.select_category(at.unwrap());
+        state.in_page = true;
+        let paired = |busy| BtRow {
+            name: "Buds".into(),
+            busy,
+            ..BtRow::default()
+        };
+        let mut bluetooth = BtView {
+            present: true,
+            powered: true,
+            paired: vec![paired(false), paired(true)],
+            ..NO_BT.clone()
+        };
+        let build = |state: &mut SettingsState, bluetooth: &BtView| {
+            let page = state.page(&SettingsView {
+                bluetooth,
+                ..view(&prefs, &[])
+            });
+            let group = page.groups.into_iter().find(|g| g.title == "Paired");
+            group.unwrap().rows
+        };
+        let rows = build(&mut state, &bluetooth);
+        assert_eq!((rows[0].button, rows[0].action_icon), ("Connect", ""));
+        assert!(rows[0].own_button);
+        assert_eq!((rows[1].button, rows[1].own_button), ("", false));
+
+        state.nav.select(rows[1].id);
+        assert!(!state.button_step(Key::Right));
+        state.nav.select(rows[0].id);
+        assert!(!state.button_step(Key::Left));
+        assert!(state.button_step(Key::Right));
+        assert!(build(&mut state, &bluetooth)[0].button_focused);
+        assert!(state.button_step(Key::Left));
+        assert!(!state.on_button());
+
+        assert!(state.button_step(Key::Right));
+        bluetooth.powered = false;
+        let rows = build(&mut state, &bluetooth);
+        assert_eq!((rows[0].button, rows[0].button_focused), ("", false));
+        assert!(!state.on_button());
     }
 }

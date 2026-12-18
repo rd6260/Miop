@@ -105,6 +105,7 @@ impl App {
     }
 
     pub(super) fn open_keyboard_search(&mut self) {
+        self.setup.focus = None;
         self.choices.kb_searching = true;
         self.choices.kb_osk = true;
         self.choices.osk_kept = true;
@@ -169,7 +170,8 @@ impl App {
             }
             Key::Escape | Key::Backspace => {
                 if self.onboarding.is_some() {
-                    Some(Action::OnboardingNext)
+                    self.onboarding_back();
+                    None
                 } else {
                     Some(Action::Back)
                 }

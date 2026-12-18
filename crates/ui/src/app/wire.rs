@@ -24,7 +24,7 @@ use super::with_app_now;
 use crate::rows::{Marker, Row};
 use crate::screen::Action;
 use crate::tracks::Menu;
-use crate::{AppWindow, OverlayKind, RowData};
+use crate::{AppWindow, Browse, OverlayKind, RowData};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 pub(super) fn wire_callbacks(ui: &AppWindow) {
@@ -52,6 +52,9 @@ pub(super) fn wire_callbacks(ui: &AppWindow) {
     });
     torrents::wire(ui);
     findui::wire(ui);
+    let b = ui.global::<Browse>();
+    b.set_home_x(crate::models::shelf_scrolls());
+    b.set_search_x(crate::models::shelf_scrolls());
     ui.on_row_clicked(|i| {
         with_app(move |a| a.row_clicked(i as usize));
     });
@@ -163,7 +166,11 @@ pub(super) fn wire_callbacks(ui: &AppWindow) {
     });
     let b = ui.global::<crate::Browse>();
     b.on_card_clicked(|r, c| {
-        with_app(move |a| a.card_clicked(r as usize, c as usize));
+        with_app(move |a| {
+            // Before the row takes the focus, or it would scroll to show it.
+            a.hide_focus();
+            a.card_clicked(r as usize, c as usize);
+        });
     });
     b.on_grid_clicked(|i| {
         with_app(move |a| a.grid_clicked(i as usize));
@@ -188,6 +195,9 @@ pub(super) fn wire_callbacks(ui: &AppWindow) {
     });
     b.on_series_episode_picked(|i| {
         with_app(move |a| a.series_item_picked(i as usize));
+    });
+    b.on_series_episode_menu(|i| {
+        with_app(move |a| a.series_episode_menu(i as usize));
     });
     b.on_series_tab_picked(|i| {
         with_app(move |a| a.series_tab_picked(i as usize));
@@ -256,7 +266,11 @@ pub(super) fn wire_callbacks(ui: &AppWindow) {
         with_app(move |a| a.search_chip_picked(i as usize));
     });
     b.on_search_result(|s, c| {
-        with_app(move |a| a.search_result(s as usize, c as usize));
+        with_app(move |a| {
+            // Before the row takes the focus, or it would scroll to show it.
+            a.hide_focus();
+            a.search_result(s as usize, c as usize);
+        });
     });
     b.on_search_more(|s| {
         with_app(move |a| a.search_more(s as usize));

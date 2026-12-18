@@ -25,6 +25,8 @@ export struct SettingsRowData {
     button-text: string,
     button-icon: image,
     button-opacity: float,
+    own-button: bool,
+    button-focused: bool,
     switch-state: int,
     slider-on: bool,
     slider: float,
@@ -72,6 +74,7 @@ export component SettingsRow inherits Rectangle {
     in property <string> button-text;
     in property <image> button-icon;
     in property <float> button-opacity: 1.0;
+    in property <bool> button-focused;
     in property <int> switch-state;
     in property <bool> slider-on: false;
     in property <float> slider: 0.0;
@@ -312,6 +315,7 @@ export component SettingsRow inherits Rectangle {
                     text: root.button-text;
                     icon: root.button-icon;
                     small: true;
+                    focused: root.button-focused;
                     clicked => {
                         root.button-clicked();
                     }
@@ -330,7 +334,7 @@ export component SettingsRow inherits Rectangle {
                 }
             }
         }
-        if root.focused && Focus.visible: Rectangle {
+        if root.focused && !root.button-focused && Focus.visible: Rectangle {
             x: 3px;
             y: 3px;
             width: parent.width - 6px;
@@ -431,6 +435,7 @@ export component SettingsGroup inherits Rectangle {
                 button-text: row.button-text;
                 button-icon: row.button-icon;
                 button-opacity: row.button-opacity;
+                button-focused: row.button-focused;
                 switch-state: row.switch-state;
                 slider-on: row.slider-on;
                 slider: row.slider;
@@ -453,7 +458,11 @@ export component SettingsGroup inherits Rectangle {
                     root.action-picked(row.id);
                 }
                 button-clicked => {
-                    root.picked(row.id);
+                    if row.own-button {
+                        root.action-picked(row.id);
+                    } else {
+                        root.picked(row.id);
+                    }
                 }
                 slider-moved(v) => {
                     SettingsSliders.changed(row.id, v);

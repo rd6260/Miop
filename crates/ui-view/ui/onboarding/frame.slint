@@ -56,7 +56,7 @@ export component ChoiceList inherits Rectangle {
 
 export component StepNav inherits Rectangle {
     in property <bool> back: true;
-    in property <bool> skip: !Onboarding.last;
+    in property <bool> skip: false;
     in property <bool> next-chevron: true;
     in property <string> next: Onboarding.last ? @tr("Done") : @tr("Next");
     in property <bool> next-shown: true;
@@ -118,7 +118,7 @@ export component OnboardingFrame inherits Rectangle {
     in property <bool> keyboard-open: root.raised;
     callback step-picked(int);
     callback blank-clicked();
-    in property <[string]> labels: ["Keyboard", "Wi-Fi", "Time and titles", "Theme", "Accounts", "Sources", "Library", "Player"];
+    in property <[string]> labels: ["Keyboard", "Wi-Fi", "Profile", "Time and titles", "Library", "Theme", "Player", "Sources"];
     private property <length> available-height: max(0px, root.height - (root.keyboard-open ? Theme.osk-h : 0px));
     private property <bool> compact: 20px + 60px + root.panel-height > root.available-height;
     private property <length> panel-width: min(760px, root.width - 32px);

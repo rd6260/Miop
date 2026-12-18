@@ -14,16 +14,17 @@ pub enum Step {
     Sources,
 }
 
-/// This PC's steps come first, then the profile's, then the stick's.
+/// Wi-Fi comes before the profile: making one ends with signing in to its accounts, which needs
+/// the internet.
 const ORDER: [Step; 10] = [
     Step::Welcome,
     Step::Layout,
-    Step::Profile,
     Step::Wifi,
+    Step::Profile,
+    Step::Accounts,
     Step::Time,
     Step::Library,
     Step::Theme,
-    Step::Accounts,
     Step::Player,
     Step::Sources,
 ];
@@ -102,13 +103,13 @@ fn parse(saved: Option<&str>) -> Option<Step> {
 /// Where setting up starts at boot, if anything is left. A step saved past the profile waits for
 /// the sign-in; [`after_profile`] picks it up again.
 pub fn start_step(plan: Plan, saved: Option<&str>) -> Option<Step> {
-    match parse(saved).filter(|s| plan.machine && plan.shows(*s)) {
-        Some(step) if plan.shows(Step::Profile) && at(step) > at(Step::Profile) => {
-            Some(Step::Profile)
-        }
-        Some(step) => Some(step),
-        None => ORDER.into_iter().find(|s| plan.shows(*s)),
+    let saved = parse(saved).filter(|_| plan.machine);
+    if plan.shows(Step::Profile) && saved.is_some_and(|s| at(s) > at(Step::Profile)) {
+        return Some(Step::Profile);
     }
+    saved
+        .filter(|s| plan.shows(*s))
+        .or_else(|| ORDER.into_iter().find(|s| plan.shows(*s)))
 }
 
 /// The step after signing in: the one setting up stopped at, or the next one shown.
@@ -146,73 +147,87 @@ pub fn is_last(step: Step, plan: Plan) -> bool {
     next(step, plan).is_none()
 }
 
-pub fn stops(step: Step, items: usize, last: bool) -> Vec<Stop> {
-    let mut stops = match step {
-        Step::Welcome => return vec![Stop::Start, Stop::Layout],
-        Step::Layout | Step::Wifi | Step::Theme | Step::Accounts | Step::Profile => {
-            return Vec::new();
-        }
+/// The buttons at the bottom of a step.
+pub fn nav_row(back: bool, skip: bool, next: bool) -> Vec<Stop> {
+    [(Stop::Back, back), (Stop::Skip, skip), (Stop::Next, next)]
+        .into_iter()
+        .filter_map(|(stop, shown)| shown.then_some(stop))
+        .collect()
+}
+
+/// What can be focused on a step, in rows: up and down go from row to row, left and right move
+/// inside one. The steps in [`has_own_list`] move through their list themselves and only have the
+/// buttons here.
+pub fn rows(step: Step, items: usize, back: bool, skip: bool) -> Vec<Vec<Stop>> {
+    let single = |stop: Stop| vec![stop];
+    let mut rows: Vec<Vec<Stop>> = match step {
+        Step::Welcome => return vec![single(Stop::Start), single(Stop::Layout)],
+        Step::Layout | Step::Wifi | Step::Theme | Step::Accounts | Step::Profile => Vec::new(),
         Step::Time => vec![
-            Stop::Zone,
-            Stop::Clock,
-            Stop::Titles(0),
-            Stop::Titles(1),
-            Stop::Titles(2),
+            single(Stop::Zone),
+            single(Stop::Clock),
+            (0..3).map(Stop::Titles).collect(),
         ],
-        Step::Sources => [Stop::Field, Stop::Add]
+        Step::Sources => [vec![Stop::Field, Stop::Add]]
             .into_iter()
-            .chain((0..items).map(Stop::Repo))
+            .chain((0..items).map(|i| single(Stop::Repo(i))))
             .collect(),
-        Step::Library => [Stop::Chosen, Stop::Everything]
+        Step::Library => [vec![Stop::Chosen, Stop::Everything]]
             .into_iter()
-            .chain((0..items).map(Stop::Row))
-            .chain([Stop::Add])
+            .chain((0..items).map(|i| single(Stop::Row(i))))
+            .chain([single(Stop::Add)])
             .collect(),
-        Step::Player => (0..PLAYER_OPTIONS).map(Stop::Option).collect(),
+        Step::Player => (0..PLAYER_OPTIONS)
+            .map(|i| single(Stop::Option(i)))
+            .collect(),
     };
-    stops.push(Stop::Back);
-    if !last {
-        stops.push(Stop::Skip);
-    }
-    stops.push(Stop::Next);
-    stops
+    rows.push(nav_row(back, skip, true));
+    rows
+}
+
+pub fn has_own_list(step: Step) -> bool {
+    matches!(
+        step,
+        Step::Layout | Step::Wifi | Step::Theme | Step::Accounts
+    )
 }
 
 pub fn first_stop(step: Step) -> Option<Stop> {
     match step {
         Step::Welcome => Some(Stop::Start),
-        Step::Layout | Step::Wifi | Step::Theme | Step::Accounts | Step::Profile => None,
+        Step::Profile => None,
+        _ if has_own_list(step) => None,
         _ => Some(Stop::Next),
     }
 }
 
-pub fn move_focus(stops: &[Stop], at: Option<Stop>, delta: isize) -> Option<Stop> {
-    let from = at.and_then(|s| stops.iter().position(|x| *x == s))?;
-    let to = (from as isize + delta).clamp(0, stops.len() as isize - 1) as usize;
-    stops.get(to).copied()
-}
-
-pub fn move_sources(stops: &[Stop], at: Option<Stop>, key: Key) -> Option<Stop> {
-    let repos = stops.iter().filter(|s| matches!(s, Stop::Repo(_))).count();
-    let below_field = if repos > 0 { Stop::Repo(0) } else { Stop::Next };
-    let above_nav = repos.checked_sub(1).map_or(Stop::Field, Stop::Repo);
-    let to = match (at?, key) {
-        (Stop::Field, Key::Right) => Stop::Add,
-        (Stop::Add, Key::Left) => Stop::Field,
-        (Stop::Field | Stop::Add, Key::Down) => below_field,
-        (Stop::Repo(0), Key::Up) => Stop::Field,
-        (Stop::Repo(i), Key::Up) => Stop::Repo(i - 1),
-        (Stop::Repo(i), Key::Down) if i + 1 < repos => Stop::Repo(i + 1),
-        (Stop::Repo(_), Key::Down) => Stop::Next,
-        (nav, Key::Up) if nav.is_nav() => above_nav,
-        (nav, Key::Left | Key::Right) if nav.is_nav() => {
-            let row: Vec<Stop> = stops.iter().copied().filter(|s| s.is_nav()).collect();
-            let delta = if key == Key::Left { -1 } else { 1 };
-            return move_focus(&row, Some(nav), delta);
+/// Moves the focus with an arrow key. Entering the buttons lands on the last one, which is Next;
+/// entering another row lands on what is chosen in it, if anything.
+pub fn move_focus(rows: &[Vec<Stop>], at: Option<Stop>, key: Key, chosen: &[Stop]) -> Option<Stop> {
+    let enter = |row: &Vec<Stop>| {
+        if row.first().is_some_and(|s| s.is_nav()) {
+            return row.last().copied();
         }
-        (stay, _) => stay,
+        row.iter()
+            .find(|s| chosen.contains(s))
+            .or(row.first())
+            .copied()
     };
-    Some(to)
+    let found = at.and_then(|stop| {
+        rows.iter()
+            .enumerate()
+            .find_map(|(r, row)| Some((r, row.iter().position(|s| *s == stop)?)))
+    });
+    let Some((r, c)) = found else {
+        return rows.last().and_then(enter);
+    };
+    match key {
+        Key::Left => rows[r].get(c.saturating_sub(1)).copied(),
+        Key::Right => rows[r].get(c + 1).copied().or(at),
+        Key::Up if r > 0 => enter(&rows[r - 1]),
+        Key::Down if r + 1 < rows.len() => enter(&rows[r + 1]),
+        _ => at,
+    }
 }
 
 pub fn label(step: Step) -> &'static str {
@@ -223,7 +238,8 @@ pub fn label(step: Step) -> &'static str {
         Step::Wifi => "Wi-Fi",
         Step::Time => "Time and titles",
         Step::Theme => "Theme",
-        Step::Accounts => "Accounts",
+        // Connecting accounts is the end of making a profile.
+        Step::Accounts => "Profile",
         Step::Sources => "Sources",
         Step::Library => "Library",
         Step::Player => "Player",
@@ -275,12 +291,19 @@ mod tests {
     #[test]
     fn a_restart_before_the_profile_resumes_and_after_it_signs_in_first() {
         assert_eq!(start_step(NEW, Some("layout")), Some(Step::Layout));
-        assert_eq!(start_step(NEW, Some("wifi")), Some(Step::Profile));
+        assert_eq!(start_step(NEW, Some("wifi")), Some(Step::Wifi));
+        assert_eq!(start_step(NEW, Some("accounts")), Some(Step::Profile));
+        assert_eq!(start_step(NEW, Some("time")), Some(Step::Profile));
         assert_eq!(
             after_profile(signed_in(NEW, false), Some("library")),
             Some(Step::Library)
         );
-        assert_eq!(after_profile(signed_in(NEW, false), None), Some(Step::Wifi));
+        assert_eq!(after_profile(signed_in(NEW, false), None), Some(Step::Time));
+        assert_eq!(
+            after_profile(signed_in(NEW, true), None),
+            Some(Step::Accounts),
+            "a new profile goes straight on to its accounts"
+        );
     }
 
     #[test]
@@ -294,11 +317,12 @@ mod tests {
         assert_eq!(after_profile(signed_in(known, false), None), None);
         assert_eq!(start_step(signed_in(known, false), None), None);
         let made = signed_in(known, true);
-        assert_eq!(after_profile(made, None), Some(Step::Time));
+        assert_eq!(after_profile(made, None), Some(Step::Accounts));
         assert_eq!(
             steps(made),
-            [Step::Time, Step::Theme, Step::Accounts, Step::Player]
+            [Step::Accounts, Step::Time, Step::Theme, Step::Player]
         );
+        assert_eq!(label(Step::Accounts), label(Step::Profile));
     }
 
     #[test]
@@ -318,8 +342,8 @@ mod tests {
             steps(NEW),
             [
                 Step::Layout,
-                Step::Profile,
                 Step::Wifi,
+                Step::Profile,
                 Step::Time,
                 Step::Library,
                 Step::Sources
@@ -330,10 +354,10 @@ mod tests {
             [
                 Step::Layout,
                 Step::Wifi,
+                Step::Accounts,
                 Step::Time,
                 Step::Library,
                 Step::Theme,
-                Step::Accounts,
                 Step::Player,
                 Step::Sources
             ]
@@ -357,20 +381,14 @@ mod tests {
             }
         }
         assert_eq!(
-            previous(Step::Wifi, signed_in(NEW, true)),
-            Some(Step::Layout)
+            previous(Step::Accounts, signed_in(NEW, true)),
+            Some(Step::Wifi)
         );
         assert_eq!(previous(Step::Welcome, NEW), None);
     }
 
     #[test]
-    fn every_step_but_the_last_can_be_skipped() {
-        for step in [Step::Time, Step::Sources, Step::Library] {
-            assert!(stops(step, 0, false).contains(&Stop::Skip));
-        }
-        let last = stops(Step::Sources, 0, true);
-        assert!(!last.contains(&Stop::Skip));
-        assert_eq!(last[last.len() - 2..], [Stop::Back, Stop::Next]);
+    fn the_last_step_is_known() {
         assert!(is_last(Step::Sources, NEW));
         assert!(is_last(
             Step::Player,
@@ -381,49 +399,94 @@ mod tests {
         ));
     }
 
+    const ARROWS: [Key; 4] = [Key::Up, Key::Down, Key::Left, Key::Right];
+
+    fn walk(rows: &[Vec<Stop>], at: Stop, keys: &[Key], chosen: &[Stop]) -> Stop {
+        keys.iter().fold(at, |at, key| {
+            move_focus(rows, Some(at), *key, chosen).unwrap()
+        })
+    }
+
     #[test]
-    fn a_new_step_starts_on_next_and_focus_moves_through_its_stops() {
-        let stops = stops(Step::Library, 2, false);
-        assert_eq!(first_stop(Step::Library), Some(Stop::Next));
-        assert_eq!(move_focus(&stops, Some(Stop::Next), -1), Some(Stop::Skip));
-        assert_eq!(move_focus(&stops, Some(Stop::Next), 1), Some(Stop::Next));
+    fn going_down_lands_on_next_and_the_buttons_are_one_row() {
+        for step in [Step::Time, Step::Library, Step::Player, Step::Sources] {
+            let rows = rows(step, 0, true, true);
+            assert_eq!(walk(&rows, rows[0][0], &[Key::Down; 9], &[]), Stop::Next);
+            assert_eq!(walk(&rows, Stop::Next, &[Key::Left], &[]), Stop::Skip);
+            assert_eq!(walk(&rows, Stop::Next, &[Key::Left; 4], &[]), Stop::Back);
+            assert_eq!(walk(&rows, Stop::Back, &[Key::Right; 4], &[]), Stop::Next);
+            assert!(!walk(&rows, Stop::Back, &[Key::Up], &[]).is_nav());
+        }
+    }
+
+    #[test]
+    fn title_languages_are_one_row_entered_at_the_chosen_one() {
+        let rows = rows(Step::Time, 0, true, false);
+        let chosen = [Stop::Titles(1)];
         assert_eq!(
-            move_focus(&stops, Some(Stop::Everything), 1),
-            Some(Stop::Row(0))
+            walk(&rows, Stop::Clock, &[Key::Down], &chosen),
+            Stop::Titles(1)
         );
-        assert_eq!(move_focus(&stops, Some(Stop::Row(1)), 1), Some(Stop::Add));
         assert_eq!(
-            move_focus(&stops, Some(Stop::Chosen), -1),
-            Some(Stop::Chosen)
+            walk(&rows, Stop::Titles(1), &[Key::Right], &chosen),
+            Stop::Titles(2)
         );
-        assert_eq!(first_stop(Step::Welcome), Some(Stop::Start));
-        assert_eq!(move_focus(&[], Some(Stop::Start), 1), None);
+        assert_eq!(
+            walk(&rows, Stop::Titles(2), &[Key::Down], &chosen),
+            Stop::Next
+        );
+        assert_eq!(
+            walk(&rows, Stop::Next, &[Key::Up], &chosen),
+            Stop::Titles(1)
+        );
+        assert_eq!(
+            walk(&rows, Stop::Titles(0), &[Key::Up], &chosen),
+            Stop::Clock
+        );
+    }
+
+    #[test]
+    fn library_choices_are_one_row() {
+        let rows = rows(Step::Library, 2, true, false);
+        let go = |at, key| walk(&rows, at, &[key], &[Stop::Everything]);
+        assert_eq!(go(Stop::Chosen, Key::Right), Stop::Everything);
+        assert_eq!(go(Stop::Everything, Key::Left), Stop::Chosen);
+        assert_eq!(go(Stop::Chosen, Key::Down), Stop::Row(0));
+        assert_eq!(go(Stop::Row(0), Key::Up), Stop::Everything);
+        assert_eq!(go(Stop::Row(1), Key::Down), Stop::Add);
+        assert_eq!(go(Stop::Add, Key::Down), Stop::Next);
     }
 
     #[test]
     fn sources_arrows_follow_the_layout() {
-        let two = stops(Step::Sources, 2, false);
-        let go = |at, key| move_sources(&two, Some(at), key);
-        assert_eq!(go(Stop::Field, Key::Left), Some(Stop::Field));
-        assert_eq!(go(Stop::Field, Key::Right), Some(Stop::Add));
-        assert_eq!(go(Stop::Field, Key::Down), Some(Stop::Repo(0)));
-        assert_eq!(go(Stop::Add, Key::Left), Some(Stop::Field));
-        assert_eq!(go(Stop::Add, Key::Down), Some(Stop::Repo(0)));
-        assert_eq!(go(Stop::Repo(0), Key::Up), Some(Stop::Field));
-        assert_eq!(go(Stop::Repo(0), Key::Down), Some(Stop::Repo(1)));
-        assert_eq!(go(Stop::Repo(1), Key::Down), Some(Stop::Next));
-        assert_eq!(go(Stop::Next, Key::Up), Some(Stop::Repo(1)));
-        assert_eq!(go(Stop::Next, Key::Left), Some(Stop::Skip));
-        assert_eq!(go(Stop::Back, Key::Left), Some(Stop::Back));
-        assert_eq!(go(Stop::Back, Key::Down), Some(Stop::Back));
-        let empty = stops(Step::Sources, 0, false);
+        let two = rows(Step::Sources, 2, true, false);
+        let go = |at, key| walk(&two, at, &[key], &[]);
+        assert_eq!(go(Stop::Field, Key::Right), Stop::Add);
+        assert_eq!(go(Stop::Add, Key::Left), Stop::Field);
+        assert_eq!(go(Stop::Field, Key::Down), Stop::Repo(0));
+        assert_eq!(go(Stop::Add, Key::Down), Stop::Repo(0));
+        assert_eq!(go(Stop::Repo(0), Key::Up), Stop::Field);
+        assert_eq!(go(Stop::Repo(1), Key::Down), Stop::Next);
+        assert_eq!(go(Stop::Next, Key::Up), Stop::Repo(1));
+        assert_eq!(go(Stop::Next, Key::Left), Stop::Back);
+    }
+
+    #[test]
+    fn focus_stays_on_the_step_and_comes_back_when_its_stop_is_gone() {
+        for step in ORDER {
+            let rows = rows(step, 1, true, false);
+            for stop in rows.iter().flatten() {
+                for key in ARROWS {
+                    let to = move_focus(&rows, Some(*stop), key, &[]).unwrap();
+                    assert!(rows.iter().flatten().any(|s| *s == to));
+                }
+            }
+        }
+        let rows = rows(Step::Library, 0, false, false);
         assert_eq!(
-            move_sources(&empty, Some(Stop::Field), Key::Down),
+            move_focus(&rows, Some(Stop::Row(4)), Key::Up, &[]),
             Some(Stop::Next)
         );
-        assert_eq!(
-            move_sources(&empty, Some(Stop::Skip), Key::Up),
-            Some(Stop::Field)
-        );
+        assert_eq!(move_focus(&[], Some(Stop::Start), Key::Down, &[]), None);
     }
 }

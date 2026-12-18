@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use mio_core::media::MediaKey;
 use mio_system::Power;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +55,11 @@ pub enum Action {
     OpenShow(i64),
     MarkSeriesWatched(usize),
     MarkShowWatched(i64),
+    UnwatchEpisode {
+        key: MediaKey,
+        show: i64,
+        episode: u32,
+    },
     OpenBrowser(BrowseMode),
     LoadSubtitle(std::path::PathBuf),
     OpenSettings,

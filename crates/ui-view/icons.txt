@@ -24,6 +24,7 @@ delete
 dot
 download
 ellipsis
+ellipsis-vertical
 eye-off
 file
 file-plus

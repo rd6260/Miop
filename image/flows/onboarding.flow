@@ -12,19 +12,19 @@ tap "New profile"
 until "text:What should this profile be called?"
 type Aki
 key ret
-until "text:Lock this profile?"
+until "text:Set up a lock"
 tap "PIN"
 until "text:Choose a PIN"
 type 1234
 until "text:Enter the PIN again"
 type 1234
-until "text:Time zone" "!text:Enter the PIN again"
+until screen=SignInStep "text:Connect your accounts" text:AniList "!text:Enter the PIN again"
+tap Next
+until "text:Time zone" "!text:Connect your accounts"
 tap Next
 until text:Everything "!text:Time zone"
 tap Next
 until screen=Theme text:Midnight
-tap Next
-until screen=SignInStep text:AniList
 tap Next
 until "text:Audio language"
 tap Next

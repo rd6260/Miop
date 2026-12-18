@@ -428,6 +428,8 @@ impl SettingsState {
             licences: false,
             want: None,
             switches: Vec::new(),
+            own_buttons: Vec::new(),
+            on_button: false,
             scale_cap: 0.0,
         }
     }
@@ -445,6 +447,8 @@ impl SettingsState {
     fn reset_rows(&mut self) {
         self.items.clear();
         self.switches.clear();
+        self.own_buttons.clear();
+        self.on_button = false;
         self.nav = ListNav::default();
         self.want = None;
     }
@@ -535,6 +539,7 @@ impl SettingsState {
         let focused = self.want.take().or_else(|| self.item_at(self.nav.index()));
         self.items.clear();
         self.switches.clear();
+        self.own_buttons.clear();
         self.pads_scan = view.pads.scan;
         let mut page = Page {
             device: view
@@ -567,6 +572,7 @@ impl SettingsState {
                 self.switches.push(None);
                 match item {
                     Item::Theme => page.cards = true,
+                    Item::Account(0) => page.accounts = Some(id),
                     Item::CheckUpdates | Item::AddRepository | Item::Account(_) => {}
                     Item::Update(button) => {
                         if let Some(header) = page.update.as_mut() {
@@ -593,6 +599,9 @@ impl SettingsState {
                         if !row.locked {
                             self.switches[id] = row.switch;
                         }
+                        if row.own_button {
+                            self.own_buttons.push(id);
+                        }
                         if matches!(item, Item::BtRadio | Item::WifiRadio) {
                             header = Some(row);
                         } else {
@@ -618,8 +627,33 @@ impl SettingsState {
         if let Some(at) = focused.and_then(|f| self.items.iter().position(|i| *i == f)) {
             self.nav.select(at);
         }
+        let at = self.nav.index();
+        self.on_button &= self.own_buttons.contains(&at);
+        for row in page.groups.iter_mut().flat_map(|g| &mut g.rows) {
+            row.button_focused = self.on_button && row.id == at;
+        }
         self.scale_cap = view.scale_cap;
         page
+    }
+
+    pub fn on_button(&self) -> bool {
+        self.on_button
+    }
+
+    pub fn leave_button(&mut self) {
+        self.on_button = false;
+    }
+
+    /// Right goes from a row to the button on it, Left goes back to the row.
+    pub fn button_step(&mut self, key: crate::input::Key) -> bool {
+        use crate::input::Key;
+
+        match key {
+            Key::Right if self.own_buttons.contains(&self.nav.index()) => self.on_button = true,
+            Key::Left if self.on_button => self.on_button = false,
+            _ => return false,
+        }
+        true
     }
 
     pub fn item_at(&self, id: usize) -> Option<Item> {
@@ -728,11 +762,12 @@ impl SettingsState {
                         .output_extra
                         .get(i)
                         .map_or_else(String::new, |e| e.value.clone()),
-                    action_icon: if view.output_extra.get(i).is_some_and(|e| e.forget) {
-                        "trash-2"
+                    button: if view.output_extra.get(i).is_some_and(|e| e.bluetooth) {
+                        "Disconnect"
                     } else {
                         ""
                     },
+                    own_button: view.output_extra.get(i).is_some_and(|e| e.bluetooth),
                     trailing_icon: if o.selected { "circle-check" } else { "" },
                     ..row
                 }
@@ -761,12 +796,14 @@ impl SettingsState {
                 let Some(d) = view.bluetooth.paired.get(i) else {
                     return row;
                 };
+                let connect = view.bluetooth.powered && !d.busy;
                 PageRow {
                     icon: d.icon,
                     title: d.name.clone(),
                     sub: d.sub.clone(),
                     trailing_icon: if d.busy { "loader-circle" } else { "" },
-                    action_icon: "trash-2",
+                    button: if connect { "Connect" } else { "" },
+                    own_button: connect,
                     ..row
                 }
             }

@@ -358,18 +358,24 @@ impl App {
             self.bt_forget(&address);
             return;
         }
+        self.bt_toggle(&address);
+    }
+
+    /// Connects a paired device, or disconnects it when it is connected.
+    pub(super) fn bt_toggle(&mut self, address: &str) {
         let Some(bt) = &self.btstate.bt else { return };
-        let connected = self
+        let device = self
             .btstate
             .snap
             .devices
             .iter()
-            .any(|d| d.connected && d.address == address);
-        if connected {
-            bt.disconnect(&address);
+            .find(|d| d.paired && d.address.eq_ignore_ascii_case(address));
+        let Some(device) = device else { return };
+        if device.connected {
+            bt.disconnect(&device.address);
         } else {
-            bt.connect(&address);
-            self.btstate.links.connect(&address);
+            bt.connect(&device.address);
+            self.btstate.links.connect(&device.address);
             self.bt_discovery();
         }
         self.sync_bt_ui();
@@ -542,9 +548,9 @@ impl App {
         self.sync_bt_ui();
     }
 
-    pub(super) fn bt_forget_paired(&mut self, index: usize) {
+    pub(super) fn bt_connect_paired(&mut self, index: usize) {
         if let Some(address) = self.bt_devices(true).get(index).map(|d| d.address.clone()) {
-            self.bt_forget(&address);
+            self.bt_toggle(&address);
         }
     }
 
@@ -737,15 +743,7 @@ impl App {
                 self.open_picker_at(Pick::DeviceDelay, "Audio delay", labels, current);
             }
             DevicePick::Connect => {
-                let Some(bt) = &self.btstate.bt else { return };
-                if device.connected {
-                    bt.disconnect(&address);
-                } else {
-                    bt.connect(&address);
-                    self.btstate.links.connect(&address);
-                    self.bt_discovery();
-                }
-                self.sync_settings();
+                self.bt_toggle(&address);
             }
             DevicePick::Forget => {
                 self.bt_forget(&address);

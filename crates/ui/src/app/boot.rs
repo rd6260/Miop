@@ -243,6 +243,8 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
         hero_turns: crate::home::HeroTurns::default(),
         preview: None,
         detail_history: Vec::new(),
+        search_parked: None,
+        sheet_places: Vec::new(),
         shows: None,
         schedule: schedule::ScheduleState::default(),
         ext,
@@ -385,8 +387,15 @@ pub(super) fn install_video(
                     video.before_rendering(&ui, &player, &counters);
                 }
             }
-            S::AfterRendering if cover => {
-                cover = false;
+            S::AfterRendering => {
+                if video.as_mut().is_some_and(Video::take_swap) {
+                    // The buffers are swapped right after this, so report it once that returned.
+                    let player = player.clone();
+                    slint::Timer::single_shot(Duration::ZERO, move || player.report_swap());
+                }
+                if !std::mem::take(&mut cover) {
+                    return;
+                }
                 let weak = weak.clone();
                 slint::Timer::single_shot(Duration::ZERO, move || {
                     if let Some(ui) = weak.upgrade() {
@@ -475,9 +484,8 @@ fn apply_output(
     slint::Timer::single_shot(Duration::ZERO, move || {
         if forced_hz.is_none() {
             let hz = mode.and_then(display::OutputMode::hz);
-            if let Some(hz) = hz {
-                player.set_display_fps(hz);
-            }
+            // Zero tells mpv the rate is unknown, so it times the video by the audio instead.
+            player.set_display_fps(hz.unwrap_or(0.0));
             display_hz.store(hz.unwrap_or(f64::NAN).to_bits(), Ordering::Release);
         }
         if let Some(panel) = mode.map(|mode| mode.panel) {

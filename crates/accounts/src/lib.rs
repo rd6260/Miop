@@ -15,6 +15,6 @@ pub use http::Error;
 pub use list::{Entry, Gate, List, ListStatus, pull};
 pub use profile::fetch_profile;
 pub use queue::{Job, Kind, Outcome, Queue, run};
-pub use rules::{Change, Decision, decide};
+pub use rules::{Change, Decision, decide, step_back};
 pub use signin::{Poll, SignIn, Started, now};
 pub use write::{Remote, Target, Writer};

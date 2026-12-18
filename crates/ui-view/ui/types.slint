@@ -141,6 +141,7 @@ export struct EpisodeData {
     torrent: bool,
     watched: bool,
     current: bool,
+    upcoming: bool,
     progress: float,
 }
 
@@ -253,7 +254,6 @@ export struct SeriesData {
     skip-filler: bool,
     episodes: [EpisodeData],
     local: bool,
-    play: bool,
     tab: int,
     related: [CardData],
     related-hl: int,

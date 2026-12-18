@@ -43,13 +43,22 @@ export component Preview inherits Window {
             days: "8.1 days",
         };
         actions: true;
+        account-stop: 4;
+        profile: [
+            { title: "", rows: [
+                { id: 0, title: "Name", icon: Icons.user-round, value: "Yuki", chevron: true, divider: true },
+                { id: 1, title: "Lock", icon: Icons.lock, value: "PIN", chevron: true, divider: true },
+                { id: 2, title: "Switch profile", icon: Icons.users, chevron: true, divider: true },
+                { id: 3, title: "Delete this profile", icon: Icons.trash-2, danger: true, divider: false }
+            ] },
+        ];
         updates-badge: "1";
         groups: [
             { title: "Sync", rows: [
-                { id: 0, title: "Lists and scores from", icon: Icons.list, value: "AniList", chevron: true, divider: true },
-                { id: 1, title: "Mark watched at", icon: Icons.list-checks, value: "80%", chevron: true, divider: true },
-                { id: 2, title: "Private mode", icon: Icons.eye-off, switch-state: 1, divider: true },
-                { id: 3, title: "New episode notifications", icon: Icons.bell, switch-state: 2, divider: false }
+                { id: 6, title: "Lists and scores from", icon: Icons.list, value: "AniList", chevron: true, divider: true },
+                { id: 7, title: "Mark watched at", icon: Icons.list-checks, value: "80%", chevron: true, divider: true },
+                { id: 8, title: "Private mode", icon: Icons.eye-off, switch-state: 1, divider: true },
+                { id: 9, title: "New episode notifications", icon: Icons.bell, switch-state: 2, divider: false }
             ] },
         ];
     }

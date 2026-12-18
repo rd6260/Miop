@@ -184,27 +184,30 @@ impl App {
             || onboarding::previous(Step::Profile, self.plan()).is_some()
     }
 
-    pub(super) fn profile_stops(&self) -> Vec<Stop> {
+    /// A name, PIN or password is being typed.
+    pub(super) fn profile_typing(&self) -> bool {
+        self.profile_screen() && self.profile.stage.typed()
+    }
+
+    pub(super) fn profile_rows(&self) -> Vec<Vec<Stop>> {
         let p = &self.profile;
-        let mut stops: Vec<Stop> = match p.stage {
+        let mut rows: Vec<Vec<Stop>> = match p.stage {
             Stage::List => (0..p.list.len())
-                .map(Stop::Row)
-                .chain([Stop::Add])
+                .map(|i| vec![Stop::Row(i)])
+                .chain([vec![Stop::Add]])
                 .collect(),
-            Stage::Lock => (0..LOCKS.len()).map(Stop::Row).collect(),
-            _ => vec![Stop::Field],
+            Stage::Lock => (0..LOCKS.len()).map(|i| vec![Stop::Row(i)]).collect(),
+            _ => vec![vec![Stop::Field]],
         };
-        if self.profile_back_allowed() {
-            stops.push(Stop::Back);
+        let buttons = onboarding::nav_row(
+            self.profile_back_allowed(),
+            p.stage == Stage::List && p.list.is_empty() && p.purpose == Purpose::SignIn,
+            p.stage.typed(),
+        );
+        if !buttons.is_empty() {
+            rows.push(buttons);
         }
-        match p.stage {
-            Stage::List if p.list.is_empty() && p.purpose == Purpose::SignIn => {
-                stops.push(Stop::Skip)
-            }
-            Stage::List | Stage::Lock => {}
-            _ => stops.push(Stop::Next),
-        }
-        stops
+        rows
     }
 
     pub(super) fn sync_profile_step(&self, g: &Onboarding<'_>) {
@@ -224,7 +227,7 @@ impl App {
                 "What should this profile be called?".into(),
             ),
             (Stage::Lock, _) => (
-                "Lock this profile?".into(),
+                "Set up a lock".into(),
                 "Forget the PIN or password and this profile is lost for good: Mio cannot reset it.".into(),
             ),
             (Stage::Secret, _) => (
@@ -366,13 +369,12 @@ impl App {
             }
             Key::Escape | Key::Backspace => self.profile_back(),
             Key::Up | Key::Left | Key::Down | Key::Right => {
-                let delta = if matches!(input.key, Key::Up | Key::Left) {
-                    -1
-                } else {
-                    1
-                };
-                self.profile.focus =
-                    onboarding::move_focus(&self.profile_stops(), self.profile.focus, delta);
+                self.profile.focus = onboarding::move_focus(
+                    &self.profile_rows(),
+                    self.profile.focus,
+                    input.key,
+                    &[],
+                );
                 self.show_screen();
             }
             Key::Enter | Key::Space => {
@@ -654,7 +656,7 @@ impl App {
             Ok(key) => match registry.open(&key) {
                 Ok(store) => Done::SignedIn {
                     opened: (info, key, store),
-                    skipped: false,
+                    made: Made::Before,
                 },
                 Err(e) => Done::Failed(format!("Could not open this profile: {e:#}")),
             },
@@ -669,7 +671,10 @@ impl App {
                 .create(&name, lock, &secret)
                 .and_then(|(info, key)| registry.open(&key).map(|store| (info, key, store)));
             match made {
-                Ok(opened) => Done::SignedIn { opened, skipped },
+                Ok(opened) => Done::SignedIn {
+                    opened,
+                    made: if skipped { Made::Skipped } else { Made::Now },
+                },
                 Err(e) => Done::Failed(format!("{e:#}")),
             }
         });
@@ -715,7 +720,7 @@ impl App {
     fn profile_done(&mut self, done: Done) {
         self.profile.busy = false;
         match done {
-            Done::SignedIn { opened, skipped } => self.signed_in(opened, skipped),
+            Done::SignedIn { opened, made } => self.signed_in(opened, made),
             Done::Wrong => {
                 let lock = self.profile.secret_lock();
                 self.profile.error = format!("That {} is wrong.", lock_word(lock));
@@ -737,9 +742,9 @@ impl App {
         }
     }
 
-    fn signed_in(&mut self, (info, key, store): Opened, skipped: bool) {
+    fn signed_in(&mut self, (info, key, store): Opened, made: Made) {
         self.profile.split.set_profile(Arc::new(store));
-        if skipped {
+        if made == Made::Skipped {
             let _ = self.store.set_setting(PROFILE_ONBOARDED, "1");
         }
         self.profile.current = Some((info, key));
@@ -750,7 +755,10 @@ impl App {
             self.show_screen();
             return;
         }
-        let saved = self.store.setting(onboarding::STEP).ok().flatten();
+        // A new profile goes on to its accounts, wherever setting up this PC had stopped.
+        let saved = (made != Made::Now)
+            .then(|| self.store.setting(onboarding::STEP).ok().flatten())
+            .flatten();
         match onboarding::after_profile(self.plan(), saved.as_deref()) {
             Some(step) => {
                 self.remember_step(Some(step));
@@ -795,8 +803,7 @@ impl App {
         .and_then(|(info, key)| registry.open(&key).map(|store| (info, key, store)));
         match opened {
             Ok(opened) => {
-                let skipped = true;
-                self.signed_in(opened, skipped);
+                self.signed_in(opened, Made::Skipped);
             }
             Err(e) => eprintln!("mio: cannot open the default profile: {e:#}"),
         }
@@ -895,8 +902,17 @@ impl App {
     }
 }
 
+/// How the profile being signed in to came to be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Made {
+    Before,
+    Now,
+    /// By skipping, so its own steps are skipped too.
+    Skipped,
+}
+
 enum Done {
-    SignedIn { opened: Opened, skipped: bool },
+    SignedIn { opened: Opened, made: Made },
     Wrong,
     LockChanged(Lock),
     Failed(String),

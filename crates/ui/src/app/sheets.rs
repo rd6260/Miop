@@ -47,6 +47,7 @@ impl App {
             return;
         }
         self.modals.sheet_focus = 0;
+        self.modals.sheet_under = None;
         if let Some(ui) = self.ui() {
             ui.global::<Overlay>().set_open(which);
         }
@@ -404,7 +405,14 @@ impl App {
             return self.input_find(input);
         }
         match input.key {
-            Key::Escape | Key::Backspace => self.close_sheet(),
+            Key::Escape | Key::Backspace => match self.modals.sheet_under.take() {
+                Some(focus) if open == OverlayKind::Sound => {
+                    self.open_status_sheet(OverlayKind::Quick);
+                    self.modals.sheet_focus = focus;
+                    self.sync_sheet();
+                }
+                _ => self.close_sheet(),
+            },
             Key::Up | Key::Down if open == OverlayKind::Quick => {
                 self.quick_step(input.key);
             }
@@ -449,7 +457,7 @@ impl App {
                     };
                     self.boost_changed();
                 } else if stop == BT_DEVICES {
-                    self.open_settings_at(Category::Sound, None);
+                    self.open_settings_from_sheet(Category::Sound, None);
                 } else if stop == 2 {
                     self.live.tune.evener = !self.live.tune.evener;
                     self.boost_changed();
@@ -476,7 +484,11 @@ impl App {
             NIGHT_LIGHT => self.toggle_night_light(),
             VPN_TILE => self.vpn_toggle(),
             WIFI_TILE => self.open_tile_page(WIFI_TILE),
-            VOLUME => self.open_status_sheet(OverlayKind::Sound),
+            VOLUME => {
+                let focus = self.modals.sheet_focus;
+                self.open_status_sheet(OverlayKind::Sound);
+                self.modals.sheet_under = Some(focus);
+            }
             EJECT => {
                 self.close_sheet();
                 self.eject_stick();
@@ -520,7 +532,7 @@ impl App {
 
     fn open_tile_page(&mut self, tile: i32) {
         if let Some((category, item)) = self.tile_page(tile) {
-            self.open_settings_at(category, Some(item));
+            self.open_settings_from_sheet(category, Some(item));
         }
     }
 
@@ -710,7 +722,7 @@ pub(super) fn wire(ui: &crate::AppWindow) {
         with_app(move |a| a.pick_output_at(i.max(0) as usize));
     });
     g.on_bt_devices_tapped(|| {
-        with_app(move |a| a.open_settings_at(Category::Sound, None));
+        with_app(move |a| a.open_settings_from_sheet(Category::Sound, None));
     });
     g.on_eject(|| {
         with_app(move |a| a.activate_stop(EJECT));
