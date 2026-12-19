@@ -25,9 +25,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use mio_store::{Store, load_json as load, save_json as save};
-use mio_util::hash::fnv64;
-use mio_util::time::unix_now as now;
+use miop_store::{Store, load_json as load, save_json as save};
+use miop_util::hash::fnv64;
+use miop_util::time::unix_now as now;
 use serde::{Deserialize, Serialize};
 
 pub use api::{Airing, Filter};
@@ -411,7 +411,7 @@ impl Service {
 
 fn spawn(name: &str, f: impl FnOnce() + Send + 'static) {
     if let Err(e) = std::thread::Builder::new().name(name.into()).spawn(f) {
-        eprintln!("mio: cannot start the {name} thread: {e}");
+        eprintln!("miop: cannot start the {name} thread: {e}");
     }
 }
 
@@ -451,7 +451,7 @@ impl Worker {
         deliver: Deliver,
         gate: Arc<Gate>,
         browsed: Arc<Pages>,
-        agent: mio_http::ureq::Agent,
+        agent: miop_http::ureq::Agent,
         refine: Sender<airdates::Job>,
     ) -> Self {
         let jikan = Jikan::new(agent.clone(), gate.clone());
@@ -752,7 +752,7 @@ impl Worker {
                 (self.deliver)(Event::Updated(Arc::new(show.clone())));
             }
             Err(e) => eprintln!(
-                "mio: no Jikan episode details for AniList {}: {e:#}",
+                "miop: no Jikan episode details for AniList {}: {e:#}",
                 show.id
             ),
         }
@@ -815,7 +815,7 @@ impl Worker {
             }
             Err(e) if is_offline(&e) => return Err(Stop::Offline),
             Err(e) => {
-                eprintln!("mio: no episode details for AniList {}: {e:#}", show.id);
+                eprintln!("miop: no episode details for AniList {}: {e:#}", show.id);
                 self.later_after_failure(&e);
             }
         }
@@ -943,7 +943,7 @@ impl Worker {
                 }
             }
             Stop::Failed(e) => {
-                eprintln!("mio: {what}: {e:#}");
+                eprintln!("miop: {what}: {e:#}");
                 self.later_after_failure(&e);
             }
         }
@@ -1229,7 +1229,7 @@ impl Worker {
                     Ok(value)
                 }
                 Err(j) => {
-                    eprintln!("mio: Jikan refused ({j:#}), asking AniList");
+                    eprintln!("miop: Jikan refused ({j:#}), asking AniList");
                     match anilist(self) {
                         Ok(value) => {
                             self.gate.anilist_back();
@@ -1247,7 +1247,7 @@ impl Worker {
                 Ok(value) => Ok(value),
                 Err(a) if is_offline(&a) => Err(Stop::Offline),
                 Err(a) => {
-                    eprintln!("mio: AniList refused ({a:#}), asking Jikan");
+                    eprintln!("miop: AniList refused ({a:#}), asking Jikan");
                     self.gate.anilist_refused(http::limited_until(&a));
                     if page {
                         let soon =

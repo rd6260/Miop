@@ -99,7 +99,7 @@ impl<R: Runner> Tunnel<R> {
                     Err(e) => {
                         let cached = self.resolved.get(&key).copied().ok_or(e)?;
                         eprintln!(
-                            "mio-vpn: cannot resolve {}, using {cached} from before",
+                            "miop-vpn: cannot resolve {}, using {cached} from before",
                             p.endpoint.host
                         );
                         Ok(cached)
@@ -225,7 +225,7 @@ pub fn spawn<R: Runner>(
 pub const JOB: &str = "vpn.job";
 
 pub fn spawn_system(on_event: impl Fn(u64, Event) + Send + 'static) -> mpsc::Sender<(u64, Job)> {
-    if !mio_helper::remote() {
+    if !miop_helper::remote() {
         return spawn(System, on_event);
     }
     let (tx, rx) = mpsc::channel::<(u64, Job)>();
@@ -233,8 +233,8 @@ pub fn spawn_system(on_event: impl Fn(u64, Event) + Send + 'static) -> mpsc::Sen
         .name("vpn".into())
         .spawn(move || {
             for (generation, job) in rx {
-                let event =
-                    mio_helper::call(JOB, &job).unwrap_or_else(|e| Event::Failed(format!("{e:#}")));
+                let event = miop_helper::call(JOB, &job)
+                    .unwrap_or_else(|e| Event::Failed(format!("{e:#}")));
                 on_event(generation, event);
             }
         })
@@ -247,14 +247,14 @@ pub fn serve(op: &str, args: serde_json::Value) -> Option<Result<serde_json::Val
     if op != JOB {
         return None;
     }
-    Some(mio_helper::args::<Job>(args).and_then(|job| {
+    Some(miop_helper::args::<Job>(args).and_then(|job| {
         let mut tunnel = TUNNEL
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let event = tunnel
             .get_or_insert_with(|| Tunnel::new(System))
             .handle(job);
-        mio_helper::reply(event)
+        miop_helper::reply(event)
     }))
 }
 
@@ -373,7 +373,7 @@ pub(crate) mod tests {
         });
         assert!(matches!(event, Event::Failed(e) if e.contains("rule add from")));
         assert!(tunnel.runner.rules.is_empty());
-        assert_eq!(tunnel.runner.log.last().unwrap(), "ip link del mio-wg");
+        assert_eq!(tunnel.runner.log.last().unwrap(), "ip link del miop-wg");
     }
 
     #[test]
@@ -392,8 +392,8 @@ pub(crate) mod tests {
             tunnel.runner.log.clear();
             assert_eq!(tunnel.handle(Job::Disconnect), Event::Down);
             assert!(tunnel.runner.rules.is_empty(), "{scope:?}");
-            assert_eq!(tunnel.runner.log[0], "nft delete table inet mio_vpn");
-            assert_eq!(tunnel.runner.log.last().unwrap(), "ip link del mio-wg");
+            assert_eq!(tunnel.runner.log[0], "nft delete table inet miop_vpn");
+            assert_eq!(tunnel.runner.log.last().unwrap(), "ip link del miop-wg");
         }
     }
 
@@ -417,7 +417,7 @@ pub(crate) mod tests {
                 .iter()
                 .any(|l| l.starts_with("nft delete"))
         );
-        assert_eq!(tunnel.runner.log.last().unwrap(), "ip link del mio-wg");
+        assert_eq!(tunnel.runner.log.last().unwrap(), "ip link del miop-wg");
         tunnel.handle(Job::Disconnect);
         assert!(
             tunnel
@@ -468,13 +468,13 @@ pub(crate) mod tests {
             refresh: false,
         });
         assert_eq!(event, Event::Handshake(Some(1_700_000_000)));
-        assert_eq!(tunnel.runner.log, ["wg show mio-wg latest-handshakes"]);
+        assert_eq!(tunnel.runner.log, ["wg show miop-wg latest-handshakes"]);
         tunnel.handle(Job::Check {
             conf: Box::new(conf()),
             refresh: true,
         });
         assert!(
-            tunnel.runner.log[1].starts_with("wg set mio-wg peer ")
+            tunnel.runner.log[1].starts_with("wg set miop-wg peer ")
                 && tunnel.runner.log[1].ends_with(" endpoint 203.0.113.7:51820")
         );
     }

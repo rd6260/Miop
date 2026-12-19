@@ -1,6 +1,6 @@
 use slint::platform::Key as SlintKey;
 
-pub use mio_ui_state::input::{Field as TextField, Input, Key, field_keys};
+pub use miop_ui_state::input::{Field as TextField, Input, Key, field_keys};
 
 pub fn parse(text: &str, shift: bool) -> Option<Input> {
     let mut chars = text.chars();

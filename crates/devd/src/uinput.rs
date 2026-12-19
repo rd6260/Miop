@@ -177,7 +177,7 @@ impl Devices {
         let keyboard = Device::open()?;
         keyboard.enable(UI_SET_EVBIT, [EV_KEY])?;
         keyboard.enable(UI_SET_KEYBIT, 1..=248)?;
-        let keyboard = keyboard.create("Mio remote keyboard", 1)?;
+        let keyboard = keyboard.create("Miop remote keyboard", 1)?;
 
         let pointer = Device::open()?;
         pointer.enable(UI_SET_EVBIT, [EV_KEY, EV_REL, EV_ABS])?;
@@ -186,7 +186,7 @@ impl Devices {
         pointer.enable(UI_SET_ABSBIT, [ABS_X, ABS_Y])?;
         pointer.axis(ABS_X, POINTER_MAX)?;
         pointer.axis(ABS_Y, POINTER_MAX)?;
-        let pointer = pointer.create("Mio remote pointer", 2)?;
+        let pointer = pointer.create("Miop remote pointer", 2)?;
 
         let touch = Device::open()?;
         touch.enable(UI_SET_EVBIT, [EV_KEY, EV_ABS])?;
@@ -213,7 +213,7 @@ impl Devices {
         ] {
             touch.axis(code, max)?;
         }
-        let touch = touch.create("Mio remote touchscreen", 3)?;
+        let touch = touch.create("Miop remote touchscreen", 3)?;
         sleep(Duration::from_millis(800));
         Ok(Self {
             keyboard,
@@ -237,7 +237,7 @@ impl Devices {
             let pad = Device::open()?;
             pad.enable(UI_SET_EVBIT, [EV_KEY])?;
             pad.enable(UI_SET_KEYBIT, PAD_BUTTONS.iter().map(|(_, code)| *code))?;
-            self.pad = Some(pad.create("Mio remote pad", 4)?);
+            self.pad = Some(pad.create("Miop remote pad", 4)?);
             sleep(Duration::from_millis(800));
         }
         let pad = self.pad.as_mut().expect("created above");

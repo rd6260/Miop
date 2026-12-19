@@ -13,7 +13,7 @@ pub mod torrent_history;
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
-use mio_core::media::MediaKey;
+use miop_core::media::MediaKey;
 
 pub use common::CommonCache;
 pub use crypt::{DeviceKeys, Salt, derive, load_or_create_salt, stick_keys};
@@ -109,7 +109,7 @@ fn check_blob_name(name: &str) -> Result<()> {
 }
 
 fn folder_string(path: &Path) -> String {
-    mio_core::media::MediaKey::from_path(path).0
+    miop_core::media::MediaKey::from_path(path).0
 }
 
 #[cfg(test)]

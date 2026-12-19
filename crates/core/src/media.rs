@@ -6,7 +6,7 @@ pub struct MediaKey(pub String);
 #[cfg(unix)]
 fn plain_path(path: &Path) -> Option<&str> {
     path.to_str()
-        .filter(|name| !name.contains('\\') && !name.starts_with("mio-path:"))
+        .filter(|name| !name.contains('\\') && !name.starts_with("miop-path:"))
 }
 
 impl MediaKey {
@@ -18,8 +18,8 @@ impl MediaKey {
                 return Self(name.to_owned());
             }
             Self(format!(
-                "mio-path:{}",
-                mio_util::hex::to_hex(path.as_os_str().as_bytes())
+                "miop-path:{}",
+                miop_util::hex::to_hex(path.as_os_str().as_bytes())
             ))
         }
         #[cfg(not(unix))]
@@ -30,8 +30,8 @@ impl MediaKey {
         #[cfg(unix)]
         if let Some(bytes) = self
             .0
-            .strip_prefix("mio-path:")
-            .and_then(mio_util::hex::from_hex)
+            .strip_prefix("miop-path:")
+            .and_then(miop_util::hex::from_hex)
         {
             use std::os::unix::ffi::OsStringExt;
             return PathBuf::from(std::ffi::OsString::from_vec(bytes));

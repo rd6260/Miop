@@ -4,13 +4,13 @@ pub(crate) fn trim_cache(store: &dyn Store) {
     for (prefix, limit) in CACHE_LIMITS {
         match store.trim_blobs(prefix, limit) {
             Ok(0) => {}
-            Ok(freed) => eprintln!("mio: dropped {} KB of old {prefix} cache", freed >> 10),
-            Err(e) => eprintln!("mio: cannot trim the {prefix} cache: {e:#}"),
+            Ok(freed) => eprintln!("miop: dropped {} KB of old {prefix} cache", freed >> 10),
+            Err(e) => eprintln!("miop: cannot trim the {prefix} cache: {e:#}"),
         }
     }
     let freed = store.trim_shared(SHARED_LIMIT);
     if freed > 0 {
-        eprintln!("mio: dropped {} KB of the shared cache", freed >> 10);
+        eprintln!("miop: dropped {} KB of the shared cache", freed >> 10);
     }
 }
 

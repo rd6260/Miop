@@ -1,10 +1,10 @@
-use mio_flash::gpt::{self, Plan, SECTOR, Table};
-use mio_flash::shrink::{self, Target};
+use miop_flash::gpt::{self, Plan, SECTOR, Table};
+use miop_flash::shrink::{self, Target};
 
 use crate::sticks::{Layout, Part, StickInfo, display_name};
 use crate::text;
 
-const MIO: [&str; 4] = ["ESP", "root-a", "data", "root-b"];
+const MIOP: [&str; 4] = ["ESP", "root-a", "data", "root-b"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -201,7 +201,7 @@ fn after(choice: &Choice, parts: &[Part], sectors: u64) -> Vec<Seg> {
             };
             let length = e.last() - e.first() + 1;
             let shown = match prior {
-                Some(p) if !MIO.contains(&name.as_str()) => Part {
+                Some(p) if !MIOP.contains(&name.as_str()) => Part {
                     last: e.last(),
                     ..p.clone()
                 },
@@ -230,7 +230,7 @@ fn after(choice: &Choice, parts: &[Part], sectors: u64) -> Vec<Seg> {
 fn detail(part: &Part, sectors: u64) -> String {
     let size = text::binary(sectors * SECTOR);
     match part.fs {
-        Some(fs) if !MIO.contains(&part.name.as_str()) && display_name(part) != fs => {
+        Some(fs) if !MIOP.contains(&part.name.as_str()) && display_name(part) != fs => {
             format!("{fs}, {size}")
         }
         _ => size,
@@ -291,7 +291,7 @@ pub fn note(choice: &Choice, stick: &StickInfo, model: &str) -> Option<Note> {
     let others: Vec<String> = match &stick.layout {
         Layout::Gpt(_, parts) => parts
             .iter()
-            .filter(|p| !MIO.contains(&p.name.as_str()))
+            .filter(|p| !MIOP.contains(&p.name.as_str()))
             .map(display_name)
             .collect(),
         _ => Vec::new(),
@@ -307,7 +307,7 @@ pub fn note(choice: &Choice, stick: &StickInfo, model: &str) -> Option<Note> {
 mod tests {
     use std::io::{self, Read, Seek, SeekFrom};
 
-    use mio_flash::gpt::encode;
+    use miop_flash::gpt::encode;
 
     use super::*;
     use crate::sticks::describe;
@@ -420,7 +420,7 @@ mod tests {
     }
 
     #[test]
-    fn a_mio_stick_keeps_its_data() {
+    fn a_miop_stick_keeps_its_data() {
         let s = stick(
             8 * 1024 * MIB,
             &[

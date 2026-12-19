@@ -138,7 +138,7 @@ pub(crate) fn art_worker(
     gate: &Gate,
     queue: &ArtQueue,
     saved: &AtomicU32,
-    agent: mio_http::ureq::Agent,
+    agent: miop_http::ureq::Agent,
 ) {
     let mut http = Http::new(agent);
     while let Some(job) = queue.next() {
@@ -188,7 +188,7 @@ pub(crate) fn fetch_art(
         return match decode_limited(&bytes, kind) {
             Ok((picture, _)) => ArtTry::Got(picture),
             Err(e) => {
-                eprintln!("mio: inline artwork: {e:#}");
+                eprintln!("miop: inline artwork: {e:#}");
                 ArtTry::Missing
             }
         };
@@ -203,7 +203,7 @@ pub(crate) fn fetch_art(
         && let Ok((picture, _)) = decode_limited(&bytes, kind)
     {
         if let Err(e) = store.set_blob(&name, &bytes) {
-            eprintln!("mio: cannot cache artwork: {e:#}");
+            eprintln!("miop: cannot cache artwork: {e:#}");
         }
         return ArtTry::Got(picture);
     }
@@ -216,13 +216,13 @@ pub(crate) fn fetch_art(
             Ok((picture, cached)) => {
                 gate.ok();
                 if let Err(e) = store.set_blob(&name, &cached) {
-                    eprintln!("mio: cannot cache artwork: {e:#}");
+                    eprintln!("miop: cannot cache artwork: {e:#}");
                 }
                 store.share(SHARED_ART, &art_query(url, kind), &cached);
                 ArtTry::Got(picture)
             }
             Err(e) => {
-                eprintln!("mio: {url}: {e:#}");
+                eprintln!("miop: {url}: {e:#}");
                 ArtTry::Missing
             }
         },
@@ -234,14 +234,14 @@ pub(crate) fn fetch_art(
             ArtTry::Wait(gate.reopens().unwrap_or_else(Instant::now))
         }
         Err(e) if http::is_refused(&e) => {
-            eprintln!("mio: {url}: {e:#}");
+            eprintln!("miop: {url}: {e:#}");
             ArtTry::Missing
         }
         Err(e) => {
             let wait = http::limited_until(&e).map_or(ART_RETRY, |until| {
                 until.saturating_duration_since(Instant::now())
             });
-            eprintln!("mio: {url}: {e:#}");
+            eprintln!("miop: {url}: {e:#}");
             ArtTry::Again(wait)
         }
     }

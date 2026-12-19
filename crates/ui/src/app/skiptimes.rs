@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use mio_anilist::aniskip::{self, SkipTime};
-use mio_core::chapters::{names_songs, skip_chapters};
-use mio_core::media::MediaKey;
+use miop_anilist::aniskip::{self, SkipTime};
+use miop_core::chapters::{names_songs, skip_chapters};
+use miop_core::media::MediaKey;
 
 use super::App;
 use super::latest::Latest;
@@ -15,7 +15,7 @@ pub(super) struct SkipTimes {
 }
 
 fn note_skips((mal, episode): (i64, u32), found: usize) {
-    eprintln!("mio: AniSkip found {found} skip times for MAL {mal} episode {episode}");
+    eprintln!("miop: AniSkip found {found} skip times for MAL {mal} episode {episode}");
 }
 
 impl App {
@@ -41,7 +41,7 @@ impl App {
         if names_songs(&state.chapters) {
             self.view.skips_asked = true;
             eprintln!(
-                "mio: AniSkip skipped for {}: its chapters name the skips",
+                "miop: AniSkip skipped for {}: its chapters name the skips",
                 key.0
             );
             return;
@@ -56,7 +56,7 @@ impl App {
             }
             if !self.view.skips_noted {
                 self.view.skips_noted = true;
-                eprintln!("mio: AniSkip skipped for {}: no MAL id", key.0);
+                eprintln!("miop: AniSkip skipped for {}: no MAL id", key.0);
             }
             return;
         };
@@ -85,7 +85,7 @@ impl App {
             Ok(times) => times,
             Err(e) => {
                 eprintln!(
-                    "mio: AniSkip failed for MAL {} episode {}: {e:#}",
+                    "miop: AniSkip failed for MAL {} episode {}: {e:#}",
                     at.0, at.1
                 );
                 return;

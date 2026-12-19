@@ -155,7 +155,7 @@ pub(super) const SAMPLE: &str = r#"{
       },
       {"name": "sdb", "path": "/dev/sdb", "fstype": null, "label": null, "size": 32000000000, "mountpoints": [null], "rm": true, "type": "disk", "pkname": null, "partlabel": null,
          "children": [
-            {"name": "sdb1", "path": "/dev/sdb1", "fstype": "vfat", "label": "ESP", "size": 500000000, "mountpoints": ["/run/mio/img"], "rm": true, "type": "part", "pkname": "sdb", "partlabel": "ESP"},
+            {"name": "sdb1", "path": "/dev/sdb1", "fstype": "vfat", "label": "ESP", "size": 500000000, "mountpoints": ["/run/miop/img"], "rm": true, "type": "part", "pkname": "sdb", "partlabel": "ESP"},
             {"name": "sdb2", "path": "/dev/sdb2", "fstype": "ext4", "label": "root", "size": 4000000000, "mountpoints": [null], "rm": true, "type": "part", "pkname": "sdb", "partlabel": "root-a"},
             {"name": "sdb3", "path": "/dev/sdb3", "fstype": "ext4", "label": "data", "size": 4000000000, "mountpoints": [null], "rm": true, "type": "part", "pkname": "sdb", "partlabel": "data"}
          ]

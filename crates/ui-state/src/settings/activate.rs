@@ -45,7 +45,7 @@ fn step_preference(item: Item, delta: i32, prefs: &mut Prefs, scale_cap: f32) ->
         Item::SubColor => prefs.step_sub_color(delta),
         Item::MarkWatched => prefs.step_mark_watched(delta),
         Item::TitleLanguage => {
-            let all = &mio_anilist::TitleLanguage::ALL;
+            let all = &miop_anilist::TitleLanguage::ALL;
             let at = all
                 .iter()
                 .position(|&title| title == prefs.titles)

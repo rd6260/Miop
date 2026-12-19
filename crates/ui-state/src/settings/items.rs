@@ -2,9 +2,9 @@ use crate::buttons::DeviceButtons;
 use crate::data_state::DataState;
 use crate::prefs::Prefs;
 use crate::screen::Action;
-use mio_extensions::{RepositoryInfo, SourceInfo};
-use mio_system::audio::Output;
-use mio_system::wifi::Network;
+use miop_extensions::{RepositoryInfo, SourceInfo};
+use miop_system::audio::Output;
+use miop_system::wifi::Network;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Category {
@@ -196,7 +196,7 @@ pub enum PadPick {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PadPage {
     pub name: String,
-    pub family: mio_system::pad::Family,
+    pub family: miop_system::pad::Family,
     pub map: crate::padmap::PadMap,
     pub listening: Option<usize>,
 }
@@ -282,7 +282,7 @@ pub struct SettingsView<'a> {
     pub scale: f32,
     pub scale_cap: f32,
     pub networks: &'a [Network],
-    pub link: mio_system::wifi::Link,
+    pub link: miop_system::wifi::Link,
     pub wired: bool,
     pub extensions: &'a [SourceInfo],
     pub repositories: &'a [RepositoryInfo],
@@ -323,7 +323,7 @@ pub struct SystemInfo {
 }
 
 pub const LICENCES: [(&str, &str); 11] = [
-    ("Mio", "GPL-3.0"),
+    ("Miop", "GPL-3.0"),
     ("Slint", "GPL-3.0"),
     ("mpv and libmpv", "GPL-2.0 or later"),
     ("FFmpeg", "GPL-2.0 or later"),
@@ -431,7 +431,7 @@ pub struct PadCallout {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PadDiagram {
-    pub family: mio_system::pad::Family,
+    pub family: miop_system::pad::Family,
     pub callouts: Vec<PadCallout>,
     pub listening: bool,
 }

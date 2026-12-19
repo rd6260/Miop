@@ -2,9 +2,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use mio_system::Power;
-use mio_update::feed::{self, FEED_SETTING, Feed, GitHub, Release, reason};
-use mio_update::{Manifest, Progress, Staged, Step};
+use miop_system::Power;
+use miop_update::feed::{self, FEED_SETTING, Feed, GitHub, Release, reason};
+use miop_update::{Manifest, Progress, Staged, Step};
 use slint::{ComponentHandle, Image, ModelRc, Timer, TimerMode, VecModel};
 
 use super::{App, post, with_app};
@@ -70,10 +70,10 @@ impl App {
             .and_then(|s| Stage::from_setting(&s))
             .filter(|_| !feed::is_dev(&running))
             .filter(|s| self.prefs.update_channel.takes(&s.release.version))
-            .filter(|_| mio_update::has_slot_b());
+            .filter(|_| miop_update::has_slot_b());
         let r = &mut self.releases;
-        r.updatable = mio_update::updatable();
-        r.ventoy = mio_system::stick::is_ventoy();
+        r.updatable = miop_update::updatable();
+        r.ventoy = miop_system::stick::is_ventoy();
         r.up = Updater::restore(running, stage);
         if let Some(stage) = &r.up.stage {
             r.shown = if stage.ready {
@@ -134,7 +134,7 @@ impl App {
         });
     }
 
-    pub(super) fn set_slots(&mut self, slots: mio_update::Slots) {
+    pub(super) fn set_slots(&mut self, slots: miop_update::Slots) {
         let setting = self.store.setting(PREVIOUS_SETTING).ok().flatten();
         self.releases.previous = slots
             .previous
@@ -210,7 +210,7 @@ impl App {
 
     fn check_overdue(&mut self, id: u64) {
         if self.releases.up.check_overdue(id) {
-            eprintln!("mio: cannot check for updates: {NO_ANSWER}");
+            eprintln!("miop: cannot check for updates: {NO_ANSWER}");
             self.releases.checked = Some(Instant::now());
             self.schedule_release_retry(true);
             self.refresh_releases();
@@ -224,7 +224,7 @@ impl App {
         self.releases.check_timer.stop();
         self.releases.checked = Some(Instant::now());
         if let Err(e) = &result {
-            eprintln!("mio: cannot check for updates: {e}");
+            eprintln!("miop: cannot check for updates: {e}");
         }
         self.schedule_release_retry(result.is_err());
         let auto = self.prefs.update_download && self.releases.updatable;
@@ -300,18 +300,18 @@ impl App {
         let dev = self.developer;
         std::thread::spawn(move || {
             let result =
-                mio_update::fetch_signed_manifest(&release.base, dev).and_then(|manifest| {
+                miop_update::fetch_signed_manifest(&release.base, dev).and_then(|manifest| {
                     if manifest.version != release.version {
-                        anyhow::bail!("the release files are for Mio {}", manifest.version);
+                        anyhow::bail!("the release files are for Miop {}", manifest.version);
                     }
                     let m = manifest.clone();
                     post(move |app| app.download_manifest(m));
                     let mut shown = 0;
-                    mio_update::stage_on_stick(
+                    miop_update::stage_on_stick(
                         &release.base,
                         &manifest,
                         from,
-                        &mut mio_update::Control {
+                        &mut miop_update::Control {
                             progress: &mut |p| {
                                 let done = bundle_done(&manifest, p);
                                 if done != shown {
@@ -368,7 +368,7 @@ impl App {
                     .up
                     .release
                     .as_ref()
-                    .map_or_else(String::new, |r| format!("Mio {}", r.version));
+                    .map_or_else(String::new, |r| format!("Miop {}", r.version));
                 self.push_toast(
                     Toast::new(Kind::Ok, "download", "Update ready")
                         .body(version)
@@ -379,7 +379,7 @@ impl App {
             }
             Ok(Staged::Paused) => self.releases.up.phase = Phase::Paused,
             Err(e) => {
-                eprintln!("mio: the update download failed: {e}");
+                eprintln!("miop: the update download failed: {e}");
                 self.releases.up.phase = Phase::Failed(e);
             }
         }
@@ -478,7 +478,7 @@ impl App {
         };
         let Some(ui) = self.ui() else { return };
         let g = ui.global::<crate::Notes>();
-        g.set_title(format!("Mio {}", release.version).into());
+        g.set_title(format!("Miop {}", release.version).into());
         let sub = crate::updates::released_text(&release.published);
         let sub = sub
             .strip_prefix("released ")
@@ -537,13 +537,13 @@ impl App {
         self.begin_install();
         std::thread::spawn(move || {
             let backup = super::updateui::backup_before_update(&*store, mount);
-            if backup.as_ref().is_err_and(mio_update::is_out_of_space) {
+            if backup.as_ref().is_err_and(miop_update::is_out_of_space) {
                 post(move |app| app.update_backup_space(Some(power)));
                 return;
             }
             let result = backup.and_then(|()| {
                 let mut last = 0;
-                mio_update::arm_on_stick(&base, &manifest, &mut |p| {
+                miop_update::arm_on_stick(&base, &manifest, &mut |p| {
                     let pct = (p.done * 100 / p.total.max(1)) as u8;
                     if pct != last {
                         last = pct;
@@ -571,7 +571,7 @@ impl App {
 
     fn ask_roll_back(&mut self) {
         std::thread::spawn(|| {
-            let slots = mio_update::slots();
+            let slots = miop_update::slots();
             post(move |app| match slots {
                 Ok(slots) => {
                     app.set_slots(slots);
@@ -606,10 +606,10 @@ impl App {
     fn roll_back(&mut self) {
         self.save_before_power();
         std::thread::spawn(|| {
-            let result = mio_update::roll_back();
+            let result = miop_update::roll_back();
             post(move |app| match result {
                 Ok(()) => {
-                    eprintln!("mio: rolling back, restarting");
+                    eprintln!("miop: rolling back, restarting");
                     app.handle(Action::Power(Power::Reboot));
                 }
                 Err(e) => app.roll_back_failed(&format!("{e:#}")),
@@ -618,7 +618,7 @@ impl App {
     }
 
     fn roll_back_failed(&mut self, why: &str) {
-        eprintln!("mio: cannot roll back: {why}");
+        eprintln!("miop: cannot roll back: {why}");
         self.push_toast(Toast::new(Kind::Danger, "triangle-alert", "Cannot roll back").body(why));
         std::thread::spawn(super::updateui::post_slots);
     }
@@ -721,7 +721,7 @@ pub(super) fn wire(ui: &crate::AppWindow) {
 }
 
 fn note_blocks(markdown: &str) -> Vec<crate::NoteBlock> {
-    use mio_update::markdown::{BlockKind, parse};
+    use miop_update::markdown::{BlockKind, parse};
 
     parse(markdown)
         .into_iter()
@@ -764,11 +764,11 @@ mod tests {
     #[test]
     fn every_parsed_release_note_block_builds_valid_styled_text() {
         let md = "\
-# Mio 0.5.0
+# Miop 0.5.0
 
-Intro with **bold**, *italic*, ~~deprecated~~, `inline_code`, and [PR #49](https://github.com/heyngra/Mio/pull/49).
+Intro with **bold**, *italic*, ~~deprecated~~, `inline_code`, and [PR #49](https://github.com/rd6260/Miop/pull/49).
 
-## What's new in `mio-ui`
+## What's new in `miop-ui`
 
 - **Speed menu** and sleep timer in the player
 - SFTP shares in *Files*
@@ -789,7 +789,7 @@ cargo x dev state
 
 Plain line starting with \\#1 and \\> 60 fps.
 ";
-        let parsed = mio_update::markdown::parse(md);
+        let parsed = miop_update::markdown::parse(md);
         assert!(!parsed.is_empty());
         for block in &parsed {
             if !block.inline_markdown.is_empty() {

@@ -7,8 +7,8 @@ use sha2::{Digest as _, Sha256};
 use crate::gpt::{self, Placed, Plan, SECTOR, Table};
 
 const CHUNK_SECTORS: u64 = 2048;
-// mio-data recognizes this marker, which mkfs.ext4 replaces with its superblock.
-const DATA_MARKER: &[u8] = b"MIO-DATA-UNFORMATTED-v1";
+// miop-data recognizes this marker, which mkfs.ext4 replaces with its superblock.
+const DATA_MARKER: &[u8] = b"MIOP-DATA-UNFORMATTED-v1";
 const DATA_MARKER_OFFSET: usize = 1024;
 
 pub struct Image<R> {
@@ -59,7 +59,7 @@ pub struct Progress<'a> {
 }
 
 pub fn random_guid() -> Result<[u8; 16], String> {
-    let bytes = mio_util::random::random_bytes(16)
+    let bytes = miop_util::random::random_bytes(16)
         .map_err(|e| format!("cannot get random bytes for the disk GUID: {e}"))?;
     Ok(bytes.try_into().expect("sixteen bytes"))
 }

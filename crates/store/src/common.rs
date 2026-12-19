@@ -130,7 +130,7 @@ impl CommonCache {
                             Ok(()) => failed = false,
                             Err(e) if !failed => {
                                 failed = true;
-                                eprintln!("mio: cannot write the shared cache: {e:#}");
+                                eprintln!("miop: cannot write the shared cache: {e:#}");
                             }
                             Err(_) => {}
                         },
@@ -207,7 +207,7 @@ mod tests {
     impl TempDir {
         fn new(name: &str) -> Self {
             let dir = std::env::temp_dir().join(format!(
-                "mio-common-{name}-{}-{:?}",
+                "miop-common-{name}-{}-{:?}",
                 std::process::id(),
                 std::thread::current().id()
             ));
@@ -256,12 +256,12 @@ mod tests {
     #[test]
     fn a_detached_stick_gets_no_shared_folder_back() {
         let dir = TempDir::new("detached");
-        let shared = dir.0.join("mio").join("shared");
+        let shared = dir.0.join("miop").join("shared");
         let cache = CommonCache::with_rounds(&shared, &[1; 32], 10);
         cache.put("q", "late", b"x");
         cache.flush();
         assert!(!dir.0.exists());
-        fs::create_dir_all(dir.0.join("mio")).unwrap();
+        fs::create_dir_all(dir.0.join("miop")).unwrap();
         cache.put("q", "back", b"y");
         cache.flush();
         assert_eq!(cache.get("q", "back").as_deref(), Some(&b"y"[..]));

@@ -1,5 +1,5 @@
-use mio_store::torrent_history;
-use mio_torrent::Budget;
+use miop_store::torrent_history;
+use miop_torrent::Budget;
 
 use super::App;
 use super::picker::Pick;
@@ -132,7 +132,7 @@ impl App {
 
     pub(super) fn clear_torrent_history(&mut self) {
         if let Err(e) = torrent_history::clear(&*self.store) {
-            eprintln!("mio: cannot clear the torrent history: {e:#}");
+            eprintln!("miop: cannot clear the torrent history: {e:#}");
             self.push_toast(crate::overlays::Toast::new(
                 Kind::Warn,
                 "trash-2",
@@ -159,7 +159,7 @@ impl App {
     }
 }
 
-pub(super) fn apply_to(engine: &mio_torrent::Engine, prefs: &TorrentPrefs, budget: Budget) {
+pub(super) fn apply_to(engine: &miop_torrent::Engine, prefs: &TorrentPrefs, budget: Budget) {
     engine.set_budget(budget.torrent_bytes);
     engine.set_keep_behind(prefs.keep_behind_bytes(budget));
     engine.set_upload(prefs.upload, prefs.upload_limit);
@@ -168,7 +168,7 @@ pub(super) fn apply_to(engine: &mio_torrent::Engine, prefs: &TorrentPrefs, budge
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_torrent::{Config, Engine};
+    use miop_torrent::{Config, Engine};
 
     fn quiet() -> Config {
         Config {

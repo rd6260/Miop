@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use mio_system::Power;
+use miop_system::Power;
 use slint::{ComponentHandle, ModelRc, TimerMode, VecModel};
 
 use super::super::{App, with_app};
@@ -13,10 +13,10 @@ use crate::{Player, SleepRow, fmt};
 
 const CARD_TICK: Duration = Duration::from_secs(1);
 const LABEL_SLACK: Duration = Duration::from_millis(20);
-const SAVED: &str = "/run/mio/sleep-timer";
+const SAVED: &str = "/run/miop/sleep-timer";
 
 fn unix_now() -> u64 {
-    mio_util::time::unix_now().max(0) as u64
+    miop_util::time::unix_now().max(0) as u64
 }
 
 impl App {

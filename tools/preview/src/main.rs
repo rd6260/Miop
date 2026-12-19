@@ -88,7 +88,7 @@ fn fit(ui: &ComponentInstance, width: u32, height: u32, scale: f32) {
 fn capture(ui: &ComponentInstance, out: &Path) -> Result<(), String> {
     let buffer = ui.window().take_snapshot().map_err(|e| e.to_string())?;
     let (w, h) = (buffer.width(), buffer.height());
-    mio_ui::write_png(out, w, h, buffer.as_bytes()).map_err(|e| e.to_string())?;
+    miop_ui::write_png(out, w, h, buffer.as_bytes()).map_err(|e| e.to_string())?;
     println!("preview: {} ({w}x{h})", out.display());
     Ok(())
 }

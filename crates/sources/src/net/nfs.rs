@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn newer_versions_are_tried_first_and_v3_skips_locking() {
-        let dir = Path::new("/run/mio/net/n1");
+        let dir = Path::new("/run/miop/net/n1");
         let kernel = FakeKernel::reaching("10.0.0.2")
             .errno(93)
             .errno(93)
@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn an_export_v4_cannot_see_is_tried_over_v3() {
-        let dir = Path::new("/run/mio/net/n1");
+        let dir = Path::new("/run/miop/net/n1");
         let s = share(Protocol::Nfs, "", "", "/srv");
         let v3_only = FakeKernel::reaching("10.0.0.2").errno(2).then(Ok(()));
         assert_eq!(mount(&&v3_only, &s, dir), Ok(()));

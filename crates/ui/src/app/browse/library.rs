@@ -136,14 +136,14 @@ impl App {
         }
         let record = self
             .store
-            .watch(&mio_core::media::MediaKey::al(show, episode))
+            .watch(&miop_core::media::MediaKey::al(show, episode))
             .ok()
             .flatten();
-        let progress = record.map(|r| mio_core::resume::Progress {
+        let progress = record.map(|r| miop_core::resume::Progress {
             position: r.position,
             duration: r.duration,
         });
-        mio_core::resume::classify(progress) == mio_core::resume::ResumeState::Watched
+        miop_core::resume::classify(progress) == miop_core::resume::ResumeState::Watched
     }
 
     pub(crate) fn annotate_library(&mut self) {

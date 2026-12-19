@@ -164,7 +164,7 @@ mod linux {
             let get = |k: &str| f.get(k).map_or("", String::as_str);
             let bytes: u64 = get("SIZE").parse().unwrap_or(0);
             let test_disk = cfg!(any(test, feature = "testing"))
-                && std::env::var("MIO_FLASH_TEST_DISK").is_ok_and(|n| n == get("NAME"));
+                && std::env::var("MIOP_FLASH_TEST_DISK").is_ok_and(|n| n == get("NAME"));
             let usb = get("TYPE") == "disk" && get("TRAN") == "usb" && get("RM") == "1";
             if !(usb || test_disk) || bytes == 0 {
                 continue;
@@ -343,7 +343,7 @@ mod linux {
         let current = find(&id)?;
         stick.check_identity(&current.identity, current.sectors)?;
         let sectors = new_last - target.first + 1;
-        let part = mio_util::block::partition_path(&device_path(&id), target.index + 1);
+        let part = miop_util::block::partition_path(&device_path(&id), target.index + 1);
         let fail = |e: String| format!("could not shrink {} ({part}): {e}", target.name);
         match target.fs {
             Fs::Ntfs => {

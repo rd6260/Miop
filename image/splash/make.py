@@ -1,20 +1,17 @@
 import sys
+from pathlib import Path
+
 from PIL import Image, ImageDraw, ImageFont
 
-out, fonts, cjk = sys.argv[1], sys.argv[2], sys.argv[3]
-preview = sys.argv[4] if len(sys.argv) > 4 else None
+out, fonts = sys.argv[1], sys.argv[2]
+preview = sys.argv[3] if len(sys.argv) > 3 else None
 S = 2
-SURFACE = (0x1f, 0x22, 0x2b)
-LOGO_TEXT = (0xec, 0xee, 0xf4)
 ACCENT = (0x5e, 0xc4, 0xcf)
 TEXT = (0xe8, 0xe9, 0xf0)
 DIM = (0x9a, 0x9c, 0xb0)
 
 tile = 120 * S
-logo = Image.new("RGBA", (tile, tile), (0, 0, 0, 0))
-d = ImageDraw.Draw(logo)
-d.rounded_rectangle((0, 0, tile - 1, tile - 1), round(tile * 0.3), fill=SURFACE + (255,))
-d.text((tile / 2, tile / 2), "澪", font=ImageFont.truetype(cjk, round(tile * 0.38)), fill=LOGO_TEXT, anchor="mm")
+logo = Image.open(Path(__file__).parents[2] / "docs/images/logo.png").resize((tile, tile), Image.LANCZOS)
 logo.save(f"{out}/logo.png")
 
 h = 4 * S
@@ -29,13 +26,13 @@ for name, colour in (("fill", ACCENT + (255,)), ("paused", (255, 255, 255, 0x59)
     Image.new("RGBA", (1, h), colour).save(f"{out}/{name}.png")
 
 MESSAGES = {
-    "find": "Looking for the Mio stick",
-    "copy": "Copying Mio to RAM",
+    "find": "Looking for the Miop stick",
+    "copy": "Copying Miop to RAM",
     "retry": "Copying again",
     "stick": "Running from the stick, keep it plugged in",
     "root": "Starting the system",
     "sound": "Starting sound",
-    "app": "Opening Mio",
+    "app": "Opening Miop",
     "check": "Checking the stick",
     "finish": "Finishing the update",
     "room": "Making room for saved data",
@@ -86,13 +83,13 @@ plug = title_image(f"{out}/plug.png", "Plug the USB stick back in")
 FATAL = {
     "damaged": "The USB stick is damaged. Flash it again.",
     "missing": "The USB stick wasn't found. Plug it in and restart.",
-    "twin": "Another Mio stick is plugged in. Unplug it and restart.",
+    "twin": "Another Miop stick is plugged in. Unplug it and restart.",
     "memory": "This computer doesn't have enough memory.",
     "failed": "Something went wrong while starting.",
 }
 fatal = None
 for key, body in FATAL.items():
-    img = title_image(f"{out}/fatal-{key}.png", "Mio can't start", body)
+    img = title_image(f"{out}/fatal-{key}.png", "Miop can't start", body)
     fatal = fatal or img
 
 pill_h = 32 * S

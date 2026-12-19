@@ -4,12 +4,12 @@ use crate::art;
 use crate::fmt::{count, dots};
 use crate::home::{Card, Cell};
 use crate::screen::Screen;
-use mio_anilist::{ArtKind, EpisodeInfo, Show};
-use mio_core::library::Episode;
+use miop_anilist::{ArtKind, EpisodeInfo, Show};
+use miop_core::library::Episode;
 use slint::{Image, ModelRc, SharedString, VecModel};
 
 pub(super) fn episode_number(episode: &Episode, index: usize) -> String {
-    use mio_core::parse::Kind;
+    use miop_core::parse::Kind;
     match (&episode.parsed.kind, &episode.parsed.episode) {
         (Kind::Special(label), Some(e)) => format!("{label} {}", e.number),
         (Kind::Special(label), None) => label.clone(),

@@ -1,7 +1,7 @@
 use std::fmt;
 
 use anyhow::Result;
-use mio_store::Store;
+use miop_store::Store;
 use serde::{Deserialize, Serialize};
 
 const KEY: &str = "accounts";
@@ -208,7 +208,7 @@ pub(crate) fn sample(provider: Provider, name: &str) -> Account {
 
 #[cfg(test)]
 mod tests {
-    use mio_store::MemoryStore;
+    use miop_store::MemoryStore;
 
     use super::*;
 

@@ -22,7 +22,7 @@ fn device(host: &str, cmd: &[&str]) -> Result<String, String> {
 
 fn running(host: &str) -> Result<String, String> {
     let release = device(host, &["exec", "cat /etc/os-release"])?;
-    mio_update::feed::version_in(&release).ok_or("cannot identify the running Mio version".into())
+    miop_update::feed::version_in(&release).ok_or("cannot identify the running Miop version".into())
 }
 
 fn verify_boot(host: &str, expected: &str) -> Result<(), String> {
@@ -48,7 +48,7 @@ fn verify_boot(host: &str, expected: &str) -> Result<(), String> {
 
 fn exercise(host: &str, target: &str, bundle: &str) -> Result<(), String> {
     let before = running(host)?;
-    if !mio_update::feed::is_newer(target, &before) {
+    if !miop_update::feed::is_newer(target, &before) {
         return Err(format!("choose a candidate newer than {before}"));
     }
     device(
@@ -140,7 +140,7 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
     };
     crate::setup::ensure_build_host()?;
     crate::host_app()?;
-    let out = format!("/var/tmp/mio-build/candidate-{v}");
+    let out = format!("/var/tmp/miop-build/candidate-{v}");
     let dest = format!("dist/candidates/{v}");
     let test = if matches!(action, Action::Vm) {
         " --with-test-image"
@@ -148,17 +148,17 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
         ""
     };
     crate::linux_root(&format!(
-        "{} VERSION={v} OUT={out} bash image/build.sh{test} && xz -T0 -6 -c {out}/mio-{v}.img > {out}/mio-{v}.img.xz",
+        "{} VERSION={v} OUT={out} bash image/build.sh{test} && xz -T0 -6 -c {out}/miop-{v}.img > {out}/miop-{v}.img.xz",
         crate::app_env()
     ))?;
     crate::linux(&format!(
-        "mkdir -p {dest}/update && cp {out}/update/* {dest}/update/ && cp {out}/mio-{v}.img.xz {dest}/"
+        "mkdir -p {dest}/update && cp {out}/update/* {dest}/update/ && cp {out}/miop-{v}.img.xz {dest}/"
     ))?;
     let path = crate::root().join(&dest);
     let bundle = path.join("update");
     let m = artifacts::bundle(&bundle, &v.to_string(), true)?;
     let size = path
-        .join(format!("mio-{v}.img.xz"))
+        .join(format!("miop-{v}.img.xz"))
         .metadata()
         .map_err(|e| e.to_string())?
         .len();
@@ -177,7 +177,7 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
         Action::Vm => {
             crate::load_kvm()?;
             crate::linux_root(&format!(
-                "python3 image/test-update.py {out}/mio-{v}-test.img --bundle {out}/update --only fallback"
+                "python3 image/test-update.py {out}/miop-{v}-test.img --bundle {out}/update --only fallback"
             ))
         }
         Action::Device(host) => exercise(host, &v.to_string(), &path),

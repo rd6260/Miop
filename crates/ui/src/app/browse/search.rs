@@ -8,7 +8,7 @@ use crate::input::{Input, Key};
 use crate::nav::ListNav;
 use crate::screen::{Action, Screen};
 use crate::{Browse, CardData, FilterItem, ShelfData};
-use mio_anilist::{ArtKind, Filter, Show};
+use miop_anilist::{ArtKind, Filter, Show};
 use slint::{ComponentHandle, Image, SharedString};
 use std::sync::Arc;
 
@@ -139,8 +139,8 @@ impl App {
                 let list = facets.list.is_none_or(|l| match (l, e.list) {
                     (ListFacet::NotOnList, list) => list.is_none(),
                     (ListFacet::Status(want), Some(have)) => want == have,
-                    (ListFacet::Status(mio_accounts::ListStatus::Watching), None) => e.watching,
-                    (ListFacet::Status(mio_accounts::ListStatus::Completed), None) => {
+                    (ListFacet::Status(miop_accounts::ListStatus::Watching), None) => e.watching,
+                    (ListFacet::Status(miop_accounts::ListStatus::Completed), None) => {
                         crate::library::LibraryState::completed_entry(e)
                     }
                     _ => false,
@@ -162,7 +162,7 @@ impl App {
             season: facets.season.as_ref().map(|(s, _)| s.to_string()),
             format: facets
                 .format
-                .map(|f| mio_anilist::format::from_label(f).to_string()),
+                .map(|f| miop_anilist::format::from_label(f).to_string()),
             status: facets.status.map(|s| s.anilist().to_string()),
             sort: Some("TRENDING_DESC".into()),
         })
@@ -244,7 +244,7 @@ impl App {
         let token = self.meta.data.token();
         self.search.anilist.token = token;
         self.search.anilist.loading = true;
-        self.meta.data.ask(mio_anilist::Ask::Browse {
+        self.meta.data.ask(miop_anilist::Ask::Browse {
             token,
             filter,
             page,
@@ -588,7 +588,7 @@ impl App {
             self.open_status_facet();
             return;
         }
-        let now = mio_util::time::unix_now();
+        let now = miop_util::time::unix_now();
         let today = calendar::day_of(now, calendar::local_offset());
         let (this_year, _, _) = calendar::civil(today);
         let (season, year) = calendar::season_of(today);

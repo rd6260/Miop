@@ -4,24 +4,24 @@ pub enum Elevation {
     Denied,
 }
 
-const SKIP: &str = "MIO_FLASHER_NO_ELEVATE";
+const SKIP: &str = "MIOP_FLASHER_NO_ELEVATE";
 
 #[cfg(windows)]
 pub fn ensure() -> Elevation {
-    if std::env::var_os(SKIP).is_some() || mio_flash::elevate::is_elevated() {
+    if std::env::var_os(SKIP).is_some() || miop_flash::elevate::is_elevated() {
         return Elevation::Ready;
     }
     let (Ok(exe), Ok(dir)) = (std::env::current_exe(), std::env::current_dir()) else {
         return Elevation::Denied;
     };
-    match mio_flash::elevate::run_elevated(&exe, &[], &dir) {
+    match miop_flash::elevate::run_elevated(&exe, &[], &dir) {
         Ok(code) => Elevation::Exited(code as i32),
         Err(_) => Elevation::Denied,
     }
 }
 
 #[cfg(unix)]
-const MARK: &str = "MIO_FLASHER_ELEVATED";
+const MARK: &str = "MIOP_FLASHER_ELEVATED";
 
 #[cfg(unix)]
 pub fn ensure() -> Elevation {
@@ -60,7 +60,7 @@ fn relaunch(exe: &std::path::Path) -> Elevation {
         cmd.arg(format!("{THEME}={scheme}"));
     }
     if let Ok(home) = std::env::var("HOME") {
-        cmd.arg(format!("MIO_FLASHER_HOME={home}"));
+        cmd.arg(format!("MIOP_FLASHER_HOME={home}"));
     }
     if let Ok(cwd) = std::env::current_dir() {
         cmd.current_dir(cwd);
@@ -75,7 +75,7 @@ fn relaunch(exe: &std::path::Path) -> Elevation {
     }
 }
 
-pub const THEME: &str = "MIO_FLASHER_THEME";
+pub const THEME: &str = "MIOP_FLASHER_THEME";
 
 #[cfg(all(unix, not(target_os = "macos")))]
 fn color_scheme() -> Option<&'static str> {
@@ -214,8 +214,8 @@ fn restore_session(user: &User) {
     {
         set("XAUTHORITY", cookie);
     }
-    if unset("MIO_FLASHER_HOME") {
-        set("MIO_FLASHER_HOME", &user.home);
+    if unset("MIOP_FLASHER_HOME") {
+        set("MIOP_FLASHER_HOME", &user.home);
     }
     if unset(THEME)
         && let Some(scheme) = color_scheme_of(Some(user), &runtime)
@@ -288,7 +288,7 @@ fn relaunch(exe: &std::path::Path) -> Elevation {
     let quote = |s: &str| format!("'{}'", s.replace('\'', "'\\''"));
     let mut line = format!("{MARK}=1");
     if let Ok(home) = std::env::var("HOME") {
-        line.push_str(&format!(" MIO_FLASHER_HOME={}", quote(&home)));
+        line.push_str(&format!(" MIOP_FLASHER_HOME={}", quote(&home)));
     }
     line.push_str(&format!(
         " {} > /dev/null 2>&1",

@@ -1,4 +1,4 @@
-# Files: SMB shares mount from a Samba server on the host (dev VM with --net, smbd on 10.0.2.2 with a guest share "anime" and share "private" for miotest / "pa,ss"): cargo x dev --host vm run image/flows/smb.flow
+# Files: SMB shares mount from a Samba server on the host (dev VM with --net, smbd on 10.0.2.2 with a guest share "anime" and share "private" for mioptest / "pa,ss"): cargo x dev --host vm run image/flows/smb.flow
 tap Home
 until screen=Home
 tap Files
@@ -10,7 +10,7 @@ until "text:Share name"
 type 10.0.2.2
 key tab
 key tab
-type miotest
+type mioptest
 key tab
 type wrong
 key tab

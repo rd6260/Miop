@@ -1,12 +1,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use mio_util::mountinfo::Mount;
+use miop_util::mountinfo::Mount;
 
 use super::UnlockError;
 use crate::sftp::{Runner, System};
 
-pub(super) const FUSE_ROOT: &str = "/run/mio/bitlk";
+pub(super) const FUSE_ROOT: &str = "/run/miop/bitlk";
 const LAUNCHER: &str = "env";
 const PROGRAM: &str = "dislocker-fuse";
 const FUSE_TYPE: &str = "fuse.dislocker-fuse";
@@ -180,7 +180,7 @@ impl<R: Runner> Dislocker<R> {
         let _ = fs::remove_dir(&dir);
         let text = format!("{}\n{}", output.stdout, output.stderr);
         eprintln!(
-            "mio-sources: dislocker cannot open {}: {}",
+            "miop-sources: dislocker cannot open {}: {}",
             device.display(),
             text.lines()
                 .filter(|l| l.contains("CRITICAL") || l.contains("ERROR"))
@@ -275,7 +275,8 @@ mod tests {
     }
 
     fn temp_root(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("mio-dislocker-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("miop-dislocker-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir
     }
@@ -417,9 +418,9 @@ mod tests {
             source: PROGRAM.into(),
         };
         let found = fuse_mounts(&[
-            mount("/run/mio/bitlk/clear/nvme0n1p3", FUSE_TYPE),
-            mount("/run/mio/bitlk/key/sdb1", FUSE_TYPE),
-            mount("/run/mio/mnt/Windows", "ntfs3"),
+            mount("/run/miop/bitlk/clear/nvme0n1p3", FUSE_TYPE),
+            mount("/run/miop/bitlk/key/sdb1", FUSE_TYPE),
+            mount("/run/miop/mnt/Windows", "ntfs3"),
             mount("/elsewhere/sdc1", FUSE_TYPE),
         ]);
         assert_eq!(
@@ -441,22 +442,22 @@ mod tests {
     #[test]
     fn backing_files_lead_back_to_the_volume() {
         assert_eq!(
-            opened_from_file(Path::new("/run/mio/bitlk/clear/nvme0n1p3/dislocker-file")),
+            opened_from_file(Path::new("/run/miop/bitlk/clear/nvme0n1p3/dislocker-file")),
             Some(Opened {
                 device: PathBuf::from("/dev/nvme0n1p3"),
                 keyed: false
             })
         );
         assert_eq!(
-            opened_from_file(Path::new("/run/mio/bitlk/key/sdb1/dislocker-file")),
+            opened_from_file(Path::new("/run/miop/bitlk/key/sdb1/dislocker-file")),
             Some(Opened {
                 device: PathBuf::from("/dev/sdb1"),
                 keyed: true
             })
         );
         for other in [
-            "/run/mio/bitlk/other/sdb1/dislocker-file",
-            "/run/mio/bitlk/key/sdb1/other",
+            "/run/miop/bitlk/other/sdb1/dislocker-file",
+            "/run/miop/bitlk/key/sdb1/other",
             "/var/tmp/key/sdb1/dislocker-file",
             "/home/user/disk.img",
         ] {

@@ -6,10 +6,10 @@ use super::RECENT_LIMIT;
 use super::Shelf;
 use super::ShelfKind;
 use crate::fmt;
-use mio_core::library::{Library, Series, in_extras_folder};
-use mio_core::resume::{Progress, ResumeState, classify};
-use mio_sources::drives::Place;
-use mio_store::WatchRecord;
+use miop_core::library::{Library, Series, in_extras_folder};
+use miop_core::resume::{Progress, ResumeState, classify};
+use miop_sources::drives::Place;
+use miop_store::WatchRecord;
 use std::collections::HashMap;
 
 pub(super) fn record_card(record: &WatchRecord, library: &Library) -> (Cell, Card) {

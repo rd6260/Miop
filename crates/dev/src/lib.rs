@@ -2,22 +2,22 @@ pub mod http;
 pub mod pin;
 pub mod wire;
 
-pub use mio_util::hex::{from_hex, to_hex};
+pub use miop_util::hex::{from_hex, to_hex};
 use sha2::{Digest, Sha256};
 
 pub const PORT: u16 = 7878;
-pub const SOCKET: &str = "/run/mio/devd.sock";
+pub const SOCKET: &str = "/run/miop/devd.sock";
 
 pub fn sha256_hex(data: &[u8]) -> String {
     to_hex(&Sha256::digest(data))
 }
 
 pub fn token_hash(token: &str) -> String {
-    sha256_hex(format!("mio-token\n{token}").as_bytes())
+    sha256_hex(format!("miop-token\n{token}").as_bytes())
 }
 
 pub fn pair_code(fingerprint: &str, nonce: &str) -> String {
-    let d = Sha256::digest(format!("mio-pair\n{fingerprint}\n{nonce}").as_bytes());
+    let d = Sha256::digest(format!("miop-pair\n{fingerprint}\n{nonce}").as_bytes());
     let n = u32::from_be_bytes([d[0], d[1], d[2], d[3]]) % 1_000_000;
     format!("{n:06}")
 }
@@ -25,7 +25,7 @@ pub fn pair_code(fingerprint: &str, nonce: &str) -> String {
 pub fn pair_proof(code: &str, fingerprint: &str, nonce: &str) -> String {
     sha256_hex(
         format!(
-            "mio-pair-proof
+            "miop-pair-proof
 {}
 {fingerprint}
 {nonce}",
@@ -69,8 +69,8 @@ mod tests {
             log_level("thread 'main' panicked at src/x.rs:1"),
             Some("error")
         );
-        assert_eq!(log_level("mio: cannot cache shows: gone"), Some("warn"));
-        assert_eq!(log_level("mio: press at 1,2 on Home"), None);
+        assert_eq!(log_level("miop: cannot cache shows: gone"), Some("warn"));
+        assert_eq!(log_level("miop: press at 1,2 on Home"), None);
     }
 
     #[test]

@@ -11,7 +11,7 @@ fn home() -> Option<PathBuf> {
     let var = if cfg!(windows) {
         "USERPROFILE"
     } else {
-        "MIO_FLASHER_HOME"
+        "MIOP_FLASHER_HOME"
     };
     std::env::var_os(var)
         .or_else(|| std::env::var_os("HOME"))
@@ -64,10 +64,10 @@ pub fn choose() -> Option<PathBuf> {
         OPENFILENAMEW,
     };
 
-    let filter: Vec<u16> = "Mio images\0*.img;*.img.xz\0All files\0*.*\0\0"
+    let filter: Vec<u16> = "Miop images\0*.img;*.img.xz\0All files\0*.*\0\0"
         .encode_utf16()
         .collect();
-    let title: Vec<u16> = "Choose a Mio image\0".encode_utf16().collect();
+    let title: Vec<u16> = "Choose a Miop image\0".encode_utf16().collect();
     let mut buf = vec![0u16; 32768];
     let mut ofn: OPENFILENAMEW = unsafe { zeroed() };
     ofn.lStructSize = size_of::<OPENFILENAMEW>() as u32;
@@ -88,7 +88,7 @@ pub fn choose() -> Option<PathBuf> {
     let out = std::process::Command::new("osascript")
         .args([
             "-e",
-            "POSIX path of (choose file with prompt \"Choose a Mio image\")",
+            "POSIX path of (choose file with prompt \"Choose a Miop image\")",
         ])
         .output()
         .ok()?;
@@ -105,8 +105,8 @@ pub fn choose() -> Option<PathBuf> {
             "zenity",
             vec![
                 "--file-selection",
-                "--title=Choose a Mio image",
-                "--file-filter=Mio images | *.img *.img.xz",
+                "--title=Choose a Miop image",
+                "--file-filter=Miop images | *.img *.img.xz",
                 "--filename",
                 &start,
             ],

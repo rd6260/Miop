@@ -13,8 +13,8 @@ mod unix;
 #[cfg(unix)]
 pub use unix::{Ctx, Handler, Held, peer_uid, read_frame, serve};
 
-pub const SOCKET: &str = "/run/mio/helper.sock";
-pub const ENV: &str = "MIO_HELPER";
+pub const SOCKET: &str = "/run/miop/helper.sock";
+pub const ENV: &str = "MIOP_HELPER";
 
 pub fn remote() -> bool {
     std::env::var_os(ENV).is_some_and(|v| !v.is_empty())

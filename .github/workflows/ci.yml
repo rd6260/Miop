@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths-ignore:
       - "**.md"
       - "design/**"
@@ -32,7 +32,7 @@ env:
   CARGO_BUILD_JOBS: "1"
   RUSTC_WORKSPACE_WRAPPER: clippy-driver
   CLIPPY_ARGS: -D__CLIPPY_HACKERY__warnings__CLIPPY_HACKERY__
-  TESTS: --workspace --exclude mio-preview --lib --bins --tests --locked
+  TESTS: --workspace --exclude miop-preview --lib --bins --tests --locked
 
 jobs:
   check:
@@ -53,8 +53,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: ci
-          save-if: ${{ github.ref == 'refs/heads/master' }}
-      - run: cargo build --workspace --exclude mio-preview --lib --bins --examples --locked
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo build --workspace --exclude miop-preview --lib --bins --examples --locked
       - run: cargo nextest run $TESTS --no-run
       - name: Wait for libmpv2
         run: |
@@ -64,5 +64,5 @@ jobs:
       - name: Generate a playback fixture
         run: |
           sudo apt-get install -y -qq --no-install-recommends ffmpeg
-          ffmpeg -v error -f lavfi -i testsrc2=size=320x180:rate=15 -t 36 -c:v libx264 -preset ultrafast "$RUNNER_TEMP/mio-test.mp4"
-      - run: MIO_TEST_VIDEO="$RUNNER_TEMP/mio-test.mp4" cargo nextest run $TESTS --no-fail-fast
+          ffmpeg -v error -f lavfi -i testsrc2=size=320x180:rate=15 -t 36 -c:v libx264 -preset ultrafast "$RUNNER_TEMP/miop-test.mp4"
+      - run: MIOP_TEST_VIDEO="$RUNNER_TEMP/miop-test.mp4" cargo nextest run $TESTS --no-fail-fast

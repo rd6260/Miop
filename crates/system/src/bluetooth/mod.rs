@@ -4,9 +4,9 @@ mod bluez;
 pub const KEYS_DIR: &str = "/var/lib/bluetooth";
 
 pub fn restore_keys(saved: Vec<(String, String)>) -> bool {
-    if mio_helper::remote() {
-        return mio_helper::call(crate::privileged::BT_RESTORE, &saved).unwrap_or_else(|e| {
-            eprintln!("mio: cannot restore the Bluetooth keys: {e:#}");
+    if miop_helper::remote() {
+        return miop_helper::call(crate::privileged::BT_RESTORE, &saved).unwrap_or_else(|e| {
+            eprintln!("miop: cannot restore the Bluetooth keys: {e:#}");
             false
         });
     }
@@ -24,10 +24,10 @@ pub fn restore_keys_here(saved: Vec<(String, String)>) -> bool {
 }
 
 pub fn read_keys(adapter: &str, devices: Vec<String>) -> Vec<(String, String)> {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         let asked = (adapter.to_owned(), devices);
-        return mio_helper::call(crate::privileged::BT_READ, &asked).unwrap_or_else(|e| {
-            eprintln!("mio: cannot read the Bluetooth keys: {e:#}");
+        return miop_helper::call(crate::privileged::BT_READ, &asked).unwrap_or_else(|e| {
+            eprintln!("miop: cannot read the Bluetooth keys: {e:#}");
             Vec::new()
         });
     }

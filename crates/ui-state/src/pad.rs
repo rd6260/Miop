@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use mio_system::pad::{Family, PadButton};
+use miop_system::pad::{Family, PadButton};
 
 use crate::input::{Input, Key};
 use crate::screen::Screen;

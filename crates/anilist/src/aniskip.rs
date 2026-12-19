@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
-use mio_core::chapters::{Chapter, Skip};
-use mio_http::Timeouts;
+use miop_core::chapters::{Chapter, Skip};
+use miop_http::Timeouts;
 use serde::Deserialize;
 
 use crate::http::Http;
@@ -71,9 +71,9 @@ fn parse(bytes: &[u8]) -> Result<Vec<SkipTime>> {
 }
 
 pub fn skip_times(mal: i64, episode: u32, length: f64) -> Result<Vec<SkipTime>> {
-    static AGENT: std::sync::OnceLock<mio_http::ureq::Agent> = std::sync::OnceLock::new();
+    static AGENT: std::sync::OnceLock<miop_http::ureq::Agent> = std::sync::OnceLock::new();
     let agent = AGENT
-        .get_or_init(|| mio_http::agent(Timeouts::new(3, 3, 8)))
+        .get_or_init(|| miop_http::agent(Timeouts::new(3, 3, 8)))
         .clone();
     let mut http = Http::new(agent);
     match http.get(&url(mal, episode, length), MAX_ANSWER)? {
@@ -106,7 +106,7 @@ pub fn skip_chapters(times: &[SkipTime], length: f64) -> Vec<Chapter> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_core::chapters::skip;
+    use miop_core::chapters::skip;
 
     const FOUND: &str = r#"{"found":true,"results":[
         {"interval":{"startTime":1324.62,"endTime":1414.62},"skipType":"ed","skipId":"a","episodeLength":1435.43},

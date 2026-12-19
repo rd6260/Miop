@@ -577,7 +577,7 @@ export component AppWindow inherits Window {
     callback result-left-clicked();
     callback result-right-clicked();
 
-    title: "Mio Flasher";
+    title: "Miop Flasher";
     min-width: 760px;
     max-width: 760px;
     preferred-width: 760px;
@@ -598,17 +598,10 @@ export component AppWindow inherits Window {
             spacing: 56px;
             HorizontalLayout {
                 alignment: center;
-                Rectangle {
+                Image {
                     width: 120px;
                     height: 120px;
-                    border-radius: 36px;
-                    background: Theme.surface-2;
-                    Text {
-                        text: "澪";
-                        color: Theme.text;
-                        font-size: 46px;
-                        font-weight: 700;
-                    }
+                    source: @image-url("../../crates/ui-view/ui/logos/miop.svg");
                 }
             }
             HorizontalLayout {

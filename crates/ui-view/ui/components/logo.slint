@@ -1,22 +1,11 @@
-import { Theme } from "../theme.slint";
-
-export component MioLogo inherits Rectangle {
+export component MiopLogo inherits Rectangle {
     in property <length> size: 44px;
     width: root.size;
     height: root.size;
-    border-radius: root.size * 14 / 44;
-    background: Theme.surface-2;
-    Text {
-        x: 0px;
-        y: 0px;
+    Image {
         width: parent.width;
         height: parent.height;
-        text: "澪";
-        color: Theme.text;
-        font-size: root.size * 16 / 44;
-        font-weight: 700;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+        source: @image-url("../logos/miop.svg");
     }
     @children
 }

@@ -1,5 +1,5 @@
 use crate::calendar::days_from_civil;
-use mio_extensions::{Release, SEED_FLOOR, is_batch, pick_release};
+use miop_extensions::{Release, SEED_FLOOR, is_batch, pick_release};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sort {
@@ -82,7 +82,7 @@ pub fn quality_label(resolution: Option<u32>) -> String {
 }
 
 pub fn decode_key(release: &Release) -> Option<&'static str> {
-    use mio_extensions::Codec;
+    use miop_extensions::Codec;
     match release.codec {
         Some(Codec::Av1) => Some("av1"),
         Some(Codec::Hevc) if release.ten_bit => Some("hevc10"),
@@ -255,7 +255,7 @@ pub fn layout_rows(
 
 pub const DECODED: &str = "hw.";
 
-pub fn load_decoded(store: &dyn mio_store::Store) -> std::collections::HashMap<String, bool> {
+pub fn load_decoded(store: &dyn miop_store::Store) -> std::collections::HashMap<String, bool> {
     store
         .settings_with_prefix(DECODED)
         .unwrap_or_default()

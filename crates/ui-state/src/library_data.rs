@@ -1,8 +1,8 @@
 use crate::home::{Card, series_card};
-use mio_accounts::ListStatus;
-use mio_core::library::Library;
-use mio_core::resume::{Progress, ResumeState, classify};
-use mio_store::Store;
+use miop_accounts::ListStatus;
+use miop_core::library::Library;
+use miop_core::resume::{Progress, ResumeState, classify};
+use miop_store::Store;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {

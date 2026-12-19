@@ -63,7 +63,7 @@ mod tests {
 
     const INFO: &str = "\
 22 28 0:21 / /proc rw,nosuid,nodev,noexec,relatime shared:13 - proc proc rw
-91 29 8:3 / /run/mio/stick rw,nosuid,nodev,noexec,noatime shared:40 - ext4 /dev/sda3 rw,errors=remount-ro
+91 29 8:3 / /run/miop/stick rw,nosuid,nodev,noexec,noatime shared:40 - ext4 /dev/sda3 rw,errors=remount-ro
 92 29 8:4 / /mnt/with\\040space rw - ext4 /dev/disk/by-label/My\\040Disk rw
 bogus line
 ";
@@ -80,7 +80,7 @@ bogus line
     fn parses_lines_and_skips_bad_ones() {
         let mounts = parse(INFO);
         assert_eq!(mounts.len(), 3);
-        assert_eq!(mounts[1].point, "/run/mio/stick");
+        assert_eq!(mounts[1].point, "/run/miop/stick");
         assert_eq!(mounts[1].fstype, "ext4");
         assert_eq!(mounts[1].source, "/dev/sda3");
         assert_eq!(mounts[2].point, "/mnt/with space");
@@ -89,7 +89,7 @@ bogus line
     #[test]
     fn finds_the_device_of_a_mount() {
         let mounts = parse(INFO);
-        assert_eq!(source_of(&mounts, "/run/mio/stick"), Some("/dev/sda3"));
+        assert_eq!(source_of(&mounts, "/run/miop/stick"), Some("/dev/sda3"));
         assert_eq!(
             source_of(&mounts, "/mnt/with space"),
             Some("/dev/disk/by-label/My Disk")

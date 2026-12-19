@@ -1,4 +1,4 @@
-use mio_system::{local_hm, timezone};
+use miop_system::{local_hm, timezone};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use super::settingsui::{choice, close};
@@ -23,7 +23,7 @@ fn on_map((lat, lon): (f32, f32)) -> (f32, f32) {
 }
 
 pub(super) struct Choices {
-    pub(super) zones: Vec<mio_system::timezone::Zone>,
+    pub(super) zones: Vec<miop_system::timezone::Zone>,
     pub(super) tz_nav: ListNav,
     pub(super) tz_search: ZoneSearch,
     pub(super) tz_guessed: bool,
@@ -82,7 +82,7 @@ impl App {
             .ok()
             .flatten()
             .unwrap_or_else(|| self.current_layout_code());
-        if let Some(at) = mio_system::LAYOUTS.iter().position(|l| l.code == current) {
+        if let Some(at) = miop_system::LAYOUTS.iter().position(|l| l.code == current) {
             self.choices.kb_search.select_layout(at);
         }
     }
@@ -204,7 +204,7 @@ impl App {
             self.set_timezone_auto(false);
         }
         if save && let Err(e) = self.store.set_setting("timezone", &name) {
-            eprintln!("mio: cannot save the time zone: {e:#}");
+            eprintln!("miop: cannot save the time zone: {e:#}");
         }
         if self.choices.tz_nav.index() != index || timezone::current() != name {
             self.choices.tz_nav.select(index);
@@ -301,7 +301,7 @@ impl App {
             .store
             .set_setting(TIMEZONE_AUTO, if on { "on" } else { "off" })
         {
-            eprintln!("mio: cannot save the time zone mode: {e:#}");
+            eprintln!("miop: cannot save the time zone mode: {e:#}");
         }
     }
 
@@ -327,7 +327,7 @@ impl App {
             self.choices.tz_nav.select(i);
         }
         if let Err(e) = self.store.set_setting("timezone", &name) {
-            eprintln!("mio: cannot save the time zone: {e:#}");
+            eprintln!("miop: cannot save the time zone: {e:#}");
         }
         timezone::apply(&name);
         self.sync_status();
@@ -426,7 +426,7 @@ impl App {
         };
         g.set_place(place.into());
         let (h, m) = local_hm();
-        g.set_time(mio_ui_state::fmt::clock(u32::from(h), u32::from(m)).into());
+        g.set_time(miop_ui_state::fmt::clock(u32::from(h), u32::from(m)).into());
         g.set_offset(timezone::offset_text().into());
         let search = &self.choices.tz_search;
         let searching = self.timezone_searching();
@@ -473,7 +473,7 @@ impl App {
             .iter()
             .enumerate()
             .map(|(row, &i)| {
-                let l = &mio_system::LAYOUTS[i];
+                let l = &miop_system::LAYOUTS[i];
                 choice(row, "keyboard", l.name, l.code, l.code == current, false)
             })
             .collect();

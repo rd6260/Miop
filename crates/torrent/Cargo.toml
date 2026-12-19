@@ -1,14 +1,14 @@
 [package]
-name = "mio-torrent"
+name = "miop-torrent"
 version = "0.0.0"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
-mio-core.workspace = true
-mio-http.workspace = true
-mio-util.workspace = true
+miop-core.workspace = true
+miop-http.workspace = true
+miop-util.workspace = true
 librqbit.workspace = true
 librqbit-core.workspace = true
 tokio.workspace = true

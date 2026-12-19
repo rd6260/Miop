@@ -1,6 +1,6 @@
 use slint::{ComponentHandle, Image, SharedString};
 
-use mio_anilist::{ArtKind, Show, relation_label};
+use miop_anilist::{ArtKind, Show, relation_label};
 
 use super::App;
 use crate::Browse;
@@ -349,7 +349,7 @@ impl App {
                 let started = n > 1
                     || self
                         .store
-                        .watch(&mio_core::media::MediaKey::al(id, n))
+                        .watch(&miop_core::media::MediaKey::al(id, n))
                         .ok()
                         .flatten()
                         .is_some_and(|r| r.position > 0.0);
@@ -395,7 +395,7 @@ impl App {
         let controls = &self.preview.as_ref()?.controls;
         let (first, last) = controls.page();
         let offset = calendar::local_offset();
-        let now = mio_util::time::unix_now();
+        let now = miop_util::time::unix_now();
         let episodes: Vec<EpisodeData> = match (controls.tab, show) {
             (0, Some(show)) => (first..last)
                 .map(|i| {

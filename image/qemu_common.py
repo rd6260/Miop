@@ -21,7 +21,7 @@ def pick_accel(tag="vm"):
 
 
 def cpu_budget():
-    return max(2, int(os.environ.get("MIO_VM_CPUS") or 0) or (os.cpu_count() or 4) // 2)
+    return max(2, int(os.environ.get("MIOP_VM_CPUS") or 0) or (os.cpu_count() or 4) // 2)
 
 
 class Qmp:

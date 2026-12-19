@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use mio_core::library::Series;
-use mio_core::media::MediaKey;
-use mio_sources::drives::Place;
+use miop_core::library::Series;
+use miop_core::media::MediaKey;
+use miop_sources::drives::Place;
 
 use crate::fmt;
 
@@ -118,10 +118,10 @@ pub fn anilist_id(text: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    use mio_core::library::build_library;
-    use mio_core::media::FileEntry;
-    use mio_store::keys::migrate;
-    use mio_store::{MemoryStore, Store, WatchRecord};
+    use miop_core::library::build_library;
+    use miop_core::media::FileEntry;
+    use miop_store::keys::migrate;
+    use miop_store::{MemoryStore, Store, WatchRecord};
 
     use super::*;
 
@@ -171,10 +171,10 @@ mod tests {
         assert_eq!(place(Path::new("/m/Anime"), &roots), "Anime");
         let share = [Place::plain(
             "192.168.1.16",
-            PathBuf::from("/run/mio/net/c6bc7949"),
+            PathBuf::from("/run/miop/net/c6bc7949"),
         )];
         assert_eq!(
-            place(Path::new("/run/mio/net/c6bc7949/Demo Show"), &share),
+            place(Path::new("/run/miop/net/c6bc7949/Demo Show"), &share),
             "192.168.1.16, Demo Show"
         );
     }

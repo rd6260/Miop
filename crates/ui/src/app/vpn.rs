@@ -3,9 +3,9 @@ use std::sync::LazyLock;
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
-use mio_http::tunnel::{self, Via};
-use mio_ui_state::vpn::{VpnAction, VpnView, profile_menu};
-use mio_vpn::{Event, Job, Machine, Profiles, Route, Scope};
+use miop_http::tunnel::{self, Via};
+use miop_ui_state::vpn::{VpnAction, VpnView, profile_menu};
+use miop_vpn::{Event, Job, Machine, Profiles, Route, Scope};
 use slint::{Timer, TimerMode};
 
 use super::picker::Pick;
@@ -44,14 +44,14 @@ impl App {
         self.vpn.profiles = Profiles::load(&*self.store);
         if self.vpn.profiles.wants_tunnel() {
             self.vpn_connect();
-        } else if mio_vpn::leftover() {
+        } else if miop_vpn::leftover() {
             self.vpn_send(Job::Disconnect);
         }
     }
 
     fn vpn_send(&mut self, job: Job) {
         let jobs = self.vpn.jobs.get_or_insert_with(|| {
-            mio_vpn::spawn_system(|generation, event| {
+            miop_vpn::spawn_system(|generation, event| {
                 post(move |app| app.vpn_event(generation, event))
             })
         });
@@ -143,7 +143,7 @@ impl App {
         }
         let via = match self.vpn_split() {
             Route::Direct => Via::Direct,
-            Route::Tunnel => Via::Tunnel(mio_vpn::IFACE),
+            Route::Tunnel => Via::Tunnel(miop_vpn::IFACE),
             Route::Blocked => Via::Blocked,
         };
         let dns = self.vpn.profiles.active().map(|p| p.conf.dns.as_slice());

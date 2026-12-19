@@ -50,7 +50,7 @@ impl Prober {
         let shared = Arc::new(Shared::default());
         let worker = shared.clone();
         let thread = std::thread::Builder::new()
-            .name("mio-probe".into())
+            .name("miop-probe".into())
             .spawn(move || run(&worker, &ready))?;
         Ok(Self {
             shared,
@@ -120,7 +120,7 @@ fn run(shared: &Shared, ready: &dyn Fn(ProbeRequest, MediaInfo)) {
         let mpv = match open() {
             Ok(mpv) => mpv,
             Err(e) => {
-                eprintln!("mio: cannot read file details: {e:#}");
+                eprintln!("miop: cannot read file details: {e:#}");
                 while let Some(request) = next(shared) {
                     ready(request, MediaInfo::default());
                 }

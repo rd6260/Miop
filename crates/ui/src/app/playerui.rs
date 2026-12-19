@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use mio_core::chapters::{Chapter, Skip, skip};
+use miop_core::chapters::{Chapter, Skip, skip};
 
 mod sheet;
 mod sleep;

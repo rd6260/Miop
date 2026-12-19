@@ -90,11 +90,11 @@ pub fn serve() -> ExitCode {
 
 #[cfg(target_os = "linux")]
 fn run(remote: Box<dyn super::Remote>, ask: &Ask) -> ExitCode {
-    let name = format!("mio-{}", ask.share.protocol.label().to_lowercase());
+    let name = format!("miop-{}", ask.share.protocol.label().to_lowercase());
     let session = match super::fs::mount(remote, &ask.dir, &name) {
         Ok(session) => session,
         Err(e) => {
-            eprintln!("mio share-fs: cannot mount {}: {e}", ask.dir.display());
+            eprintln!("miop share-fs: cannot mount {}: {e}", ask.dir.display());
             answer(&Err(Failure::Unknown));
             return ExitCode::FAILURE;
         }
@@ -105,7 +105,7 @@ fn run(remote: Box<dyn super::Remote>, ask: &Ask) -> ExitCode {
     match session.run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("mio share-fs: {e}");
+            eprintln!("miop share-fs: {e}");
             ExitCode::FAILURE
         }
     }
@@ -162,7 +162,7 @@ fn unmount_on_stop(dir: PathBuf) {
                     .is_ok_and(|s| s.success())
             });
         if !unmounted {
-            eprintln!("mio share-fs: cannot unmount {}", dir.display());
+            eprintln!("miop share-fs: cannot unmount {}", dir.display());
             std::process::exit(1);
         }
     });

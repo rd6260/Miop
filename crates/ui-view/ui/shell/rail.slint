@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icon } from "../components/icon.slint";
 import { Icons } from "../icons.slint";
-import { MioLogo } from "../components/logo.slint";
+import { MiopLogo } from "../components/logo.slint";
 
 export enum RailItem {
     home,
@@ -101,12 +101,12 @@ export component Rail inherits Rectangle {
         spacing: 4px;
         Rectangle {
             height: 58px;
-            MioLogo {
+            MiopLogo {
                 x: (parent.width - self.width) / 2;
                 y: 0px;
                 TouchArea {
                     accessible-role: button;
-                    accessible-label: "Mio";
+                    accessible-label: "Miop";
                     clicked => {
                         root.navigate(RailItem.home);
                     }

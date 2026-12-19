@@ -115,7 +115,7 @@ pub fn resolve(iface: &str, host: &str) -> io::Result<Vec<IpAddr>> {
             Ok(answer.ips)
         }
         Err(e) => {
-            mio_util::throttle::eprint(&format!(
+            miop_util::throttle::eprint(&format!(
                 "vpn: looking up {name} through {iface} failed: {e}"
             ));
             Err(e)
@@ -286,19 +286,19 @@ mod tests {
     #[test]
     fn ip_literals_need_no_lookup_and_names_need_the_interface() {
         assert_eq!(
-            resolve("mio-test-absent", "[2001:db8::2]").unwrap(),
+            resolve("miop-test-absent", "[2001:db8::2]").unwrap(),
             ["2001:db8::2".parse::<IpAddr>().unwrap()]
         );
         assert_eq!(
-            resolve("mio-test-absent", "198.51.100.4").unwrap(),
+            resolve("miop-test-absent", "198.51.100.4").unwrap(),
             ["198.51.100.4".parse::<IpAddr>().unwrap()]
         );
-        assert!(resolve("mio-test-absent", "tracker.example.org").is_err());
+        assert!(resolve("miop-test-absent", "tracker.example.org").is_err());
     }
 
     #[test]
     fn a_tunnel_agent_fails_instead_of_using_the_plain_route() {
-        let agent = agent(Timeouts::new(1, 1, 2), "mio-test-absent");
+        let agent = agent(Timeouts::new(1, 1, 2), "miop-test-absent");
         assert!(agent.get("http://127.0.0.1:9/").call().is_err());
         assert!(matches!(
             agent.get("http://tracker.example.org/").call(),

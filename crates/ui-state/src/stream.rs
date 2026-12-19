@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-pub use mio_core::upnext::{Step, next_step};
+pub use miop_core::upnext::{Step, next_step};
 
 pub fn buffered_fraction(
     position: f64,

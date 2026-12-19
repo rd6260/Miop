@@ -226,7 +226,7 @@ pub struct FileMeta {
 
 impl FileMeta {
     pub fn is_video(&self) -> bool {
-        mio_core::library::is_video_file(std::path::Path::new(&self.path))
+        miop_core::library::is_video_file(std::path::Path::new(&self.path))
     }
 }
 
@@ -353,7 +353,7 @@ fn tunnel_resolver(iface: &'static str) -> Resolver {
     Arc::new(
         move |host: String| -> Pin<Box<dyn Future<Output = Result<Vec<IpAddr>>> + Send>> {
             Box::pin(async move {
-                let lookup = move || mio_http::tunnel::resolve(iface, &host);
+                let lookup = move || miop_http::tunnel::resolve(iface, &host);
                 Ok(tokio::task::spawn_blocking(lookup).await??)
             })
         },
@@ -384,7 +384,7 @@ impl Core {
             }),
             ..Default::default()
         };
-        let unused_output: PathBuf = std::env::temp_dir().join("mio-unused");
+        let unused_output: PathBuf = std::env::temp_dir().join("miop-unused");
         let session = Session::new_with_opts(unused_output, opts).await?;
         let registry = Arc::new(Registry {
             session: Arc::downgrade(&session),
@@ -818,7 +818,7 @@ mod resolver_tests {
 
     #[tokio::test]
     async fn without_the_tunnel_names_resolve_to_nothing_instead_of_the_plain_dns() {
-        let resolver = tunnel_resolver("mio-test-absent");
+        let resolver = tunnel_resolver("miop-test-absent");
         let defaults = librqbit::dht::DHT_BOOTSTRAP
             .iter()
             .map(|a| a.to_string())

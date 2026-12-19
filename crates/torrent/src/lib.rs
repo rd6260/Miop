@@ -100,19 +100,19 @@ impl Link {
 const TORRENT_FILE_LIMIT: u64 = 16 << 20;
 
 fn torrent_file(url: &str) -> Result<Vec<u8>> {
-    use mio_http::tunnel::{self, Via};
-    let timeouts = mio_http::Timeouts::new(10, 10, 30);
-    let gate = Arc::new(mio_http::guard::Public);
+    use miop_http::tunnel::{self, Via};
+    let timeouts = miop_http::Timeouts::new(10, 10, 30);
+    let gate = Arc::new(miop_http::guard::Public);
     let agent = match tunnel::via() {
         Via::Blocked => return Err(anyhow!("VPN not connected")),
         Via::Tunnel(iface) => tunnel::guarded_agent(timeouts, iface, gate),
-        Via::Direct => mio_http::guard::agent(timeouts, gate),
+        Via::Direct => miop_http::guard::agent(timeouts, gate),
     };
     let mut response = agent
         .get(url)
         .call()
         .with_context(|| format!("cannot fetch {url}"))?;
-    mio_http::read_body(&mut response, TORRENT_FILE_LIMIT)
+    miop_http::read_body(&mut response, TORRENT_FILE_LIMIT)
         .with_context(|| format!("cannot read {url}"))
 }
 

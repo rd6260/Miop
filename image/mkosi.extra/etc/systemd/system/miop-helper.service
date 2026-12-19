@@ -1,0 +1,16 @@
+[Unit]
+Description=Miop system helper
+ConditionKernelCommandLine=miop.mode=player
+After=miop-data.service systemd-udev-settle.service
+Before=miop-player.service
+
+[Service]
+ExecStart=/usr/bin/miop --helper
+Restart=always
+RestartSec=1
+KillMode=process
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

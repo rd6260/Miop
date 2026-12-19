@@ -222,7 +222,7 @@ pub fn parse(msg: &[u8], id: u16, name: &str) -> io::Result<Reply> {
 }
 
 fn ids() -> io::Result<[u16; 2]> {
-    let b = mio_util::random::random_bytes(2).map_err(io::Error::other)?;
+    let b = miop_util::random::random_bytes(2).map_err(io::Error::other)?;
     let id = u16::from_be_bytes([b[0], b[1]]);
     Ok([id, id ^ 1])
 }

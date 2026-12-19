@@ -180,7 +180,7 @@ fn fill_last_aired(http: &mut Http, shows: &mut [Show], now: i64) {
     let data = match http.anilist(&query, Value::Object(variables)) {
         Ok(data) => data,
         Err(e) => {
-            eprintln!("mio: no last airing for {} shows: {e:#}", delayed.len());
+            eprintln!("miop: no last airing for {} shows: {e:#}", delayed.len());
             return;
         }
     };
@@ -535,7 +535,7 @@ mod tests {
             .collect()
     }
 
-    fn mtbb_library() -> Vec<mio_core::library::Series> {
+    fn mtbb_library() -> Vec<miop_core::library::Series> {
         let second = "Monogatari Series Second Season";
         let folders = [
             ("01 - Bakemonogatari", "Bakemonogatari", 1..=15, ""),
@@ -565,7 +565,7 @@ mod tests {
             ),
         ];
         let files = folders.into_iter().flat_map(|(folder, title, numbers, version)| {
-            numbers.map(move |n| mio_core::media::FileEntry {
+            numbers.map(move |n| miop_core::media::FileEntry {
                 path: format!(
                     "D:/[MTBB] Monogatari Series (BD 1080p)/{folder}/[MTBB] {title} - {n:02}{version} [1AA860BA].mkv"
                 )
@@ -574,7 +574,7 @@ mod tests {
                 modified: 0,
             })
         });
-        mio_core::library::build_library(files).series
+        miop_core::library::build_library(files).series
     }
 
     fn picked(fixture: &Value, query: &crate::matching::Query) -> Option<Candidate> {

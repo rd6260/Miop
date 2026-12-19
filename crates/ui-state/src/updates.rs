@@ -1,11 +1,11 @@
 use std::time::{Duration, Instant};
 
-use mio_update::feed::{Channel, Release, is_dev, is_newer, release_summary};
+use miop_update::feed::{Channel, Release, is_dev, is_newer, release_summary};
 use serde_json::json;
 
 pub const STAGE_SETTING: &str = "update_stage";
 pub const PREVIOUS_SETTING: &str = "update_previous";
-pub use mio_update::feed::NOTE_LINES;
+pub use miop_update::feed::NOTE_LINES;
 pub const CHECK_LIMIT: Duration = Duration::from_secs(45);
 pub const NO_ANSWER: &str = "The update server did not answer";
 
@@ -31,7 +31,7 @@ impl Phase {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stage {
     pub release: Release,
-    pub manifest: Option<mio_update::Manifest>,
+    pub manifest: Option<miop_update::Manifest>,
     pub done: u64,
     pub total: u64,
     pub ready: bool,
@@ -315,7 +315,7 @@ pub fn progress_text(done: u64, total: u64, bytes_per_second: f64) -> String {
     let left = total.saturating_sub(done) as f64 / bytes_per_second;
     crate::fmt::dots([
         amount,
-        mio_util::fmt::human_rate(bytes_per_second as u64),
+        miop_util::fmt::human_rate(bytes_per_second as u64),
         seconds_left(left),
     ])
 }
@@ -472,10 +472,10 @@ pub struct CardInput<'a> {
     pub ventoy: bool,
 }
 
-/// What to do with a release when Mio was started from Ventoy: the stick cannot update itself.
+/// What to do with a release when Miop was started from Ventoy: the stick cannot update itself.
 pub fn ventoy_steps(version: &str) -> String {
     format!(
-        "Download mio-{version}.img.xz, unpack it and replace the Mio image on your Ventoy stick"
+        "Download miop-{version}.img.xz, unpack it and replace the Miop image on your Ventoy stick"
     )
 }
 
@@ -494,7 +494,7 @@ pub fn card(input: &CardInput) -> Card {
         Card {
             look: CardLook::New,
             icon: "download",
-            title: format!("Mio {}", release.version),
+            title: format!("Miop {}", release.version),
             sub: crate::fmt::dots([size_text(release.size), released_text(&release.published)]),
             headline: summary.headline,
             intro: summary.intro,
@@ -580,7 +580,7 @@ pub fn card(input: &CardInput) -> Card {
         (_, release) => Card {
             look: CardLook::Ok,
             icon: "circle-check",
-            title: "Mio is up to date".into(),
+            title: "Miop is up to date".into(),
             sub: crate::fmt::dots([
                 input.running.to_owned(),
                 release
@@ -612,7 +612,7 @@ impl Card {
 
 #[cfg(test)]
 mod tests {
-    use mio_update::feed::DEV_VERSION;
+    use miop_update::feed::DEV_VERSION;
 
     use super::*;
 
@@ -681,7 +681,7 @@ mod tests {
         r.notes
             .insert_str(0, "# Movie night\nGrab some popcorn.\n\n");
         let ready = card(&input(&Phase::Ready, Some(&r)));
-        assert_eq!(ready.title, "Mio 0.5.0");
+        assert_eq!(ready.title, "Miop 0.5.0");
         assert_eq!(ready.headline, "Movie night");
         assert_eq!(ready.intro, "Grab some popcorn.");
         assert_eq!(ready.bullets, ["Speed menu", "SFTP shares", "Gamepad"]);
@@ -691,7 +691,7 @@ mod tests {
     fn the_card_follows_the_download() {
         let r = release();
         let found = card(&input(&Phase::Found, Some(&r)));
-        assert_eq!(found.title, "Mio 0.5.0");
+        assert_eq!(found.title, "Miop 0.5.0");
         assert!(found.headline.is_empty());
         assert_eq!(found.sub, "412 MB, released 12 Nov 2026");
         assert_eq!(found.bullets, ["Speed menu", "SFTP shares", "Gamepad"]);
@@ -717,7 +717,7 @@ mod tests {
         let mut r = release();
         r.version = "0.4.2".into();
         let current = card(&input(&Phase::UpToDate, Some(&r)));
-        assert_eq!(current.title, "Mio is up to date");
+        assert_eq!(current.title, "Miop is up to date");
         assert_eq!(current.sub, "0.4.2, released 12 Nov 2026");
         assert_eq!(current.main, "What's new");
         let failed = card(&input(&Phase::Failed("No connection".into()), None));
@@ -738,12 +738,12 @@ mod tests {
             ventoy: true,
             ..input(&Phase::Found, Some(&r))
         });
-        assert_eq!(found.title, "Mio 0.5.0");
-        assert_eq!(found.main, "", "nothing to download from inside Mio");
+        assert_eq!(found.title, "Miop 0.5.0");
+        assert_eq!(found.main, "", "nothing to download from inside Miop");
         assert_eq!(found.buttons(), [Button::Notes]);
         assert_eq!(
             found.status,
-            "Download mio-0.5.0.img.xz, unpack it and replace the Mio image on your Ventoy stick"
+            "Download miop-0.5.0.img.xz, unpack it and replace the Miop image on your Ventoy stick"
         );
         let mut current = release();
         current.version = "0.4.2".into();
@@ -752,7 +752,7 @@ mod tests {
             ventoy: true,
             ..input(&Phase::UpToDate, Some(&current))
         });
-        assert_eq!(up_to_date.title, "Mio is up to date");
+        assert_eq!(up_to_date.title, "Miop is up to date");
     }
 
     fn release_of(version: &str) -> Release {
@@ -917,7 +917,7 @@ mod tests {
 
     #[test]
     fn a_stage_survives_a_restart_through_the_store() {
-        let manifest: mio_update::Manifest = serde_json::from_str(
+        let manifest: miop_update::Manifest = serde_json::from_str(
             r#"{"version":"0.5.0","kernel":"0123456789abcdef","root":{"size":9,"sha256":"aa"},"vmlinuz":{"size":1,"sha256":"bb"},"initrd":{"size":2,"sha256":"cc"}}"#,
         )
         .unwrap();

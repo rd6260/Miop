@@ -39,7 +39,7 @@ struct AniZipEpisode {
 }
 
 fn anizip_url(id: i64) -> String {
-    let base = std::env::var("MIO_ANIZIP_URL").unwrap_or_else(|_| ANIZIP.into());
+    let base = std::env::var("MIOP_ANIZIP_URL").unwrap_or_else(|_| ANIZIP.into());
     if id < 0 {
         format!("{base}?mal_id={}", -id)
     } else {
@@ -108,12 +108,12 @@ pub fn episodes(http: &mut Http, id: i64, count: Option<u32>) -> Result<Episodes
     {
         match kitsu_episodes(http, kitsu, first, last) {
             Ok(episodes) => found.kitsu = episodes,
-            Err(e) => eprintln!("mio: no Kitsu episodes for Kitsu {kitsu}: {e:#}"),
+            Err(e) => eprintln!("miop: no Kitsu episodes for Kitsu {kitsu}: {e:#}"),
         }
     }
     if mismatched {
         eprintln!(
-            "mio: ani.zip maps AniList {id} to TVDB episodes out of order, using Kitsu stills"
+            "miop: ani.zip maps AniList {id} to TVDB episodes out of order, using Kitsu stills"
         );
         take_kitsu_images(&mut found.list, &found.kitsu);
     }
@@ -189,7 +189,7 @@ fn kitsu_episodes(
     first: u32,
     last: Option<u32>,
 ) -> Result<BTreeMap<u32, EpisodeInfo>> {
-    let base = std::env::var("MIO_KITSU_URL").unwrap_or_else(|_| KITSU.into());
+    let base = std::env::var("MIOP_KITSU_URL").unwrap_or_else(|_| KITSU.into());
     let mut episodes = BTreeMap::new();
     let mut offset = first.saturating_sub(1) / KITSU_PAGE * KITSU_PAGE;
     for _ in 0..KITSU_PAGES {

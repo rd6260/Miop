@@ -29,7 +29,7 @@ pub fn logs_since(
 }
 
 pub fn filter_follow(line: &str, errors: bool, grep: Option<&str>) -> bool {
-    (!errors || mio_dev::log_level(line).is_some())
+    (!errors || miop_dev::log_level(line).is_some())
         && grep.is_none_or(|g| line.to_lowercase().contains(&g.to_lowercase()))
 }
 
@@ -222,7 +222,7 @@ pub fn idle(ctx: &Ctx, opts: &[&str]) -> Result<(), String> {
             .as_array()
             .into_iter()
             .flatten()
-            .find(|p| p["name"] == "mio")
+            .find(|p| p["name"] == "miop")
         {
             cpu = cpu.max(p["cpu_percent"].as_f64().unwrap_or(0.0));
             wakeups = wakeups.max(p["wakeups_per_s"].as_f64().unwrap_or(0.0));
@@ -352,8 +352,8 @@ mod tests {
 
     #[test]
     fn follows_only_what_is_asked_for() {
-        assert!(filter_follow("mio: cannot open x", true, None));
-        assert!(!filter_follow("mio: press at 1,2", true, None));
-        assert!(filter_follow("mio: press at 1,2", false, Some("PRESS")));
+        assert!(filter_follow("miop: cannot open x", true, None));
+        assert!(!filter_follow("miop: press at 1,2", true, None));
+        assert!(filter_follow("miop: press at 1,2", false, Some("PRESS")));
     }
 }

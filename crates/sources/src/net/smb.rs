@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn mounting_reaches_the_server_first_and_maps_errors() {
-        let dir = Path::new("/run/mio/net/n1");
+        let dir = Path::new("/run/miop/net/n1");
         let kernel = FakeKernel::reaching("10.0.0.2").errno(2);
         let s = share(Protocol::Smb, "u", "p", "Nope");
         assert_eq!(mount(&&kernel, &s, dir), Err(Failure::FolderNotFound));

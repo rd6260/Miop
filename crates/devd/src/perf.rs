@@ -6,7 +6,14 @@ use serde_json::{Value, json};
 
 const TICKS_PER_S: f64 = 100.0;
 const PAGE: u64 = 4096;
-const WATCH: [&str; 6] = ["mio", "cage", "mio-devd", "pipewire", "wireplumber", "iwd"];
+const WATCH: [&str; 6] = [
+    "miop",
+    "cage",
+    "miop-devd",
+    "pipewire",
+    "wireplumber",
+    "iwd",
+];
 
 #[derive(Debug, Clone)]
 struct Process {
@@ -160,7 +167,7 @@ pub fn report(before: &Sample, after: &Sample, window: f64) -> Value {
 mod tests {
     use super::*;
 
-    fn write(dir: &Path, cpu: &str, mio_ticks: u64) {
+    fn write(dir: &Path, cpu: &str, miop_ticks: u64) {
         fs::write(dir.join("stat"), format!("cpu  {cpu}\ncpu0 1 2 3 4\n")).unwrap();
         fs::write(
             dir.join("meminfo"),
@@ -168,7 +175,11 @@ mod tests {
         )
         .unwrap();
         fs::write(dir.join("loadavg"), "0.50 0.25 0.10 1/100 42\n").unwrap();
-        for (pid, name, ticks) in [(10, "mio", mio_ticks), (11, "bash (x)", 5), (12, "idle", 1)] {
+        for (pid, name, ticks) in [
+            (10, "miop", miop_ticks),
+            (11, "bash (x)", 5),
+            (12, "idle", 1),
+        ] {
             let p = dir.join(pid.to_string());
             fs::create_dir_all(&p).unwrap();
             fs::write(
@@ -195,7 +206,7 @@ mod tests {
         assert_eq!(r["load"][0], 0.5);
         let procs = r["processes"].as_array().unwrap();
         assert_eq!(procs.len(), 1);
-        assert_eq!(procs[0]["name"], "mio");
+        assert_eq!(procs[0]["name"], "miop");
         assert_eq!(procs[0]["cpu_percent"], 30.0);
         assert_eq!(procs[0]["rss_mib"], 1.0);
     }

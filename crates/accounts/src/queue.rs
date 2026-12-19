@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use anyhow::Result;
-use mio_store::Store;
+use miop_store::Store;
 use serde::{Deserialize, Serialize};
 
 use crate::account::Provider;
@@ -149,7 +149,7 @@ impl Queue {
             return Vec::new();
         };
         let backoff = |n| {
-            mio_util::backoff::delay(Duration::from_secs(30), Duration::from_secs(3600), n)
+            miop_util::backoff::delay(Duration::from_secs(30), Duration::from_secs(3600), n)
                 .as_secs()
         };
         match outcome {
@@ -317,7 +317,7 @@ mod tests {
     use super::*;
     use crate::account::sample;
     use crate::mock::Mock;
-    use mio_store::MemoryStore;
+    use miop_store::MemoryStore;
 
     fn job(kind: Kind) -> Job {
         Job {

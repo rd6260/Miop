@@ -24,7 +24,7 @@ pub fn watch_battery(on_change: impl Fn() + Send + 'static) -> std::io::Result<(
     {
         let socket = crate::netlink::Socket::open(libc::NETLINK_KOBJECT_UEVENT, 1)?;
         std::thread::Builder::new()
-            .name("mio-battery".into())
+            .name("miop-battery".into())
             .spawn(move || {
                 let mut buf = vec![0u8; 8192];
                 while let Ok(event) = socket.recv_event(&mut buf) {
@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn reads_the_battery_and_skips_the_charger() {
-        let root = std::env::temp_dir().join(format!("mio-bat-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("miop-bat-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         supply(&root, "AC", &[("type", "Mains"), ("capacity", "1\n")]);
         assert_eq!(battery_in(&root), None);

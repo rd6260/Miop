@@ -1,12 +1,12 @@
 use std::time::Duration;
 
-use mio_anilist::ArtKind;
-use mio_core::batch::Wanted;
-use mio_extensions::{
+use miop_anilist::ArtKind;
+use miop_core::batch::Wanted;
+use miop_extensions::{
     Prefs, Release, SEED_FLOOR, SearchOutcome, SearchRequest, Status, build_query, is_batch,
     pick_release,
 };
-use mio_torrent::Link;
+use miop_torrent::Link;
 use slint::{ComponentHandle, ModelRc, SharedString, TimerMode, VecModel};
 
 use super::torrents::Target;
@@ -16,7 +16,7 @@ use crate::overlays::{Kind, Toast};
 use crate::screen::{Action, Screen};
 use crate::series::Row;
 use crate::{Overlay, OverlayKind, PickerSourceData, ReleaseData};
-use mio_util::fmt::human_size;
+use miop_util::fmt::human_size;
 
 use crate::find::{
     DECODED, Scope, age_label, batch_misses, batch_range, count_label, decode_key, layout_rows,
@@ -152,7 +152,7 @@ impl App {
         let after = state
             .states
             .iter()
-            .rposition(|s| *s == mio_core::resume::ResumeState::Watched)
+            .rposition(|s| *s == miop_core::resume::ResumeState::Watched)
             .map_or(0, |last| last + 1);
         let missing = |row: &Row| match row {
             Row::Remote { show, episode } => Some((*show, *episode)),
@@ -184,7 +184,7 @@ impl App {
     pub(super) fn release_warn(&self, release: &Release) -> bool {
         release.hard_to_decode
             && decode_key(release).is_none_or(|key| {
-                may_stutter(mio_player::hwdec::answer(key), self.decode_known(key))
+                may_stutter(miop_player::hwdec::answer(key), self.decode_known(key))
             })
     }
 
@@ -537,7 +537,7 @@ impl App {
             find.selected = 0;
         }
         if let Err(e) = self.store.set_setting(Scope::SETTING, scope.id()) {
-            eprintln!("mio: cannot save the picker tab: {e:#}");
+            eprintln!("miop: cannot save the picker tab: {e:#}");
         }
         self.find_relayout();
     }
@@ -583,7 +583,7 @@ impl App {
             .store
             .set_setting(&Self::auto_key(show), if on { "1" } else { "0" })
         {
-            eprintln!("mio: cannot save the auto-pick choice: {e:#}");
+            eprintln!("miop: cannot save the auto-pick choice: {e:#}");
         }
         self.sync_find();
     }
@@ -706,7 +706,7 @@ impl App {
             return;
         };
         let state = self.find_state();
-        let now = mio_util::time::unix_now();
+        let now = miop_util::time::unix_now();
         let names = |r: &Release| {
             r.sources
                 .first()
@@ -767,7 +767,7 @@ impl App {
         };
         let extensions = crate::fmt::count(n, "extension");
         let unreachable = (state == 1 && find.outcome.unreachable.is_some()).then(|| {
-            if self.vpn_split() == mio_vpn::Route::Direct {
+            if self.vpn_split() == miop_vpn::Route::Direct {
                 ("No site reached", "Couldn't reach any site", "")
             } else {
                 (
@@ -928,7 +928,7 @@ pub(super) fn wire(ui: &crate::AppWindow) {
 
 #[cfg(test)]
 mod tests {
-    use mio_extensions::choose;
+    use miop_extensions::choose;
 
     use super::*;
     use crate::find::{chip_fits, parse_date};
@@ -943,7 +943,7 @@ mod tests {
             downloads: 0,
             size: 1 << 30,
             date: String::new(),
-            accuracy: mio_extensions::Accuracy::High,
+            accuracy: miop_extensions::Accuracy::High,
             kind: None,
             sources: Vec::new(),
             group: Some(group.into()),

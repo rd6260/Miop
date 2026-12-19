@@ -4,8 +4,8 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use mio_dev::http::{respond_error, respond_json};
-use mio_helper::tree::{Dir, exchange, open_file};
+use miop_dev::http::{respond_error, respond_json};
+use miop_helper::tree::{Dir, exchange, open_file};
 use serde_json::{Value, json};
 
 use crate::{Daemon, Tls};
@@ -102,8 +102,8 @@ struct Staging {
 impl Staging {
     fn create(root: &Dir) -> io::Result<Self> {
         let path = root.path().join(format!(
-            ".mio-snapshot-{}",
-            mio_util::random::random_hex(16).map_err(io::Error::other)?
+            ".miop-snapshot-{}",
+            miop_util::random::random_hex(16).map_err(io::Error::other)?
         ));
         make_dir(&path)?;
         Ok(Self {
@@ -132,7 +132,7 @@ struct Profile {
 
 impl Profile {
     fn open(stick: &Path, dir: &Path, snapshots: &Path, generation: u64) -> io::Result<Self> {
-        let root = stick.join("mio");
+        let root = stick.join("miop");
         let machines = root.join("machines");
         let Some(name) = dir.strip_prefix(&machines).ok().and_then(|part| {
             match part.components().collect::<Vec<_>>().as_slice() {
@@ -146,7 +146,7 @@ impl Profile {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
         let mount = Dir::open(stick)?;
-        let data = Dir::open(&mount.path().join("mio"))?;
+        let data = Dir::open(&mount.path().join("miop"))?;
         let machines = Dir::open(&data.path().join("machines"))?;
         Dir::open(&machines.path().join(&name))?;
         Ok(Self {
@@ -200,7 +200,7 @@ impl Daemon {
         .map_err(|_| {
             (
                 409,
-                "the profile is outside the permitted Mio data directories or unavailable".into(),
+                "the profile is outside the permitted Miop data directories or unavailable".into(),
             )
         })
     }
@@ -460,7 +460,7 @@ mod tests {
     fn profile_requires_the_active_stick_and_real_subdirectories() {
         let temp = tempfile::tempdir().unwrap();
         let stick = temp.path().join("stick");
-        let data = stick.join("mio");
+        let data = stick.join("miop");
         let outside = temp.path().join("outside");
         fs::create_dir_all(&data).unwrap();
         fs::create_dir_all(outside.join("machine")).unwrap();

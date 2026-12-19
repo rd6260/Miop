@@ -11,15 +11,15 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use mio_util::backoff::Backoff;
+use miop_util::backoff::Backoff;
 
 use anyhow::{Context, Result};
-use mio_dev::http::{Request, respond, respond_error, respond_json, stream_head};
-use mio_dev::pin::{fingerprint, server_config};
-use mio_dev::wire::{Pairing, ToApp, ToDevd, line};
-use mio_dev::{from_hex, pair_code, pair_proof, to_hex, token_hash};
-use mio_store::devmode::DevStore;
-use mio_util::random::random_hex;
+use miop_dev::http::{Request, respond, respond_error, respond_json, stream_head};
+use miop_dev::pin::{fingerprint, server_config};
+use miop_dev::wire::{Pairing, ToApp, ToDevd, line};
+use miop_dev::{from_hex, pair_code, pair_proof, to_hex, token_hash};
+use miop_store::devmode::DevStore;
+use miop_util::random::random_hex;
 use rustls::{ServerConfig, ServerConnection, StreamOwned};
 use serde::Deserialize;
 
@@ -78,13 +78,13 @@ fn strings(parts: &[&str]) -> Vec<String> {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            addr: SocketAddr::from(([0, 0, 0, 0], mio_dev::PORT)),
-            socket: PathBuf::from(mio_dev::SOCKET),
-            dump: strings(&["/usr/local/bin/mio-logs", "-"]),
+            addr: SocketAddr::from(([0, 0, 0, 0], miop_dev::PORT)),
+            socket: PathBuf::from(miop_dev::SOCKET),
+            dump: strings(&["/usr/local/bin/miop-logs", "-"]),
             follow: vec![
                 (
                     "app".into(),
-                    strings(&["tail", "-n", "200", "-F", "/run/mio/player.log"]),
+                    strings(&["tail", "-n", "200", "-F", "/run/miop/player.log"]),
                 ),
                 (
                     "journal".into(),
@@ -102,33 +102,33 @@ impl Default for Config {
             ask_for: Duration::from_secs(60),
             query_for: Duration::from_secs(3),
             shot: strings(&["grim"]),
-            runtime_dirs: mio_util::session::owner()
+            runtime_dirs: miop_util::session::owner()
                 .map(|(uid, _)| PathBuf::from(format!("/run/user/{uid}")))
                 .into_iter()
                 .chain([PathBuf::from("/run/user/0")])
                 .collect(),
             proc_dir: PathBuf::from("/proc"),
             drm_dir: PathBuf::from("/sys/class/drm"),
-            restart: strings(&["pkill", "-TERM", "-x", "mio|mio-crashed"]),
+            restart: strings(&["pkill", "-TERM", "-x", "miop|miop-crashed"]),
             power: strings(&["systemctl"]),
-            app_bin: PathBuf::from("/usr/bin/mio"),
-            app_log: PathBuf::from("/run/mio/player.log"),
-            dev_dir: PathBuf::from("/run/mio/dev"),
+            app_bin: PathBuf::from("/usr/bin/miop"),
+            app_log: PathBuf::from("/run/miop/player.log"),
+            dev_dir: PathBuf::from("/run/miop/dev"),
             swap_wait: Duration::from_secs(25),
-            stop_app: strings(&["systemctl", "stop", "mio-player"]),
-            start_app: strings(&["systemctl", "start", "mio-player"]),
+            stop_app: strings(&["systemctl", "stop", "miop-player"]),
+            start_app: strings(&["systemctl", "start", "miop-player"]),
             start_wait: Duration::from_secs(60),
             journal: strings(&["journalctl", "--no-pager", "-q", "-o", "short-monotonic"]),
             crash_settle: Duration::from_secs(3),
             events_every: events::EVERY,
             fault_shell: strings(&["sh", "-c"]),
-            stick_dir: PathBuf::from("/run/mio/stick"),
-            devd_bin: PathBuf::from("/usr/bin/mio-devd"),
-            restart_devd: strings(&["systemctl", "restart", "mio-devd"]),
+            stick_dir: PathBuf::from("/run/miop/stick"),
+            devd_bin: PathBuf::from("/usr/bin/miop-devd"),
+            restart_devd: strings(&["systemctl", "restart", "miop-devd"]),
             trusted: vec![0],
-            code_file: PathBuf::from(mio_store::devmode::CODE),
-            pin_file: PathBuf::from(mio_store::devmode::PIN),
-            store: Some(PathBuf::from(mio_store::devmode::STICK)),
+            code_file: PathBuf::from(miop_store::devmode::CODE),
+            pin_file: PathBuf::from(miop_store::devmode::PIN),
+            store: Some(PathBuf::from(miop_store::devmode::STICK)),
         }
     }
 }
@@ -206,7 +206,7 @@ impl Drop for Slot {
 }
 
 pub(crate) fn now_secs() -> u64 {
-    mio_util::time::unix_now().max(0) as u64
+    miop_util::time::unix_now().max(0) as u64
 }
 
 fn load_tls(cert: &str, key: &str) -> Result<(Arc<ServerConfig>, String)> {
@@ -217,7 +217,7 @@ fn load_tls(cert: &str, key: &str) -> Result<(Arc<ServerConfig>, String)> {
 }
 
 fn generate_cert() -> Result<(String, String)> {
-    let c = rcgen::generate_simple_self_signed(vec!["mio.local".into()])?;
+    let c = rcgen::generate_simple_self_signed(vec!["miop.local".into()])?;
     Ok((to_hex(c.cert.der()), to_hex(&c.signing_key.serialize_der())))
 }
 
@@ -237,7 +237,7 @@ impl Daemon {
         let _ = fs::remove_file(&config.socket);
         let unix = UnixListener::bind(&config.socket)
             .with_context(|| format!("cannot listen on {}", config.socket.display()))?;
-        let session = mio_util::session::owner().filter(|_| unsafe { libc::geteuid() } == 0);
+        let session = miop_util::session::owner().filter(|_| unsafe { libc::geteuid() } == 0);
         if let Some((_, gid)) = session {
             std::os::unix::fs::chown(&config.socket, None, Some(gid))?;
         }
@@ -263,7 +263,7 @@ impl Daemon {
             let live = Arc::new(AtomicUsize::new(0));
             for stream in unix.incoming().flatten() {
                 if session.is_some_and(|(uid, _)| {
-                    !mio_helper::peer_uid(&stream)
+                    !miop_helper::peer_uid(&stream)
                         .is_some_and(|peer| peer == uid || d.config.trusted.contains(&peer))
                 }) {
                     continue;
@@ -373,10 +373,10 @@ impl Daemon {
         };
         let _ = writer.set_write_timeout(Some(std::time::Duration::from_secs(2)));
         let trusted =
-            mio_helper::peer_uid(&stream).is_some_and(|uid| self.config.trusted.contains(&uid));
+            miop_helper::peer_uid(&stream).is_some_and(|uid| self.config.trusted.contains(&uid));
         let mut reader = BufReader::new(stream);
         let Ok(Some(first)) =
-            mio_helper::read_frame(&mut reader, MAX_APP_HELLO, APP_FRAME_TIME, false)
+            miop_helper::read_frame(&mut reader, MAX_APP_HELLO, APP_FRAME_TIME, false)
         else {
             return;
         };
@@ -400,7 +400,7 @@ impl Daemon {
             id
         };
         while let Ok(Some(frame)) =
-            mio_helper::read_frame(&mut reader, MAX_APP_FRAME, APP_FRAME_TIME, true)
+            miop_helper::read_frame(&mut reader, MAX_APP_FRAME, APP_FRAME_TIME, true)
         {
             let _messages = self.app_messages.lock().unwrap();
             if self.app_generation() != id {
@@ -536,7 +536,7 @@ impl Daemon {
         let Some(pairing) = self.authorized(req) else {
             return respond_error(r.get_mut(), 401, "this PC is not paired with this machine");
         };
-        let since_last = self.track_command(req.header("x-mio-command").unwrap_or(""));
+        let since_last = self.track_command(req.header("x-miop-command").unwrap_or(""));
         let w = r.get_mut();
         match (req.method.as_str(), req.path.as_str()) {
             ("GET", "/ping") => {
@@ -599,7 +599,7 @@ impl Daemon {
         if !(32..=128).contains(&body.nonce.len()) || from_hex(&body.nonce).is_none() {
             return respond_error(w, 400, "the nonce must be 32 to 128 hex digits");
         }
-        let Some(code) = mio_store::devmode::read_root_file(&self.config.code_file)
+        let Some(code) = miop_store::devmode::read_root_file(&self.config.code_file)
             .map(|c| String::from_utf8_lossy(&c).trim().to_owned())
             .filter(|c| !c.is_empty())
         else {
@@ -1036,8 +1036,8 @@ impl Daemon {
         if pin.len() != 64 || !pin.bytes().all(|b| b.is_ascii_hexdigit()) {
             return respond_error(w, 400, "no manifest_sha256: update cargo x on the PC");
         }
-        let until = now_secs() + mio_store::devmode::PIN_FOR_SECS;
-        if let Err(e) = mio_store::devmode::write_root_file(
+        let until = now_secs() + miop_store::devmode::PIN_FOR_SECS;
+        if let Err(e) = miop_store::devmode::write_root_file(
             &self.config.pin_file,
             format!("{until} {pin}").as_bytes(),
         ) {

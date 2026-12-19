@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use mio_system::pad::{Family, PadButton};
+use miop_system::pad::{Family, PadButton};
 
 pub const WIDTH: f32 = 840.0;
 pub const HEIGHT: f32 = 430.0;

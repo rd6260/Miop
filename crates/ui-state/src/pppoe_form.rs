@@ -1,4 +1,4 @@
-use mio_system::pppoe::{self, Config};
+use miop_system::pppoe::{self, Config};
 
 use crate::input::{Input, Key};
 

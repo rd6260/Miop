@@ -91,7 +91,7 @@ function quickSettingsBt() {
       ${tile("coffee", "Keep awake", "Off", false, true)}</div>
     <div class="col" style="margin-top:12px">${slider("sun", 70, "70%")}${slider("headphones", 40, `<span class="ell">Moondrop Space Travel</span>${ic("chevron-right", "i16")}`)}</div>
     <div class="row gap12" style="margin-top:10px;padding:14px 16px;border-radius:16px;background:var(--surface-2)">
-      <span style="color:var(--ok)">${ic("usb", "i20")}</span><div class="grow"><div style="font-weight:700;font-size:16px">Mio stick</div><div class="dim" style="font-size:14px">Saving</div></div>
+      <span style="color:var(--ok)">${ic("usb", "i20")}</span><div class="grow"><div style="font-weight:700;font-size:16px">Miop stick</div><div class="dim" style="font-size:14px">Saving</div></div>
       <div class="btn sm">${ic("log-out", "i20")}Eject</div></div>
     <div class="row gap10" style="margin-top:14px;gap:10px">
       <div class="btn sm grow">${ic("moon", "i20")}Sleep</div><div class="btn sm grow">${ic("rotate-ccw", "i20")}Restart</div><div class="btn sm grow danger">${ic("power", "i20")}Power off</div></div>

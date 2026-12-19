@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub fn boot_partition() -> Option<PathBuf> {
-    boot_partition_in(Path::new("/run/mio/root"), Path::new("/sys/class/block"))
+    boot_partition_in(Path::new("/run/miop/root"), Path::new("/sys/class/block"))
 }
 
 fn boot_partition_in(record: &Path, sys: &Path) -> Option<PathBuf> {
@@ -44,7 +44,7 @@ mod tests {
 
     #[test]
     fn boot_partition_needs_the_same_disk_sequence() {
-        let dir = std::env::temp_dir().join(format!("mio-boot-part-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-boot-part-{}", std::process::id()));
         let sys = dir.join("sys");
         fs::create_dir_all(sys.join("sdb2")).unwrap();
         fs::write(

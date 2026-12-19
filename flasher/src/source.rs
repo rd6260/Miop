@@ -3,7 +3,7 @@ use std::io::{self, BufReader, Cursor, Read};
 use std::path::{Path, PathBuf};
 
 use lzma_rust2::XzReader;
-use mio_flash::gpt::{self, SECTOR, Table};
+use miop_flash::gpt::{self, SECTOR, Table};
 
 use crate::github::{self, Asset, Release};
 use crate::trust::{self, Trust};
@@ -47,7 +47,7 @@ impl Image {
     pub fn from_release(release: &Release) -> Self {
         Self {
             origin: Origin::Release(release.image.clone()),
-            title: format!("Mio {}", release.version),
+            title: format!("Miop {}", release.version),
             bytes: release.image.size,
             xz: true,
             trust: release_trust(release, github::small).unwrap_or_else(|e| {
@@ -129,7 +129,7 @@ mod tests {
 
     fn release() -> Release {
         github::parse(r#"[{"tag_name":"v1", "published_at":"2026-11-22T12:00:00Z", "assets":[
-          {"name":"mio.img.xz","size":30,"url":"https://api/1","browser_download_url":"https://dl/1"},
+          {"name":"miop.img.xz","size":30,"url":"https://api/1","browser_download_url":"https://dl/1"},
           {"name":"SHA256SUMS","size":20,"url":"https://api/2","browser_download_url":"https://dl/2"},
           {"name":"SHA256SUMS.sig","size":64,"url":"https://api/3","browser_download_url":"https://dl/3"}
         ]}]"#).remove(0)

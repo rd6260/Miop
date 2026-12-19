@@ -423,7 +423,7 @@ impl SettingsState {
             pad_right: false,
             has_backlight,
             stick_attached,
-            has_ethernet: mio_system::wired_present(),
+            has_ethernet: miop_system::wired_present(),
             pads_scan: PadScan::NoAdapter,
             licences: false,
             want: None,
@@ -854,7 +854,7 @@ impl SettingsState {
                 icon: "code",
                 title: "Developer mode".into(),
                 sub: if view.developer {
-                    "mio.local:7878".into()
+                    "miop.local:7878".into()
                 } else if view.developer_pending {
                     "On after restart".into()
                 } else {
@@ -1060,7 +1060,7 @@ impl SettingsState {
             },
             Item::StickSpace => PageRow {
                 icon: "usb",
-                title: "Mio stick".into(),
+                title: "Miop stick".into(),
                 value: view
                     .system
                     .stick
@@ -1140,10 +1140,10 @@ impl SettingsState {
                     }
                 }
             }
-            Item::Version => row.value("info", "Mio", view.updates.running.clone()),
+            Item::Version => row.value("info", "Miop", view.updates.running.clone()),
             Item::UpdateVersion => PageRow {
                 icon: "info",
-                title: "Mio version".into(),
+                title: "Miop version".into(),
                 sub: view.updates.checked.clone(),
                 value: view.updates.running.clone(),
                 button: if view.updates.updatable || view.updates.ventoy {
@@ -1250,7 +1250,7 @@ impl SettingsState {
             Item::TorrentHistory => row.link(
                 "history",
                 "Torrent history",
-                format!("Last {} shows", mio_store::torrent_history::MAX_SHOWS),
+                format!("Last {} shows", miop_store::torrent_history::MAX_SHOWS),
             ),
             Item::TorrentClear => PageRow {
                 icon: "trash-2",

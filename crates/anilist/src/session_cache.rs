@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use anyhow::Result;
-use mio_store::{Store, WatchRecord};
+use miop_store::{Store, WatchRecord};
 
 pub(crate) struct SessionCache {
     store: Arc<dyn Store>,
@@ -34,7 +34,7 @@ impl Store for SessionCache {
         self.store.is_persistent()
     }
 
-    fn watch(&self, key: &mio_core::media::MediaKey) -> Result<Option<WatchRecord>> {
+    fn watch(&self, key: &miop_core::media::MediaKey) -> Result<Option<WatchRecord>> {
         self.store.watch(key)
     }
 
@@ -46,7 +46,7 @@ impl Store for SessionCache {
         self.store.history(limit)
     }
 
-    fn forget_watch(&self, key: &mio_core::media::MediaKey) -> Result<()> {
+    fn forget_watch(&self, key: &miop_core::media::MediaKey) -> Result<()> {
         self.store.forget_watch(key)
     }
 

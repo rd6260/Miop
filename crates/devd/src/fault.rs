@@ -3,7 +3,7 @@ use std::io;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use mio_dev::http::{Request, respond_error, respond_json};
+use miop_dev::http::{Request, respond_error, respond_json};
 use serde_json::{Value, json};
 
 use crate::{Daemon, Tls};
@@ -24,26 +24,26 @@ fn net_off(port: u16) -> (String, String) {
     (
         format!(
             "nft -f - <<'EOF'\n\
-             table inet mio_fault {{\n\
+             table inet miop_fault {{\n\
              chain input {{ type filter hook input priority -10; policy drop; iif lo accept; tcp dport {port} accept; udp dport {{ 67, 68, 5353 }} accept; }}\n\
              chain output {{ type filter hook output priority -10; policy drop; oif lo accept; tcp sport {port} accept; udp dport {{ 67, 68, 5353 }} accept; udp sport {{ 68, 5353 }} accept; }}\n\
              }}\n\
              EOF"
         ),
-        "nft delete table inet mio_fault".into(),
+        "nft delete table inet miop_fault".into(),
     )
 }
 
 fn dns_off() -> (String, String) {
     (
         "nft -f - <<'EOF'\n\
-         table inet mio_fault_dns {\n\
+         table inet miop_fault_dns {\n\
          chain output { type filter hook output priority -10; udp dport 53 drop; tcp dport 53 drop; udp dport 853 drop; tcp dport 853 drop; }\n\
          }\n\
          EOF\n\
          resolvectl flush-caches 2>/dev/null; true"
             .into(),
-        "nft delete table inet mio_fault_dns".into(),
+        "nft delete table inet miop_fault_dns".into(),
     )
 }
 
@@ -79,11 +79,11 @@ pub fn script(
             let free = arg.unwrap_or(1);
             (
                 format!(
-                    "[ -d {stick}/mio ] || {{ echo 'the stick is not mounted' >&2; exit 1; }}; \
+                    "[ -d {stick}/miop ] || {{ echo 'the stick is not mounted' >&2; exit 1; }}; \
                      avail=$(df -k --output=avail {stick} | tail -n1); n=$((avail / 1024 - {free})); \
-                     [ \"$n\" -gt 0 ] || exit 0; fallocate -l \"${{n}}M\" {stick}/mio/.dev-fill"
+                     [ \"$n\" -gt 0 ] || exit 0; fallocate -l \"${{n}}M\" {stick}/miop/.dev-fill"
                 ),
-                format!("rm -f {stick}/mio/.dev-fill"),
+                format!("rm -f {stick}/miop/.dev-fill"),
             )
         }
         other => {
@@ -143,7 +143,7 @@ impl Daemon {
             }
         }
         let _ = fs::remove_file(path);
-        let _ = fs::remove_file(self.config.stick_dir.join("mio").join(".dev-fill"));
+        let _ = fs::remove_file(self.config.stick_dir.join("miop").join(".dev-fill"));
     }
 
     fn undo(&self, kind: Option<&str>) -> Vec<String> {
@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn every_kind_has_a_script() {
         for kind in KINDS {
-            let (apply, undo) = script(kind, None, 7878, "/run/mio/stick").unwrap();
+            let (apply, undo) = script(kind, None, 7878, "/run/miop/stick").unwrap();
             assert!(!apply.is_empty() && !undo.is_empty(), "{kind}");
         }
         assert!(

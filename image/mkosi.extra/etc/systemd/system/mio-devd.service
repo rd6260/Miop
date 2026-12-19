@@ -1,9 +1,0 @@
-[Unit]
-Description=Mio developer mode
-After=network.target systemd-resolved.service
-
-[Service]
-ExecStart=/usr/bin/mio-devd
-Restart=on-failure
-RestartSec=2
-ExecStopPost=-/bin/sh -c 'for l in /sys/class/net/*; do resolvectl mdns "$${l##*/}" no; done 2>/dev/null'

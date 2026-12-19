@@ -1,8 +1,8 @@
 use std::collections::{HashMap, HashSet};
 
-use mio_accounts::ListStatus;
-use mio_core::library::Library;
-use mio_store::{MemoryStore, Store};
+use miop_accounts::ListStatus;
+use miop_core::library::Library;
+use miop_store::{MemoryStore, Store};
 
 use crate::grid::GridNav;
 use crate::home::{Card, Cell, format_of};
@@ -627,9 +627,9 @@ impl LibraryState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_core::library::build_library;
-    use mio_core::media::{FileEntry, MediaKey};
-    use mio_store::WatchRecord;
+    use miop_core::library::build_library;
+    use miop_core::media::{FileEntry, MediaKey};
+    use miop_store::WatchRecord;
     use std::path::PathBuf;
 
     fn library() -> Library {

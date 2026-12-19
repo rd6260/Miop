@@ -33,9 +33,9 @@ use crate::settings::{DataState, FoldersState, Prefs, SettingsState};
 use crate::theme;
 use crate::video::Video;
 use anyhow::{Context, Result};
-use mio_core::library::Library;
-use mio_player::{NativeDisplay, Player};
-use mio_store::Store;
+use miop_core::library::Library;
+use miop_player::{NativeDisplay, Player};
+use miop_store::Store;
 use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 use slint::{ComponentHandle, Timer};
 use std::cell::RefCell;
@@ -104,23 +104,23 @@ impl ScaleState {
 
 pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
     if let Some(want) = deps.store.setting("kb_layout").ok().flatten()
-        && want != mio_system::current_layout()
-        && let Err(e) = mio_system::request_layout(&want)
+        && want != miop_system::current_layout()
+        && let Err(e) = miop_system::request_layout(&want)
     {
-        eprintln!("mio: cannot use the saved keyboard layout: {e:#}");
+        eprintln!("miop: cannot use the saved keyboard layout: {e:#}");
     }
     let ui = AppWindow::new().context("cannot create the window")?;
-    ui.set_boot_cover(std::env::var_os("MIO_BOOT_COVER").is_some_and(|v| v == "1"));
+    ui.set_boot_cover(std::env::var_os("MIOP_BOOT_COVER").is_some_and(|v| v == "1"));
     watch_pointer(&ui);
     slint::Timer::single_shot(Duration::ZERO, || {
         with_app(App::user_active);
     });
     let prefs = Prefs::load(&*deps.store);
-    if let Err(e) = mio_system::set_natural_scroll(prefs.natural_scroll) {
-        eprintln!("mio: cannot apply touchpad natural scrolling: {e:#}");
+    if let Err(e) = miop_system::set_natural_scroll(prefs.natural_scroll) {
+        eprintln!("miop: cannot apply touchpad natural scrolling: {e:#}");
     }
     deps.store.set_sharing(prefs.share_cache);
-    mio_core::resume::set_watched_percent(prefs.mark_watched);
+    miop_core::resume::set_watched_percent(prefs.mark_watched);
     let (boost, evener) = (prefs.boost, prefs.evener);
     let torrent_prefs = crate::torrent_prefs::TorrentPrefs::load(&*deps.store);
     let decoded = findui::load_decoded(&*deps.store);
@@ -141,12 +141,12 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
             }
         }
     };
-    mio_player::hwdec::start();
+    miop_player::hwdec::start();
     let player = Player::new(config, wake).context("cannot start libmpv")?;
     let counters = Arc::new(Counters::default());
     let display_hz = Arc::new(AtomicU64::new(f64::NAN.to_bits()));
 
-    let scale_override = std::env::var("MIO_SCALE")
+    let scale_override = std::env::var("MIOP_SCALE")
         .ok()
         .and_then(|v| v.parse::<f32>().ok())
         .filter(|v| (1.0..=3.0).contains(v))
@@ -155,7 +155,7 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
         .set_palette(theme::palette(theme::Theme::load(&*deps.store)));
     let scale = Arc::new(ScaleState::new(
         scale_override,
-        std::env::var_os("MIO_SCALE").is_some(),
+        std::env::var_os("MIOP_SCALE").is_some(),
     ));
     if let Some(scale) = scale_override {
         set_scale(&ui.as_weak(), scale);
@@ -165,7 +165,7 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
     let meta = crate::meta::Meta::new(metaui::MetaUi::start_service(deps.store.clone(), 0));
     let ext = extensionsui::ExtState::start(deps.store.clone());
     let profile = profilesui::ProfileUi::new(deps.profiles, deps.split);
-    let aliases = Arc::new(mio_store::AliasStore::new(deps.store));
+    let aliases = Arc::new(miop_store::AliasStore::new(deps.store));
     let tune = crate::tune::Tune {
         boost,
         evener,
@@ -263,7 +263,7 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
     app.init_system();
     app.init_shell();
     app.apply_night_light(true);
-    mio_system::watch_sleep(
+    miop_system::watch_sleep(
         |lock| {
             let _ = slint::invoke_from_event_loop(move || {
                 let _lock = lock;
@@ -282,7 +282,7 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
     app.start_scan();
     app.restore_shares();
     app.restore_bitlocker_keys();
-    if std::env::var_os("MIO_AUTOMOUNT").is_some() {
+    if std::env::var_os("MIOP_AUTOMOUNT").is_some() {
         app.refresh_drives();
     }
     if let Some(path) = deps.open {
@@ -324,7 +324,7 @@ pub(super) fn install_video(
         }
     };
     let weak = ui.as_weak();
-    let forced_hz = std::env::var("MIO_DISPLAY_HZ")
+    let forced_hz = std::env::var("MIOP_DISPLAY_HZ")
         .ok()
         .and_then(|value| value.parse::<f64>().ok())
         .filter(|hz| hz.is_finite() && *hz > 0.0);
@@ -356,7 +356,7 @@ pub(super) fn install_video(
                 match Video::setup(api, &player, display) {
                     Ok(v) => video = Some(v),
                     Err(e) => {
-                        eprintln!("mio: cannot set up video: {e}");
+                        eprintln!("miop: cannot set up video: {e}");
                         fail();
                     }
                 }
@@ -418,7 +418,7 @@ pub(super) fn install_video(
         }
     });
     if let Err(e) = result {
-        eprintln!("mio: cannot install the video renderer: {e}");
+        eprintln!("miop: cannot install the video renderer: {e}");
         let _ = store.flush();
         std::process::exit(2);
     }
@@ -442,7 +442,7 @@ pub(super) fn native_display(ui: &AppWindow) -> NativeDisplay {
         NativeDisplay::X11(_) => "x11",
         NativeDisplay::None => "none",
     };
-    eprintln!("mio: native display handed to mpv: {name}");
+    eprintln!("miop: native display handed to mpv: {name}");
     display
 }
 
@@ -577,7 +577,7 @@ pub(super) fn watch_pointer(ui: &AppWindow) {
                     a.choices.osk_kept = false;
                     if a.developer {
                         eprintln!(
-                            "mio: press at {:.0},{:.0} on {:?}",
+                            "miop: press at {:.0},{:.0} on {:?}",
                             x / scale,
                             y / scale,
                             a.screen

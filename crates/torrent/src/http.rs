@@ -52,7 +52,7 @@ pub fn content_type(name: &str) -> &'static str {
 pub async fn serve(source: Arc<Source>) -> Result<(String, JoinHandle<()>)> {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
     let addr = listener.local_addr()?;
-    let token: Arc<str> = mio_util::random::random_hex(16)
+    let token: Arc<str> = miop_util::random::random_hex(16)
         .map_err(anyhow::Error::msg)?
         .into();
     let url = format!("http://{addr}/{token}/");

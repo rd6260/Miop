@@ -5,12 +5,12 @@ use std::time::{Duration, Instant};
 
 use crate::art_cache::ArtCache;
 use crate::rematch::{self, Choice};
-use mio_anilist::matching::{self, Candidate};
-use mio_anilist::specials;
-use mio_anilist::{ArtKind, Ask, EpisodeInfo, Event, Query, Service, Show, match_key, queries};
-use mio_core::library::{Episode, Library, Series, series_key};
-use mio_core::parse::{Kind, episode_name, half_episode, parse_filename};
-use mio_store::WatchRecord;
+use miop_anilist::matching::{self, Candidate};
+use miop_anilist::specials;
+use miop_anilist::{ArtKind, Ask, EpisodeInfo, Event, Query, Service, Show, match_key, queries};
+use miop_core::library::{Episode, Library, Series, series_key};
+use miop_core::parse::{Kind, episode_name, half_episode, parse_filename};
+use miop_store::WatchRecord;
 use slint::Image;
 
 pub(crate) const ART_BUDGET: usize = 64 << 20;
@@ -425,9 +425,9 @@ impl Meta {
         &self,
         series: &Series,
         episode: &Episode,
-    ) -> Option<mio_core::media::MediaKey> {
+    ) -> Option<miop_core::media::MediaKey> {
         if let Some((id, number)) = self.episode_part(series, episode) {
-            return Some(mio_core::media::MediaKey::al(id, number));
+            return Some(miop_core::media::MediaKey::al(id, number));
         }
         let (show, _) = self.episode(series, episode)?;
         let number = match (&episode.parsed.kind, &episode.parsed.episode) {
@@ -435,7 +435,7 @@ impl Meta {
             (Kind::Episode, None) if show.is_movie() || series.episodes.len() == 1 => 1,
             _ => return None,
         };
-        Some(mio_core::media::MediaKey::al(show.id, number))
+        Some(miop_core::media::MediaKey::al(show.id, number))
     }
 
     pub fn token(&self) -> u64 {
@@ -449,7 +449,7 @@ impl Meta {
         }
     }
 
-    pub fn browse_cached(&self, filter: &mio_anilist::Filter, page: u32) -> bool {
+    pub fn browse_cached(&self, filter: &miop_anilist::Filter, page: u32) -> bool {
         self.service
             .as_ref()
             .is_some_and(|service| service.browse_cached(filter, page))
@@ -564,7 +564,7 @@ impl Meta {
         )
     }
 
-    pub fn torrent_file_key(&self, file_name: &str) -> Option<(mio_core::media::MediaKey, i64)> {
+    pub fn torrent_file_key(&self, file_name: &str) -> Option<(miop_core::media::MediaKey, i64)> {
         let parsed = parse_filename(file_name);
         let number = parsed.episode.as_ref()?.number;
         let season = parsed.season.unwrap_or(1).max(1);
@@ -572,7 +572,7 @@ impl Meta {
             Some(part) => part,
             None => (self.file_show(file_name)?.id, number),
         };
-        Some((mio_core::media::MediaKey::al(id, number), id))
+        Some((miop_core::media::MediaKey::al(id, number), id))
     }
 
     pub fn episode(
@@ -660,9 +660,9 @@ fn candidate_of(show: &Show) -> Candidate {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use mio_anilist::Picture;
-    use mio_core::library::build_library;
-    use mio_core::media::FileEntry;
+    use miop_anilist::Picture;
+    use miop_core::library::build_library;
+    use miop_core::media::FileEntry;
 
     use super::*;
 
@@ -745,7 +745,7 @@ mod tests {
         assert_eq!(meta.local_series(&library, 9), Some(0));
         assert_eq!(
             meta.episode_key(series, &series.episodes[0]),
-            Some(mio_core::media::MediaKey::al(9, 1))
+            Some(miop_core::media::MediaKey::al(9, 1))
         );
         meta.set_override(series, Choice::Plain);
         assert!(meta.series(series).is_none());
@@ -774,7 +774,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             meta.episode_key(series, first),
-            Some(mio_core::media::MediaKey::al(1, 1))
+            Some(miop_core::media::MediaKey::al(1, 1))
         );
         assert_eq!(meta.episode(series, second).map(|(s, _)| s.id), None);
         assert_eq!(meta.episode_key(series, second), None);
@@ -786,7 +786,7 @@ mod tests {
         )]));
         assert_eq!(
             meta.episode_key(series, second),
-            Some(mio_core::media::MediaKey::al(2, 1))
+            Some(miop_core::media::MediaKey::al(2, 1))
         );
     }
 
@@ -810,7 +810,7 @@ mod tests {
         assert_eq!(meta.torrent_file_key("[G] Show S02E03.mkv"), None);
         assert_eq!(
             meta.torrent_file_key("[G] Show S01E03.mkv"),
-            Some((mio_core::media::MediaKey::al(1, 3), 1))
+            Some((miop_core::media::MediaKey::al(1, 3), 1))
         );
         meta.apply(Event::Matched(vec![(
             "show#2".into(),
@@ -818,7 +818,7 @@ mod tests {
         )]));
         assert_eq!(
             meta.torrent_file_key("[G] Show S02E03.mkv"),
-            Some((mio_core::media::MediaKey::al(2, 3), 2))
+            Some((miop_core::media::MediaKey::al(2, 3), 2))
         );
     }
 
@@ -826,7 +826,7 @@ mod tests {
         let mut found = Show::clone(&show(id, title));
         found.full = true;
         found.related = prequel
-            .map(|id| mio_anilist::Related {
+            .map(|id| miop_anilist::Related {
                 relation: "PREQUEL".into(),
                 show: Show {
                     id,
@@ -859,7 +859,7 @@ mod tests {
         meta.apply(Event::Updated(full_with_prequel(1, "Show", None)));
         assert_eq!(
             meta.episode_key(series, first),
-            Some(mio_core::media::MediaKey::al(1, 1))
+            Some(miop_core::media::MediaKey::al(1, 1))
         );
     }
 
@@ -889,7 +889,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             meta.episode_key(series, second),
-            Some(mio_core::media::MediaKey::al(2, 1))
+            Some(miop_core::media::MediaKey::al(2, 1))
         );
     }
 
@@ -909,7 +909,7 @@ mod tests {
             keys.sort_by_key(|(key, _)| key.0.clone());
             keys
         };
-        let distinct = |keys: &[(mio_core::media::MediaKey, Option<u32>)]| {
+        let distinct = |keys: &[(miop_core::media::MediaKey, Option<u32>)]| {
             keys.windows(2).all(|pair| pair[0].0 != pair[1].0)
         };
         let mut meta = Meta::default();
@@ -935,7 +935,7 @@ mod tests {
     #[test]
     fn home_asks_for_the_streamed_shows_it_does_not_know() {
         let streamed = |id: i64| WatchRecord {
-            key: mio_core::media::MediaKey::al(id, 3),
+            key: miop_core::media::MediaKey::al(id, 3),
             title: String::new(),
             position: 100.0,
             duration: 1400.0,
@@ -1123,7 +1123,7 @@ mod tests {
             full: true,
             fetched_at: 20,
             episodes_at: 21,
-            episode_info: [(1, mio_anilist::EpisodeInfo::default())].into(),
+            episode_info: [(1, miop_anilist::EpisodeInfo::default())].into(),
             ..Show::default()
         };
         assert!(meta.apply(Event::Updated(Arc::new(Show {
@@ -1168,8 +1168,8 @@ mod tests {
         )
     }
 
-    fn side_story(id: i64, titles: &[&str]) -> mio_anilist::Related {
-        mio_anilist::Related {
+    fn side_story(id: i64, titles: &[&str]) -> miop_anilist::Related {
+        miop_anilist::Related {
             relation: "SIDE_STORY".into(),
             show: Show {
                 id,
@@ -1215,7 +1215,7 @@ mod tests {
         meta.apply(Event::Updated(Arc::new(fitting.show)));
         assert_eq!(meta.episode_key(series, half), None);
         meta.apply(Event::Updated(Arc::new(other.show)));
-        let al = mio_core::media::MediaKey::al;
+        let al = miop_core::media::MediaKey::al;
         assert_eq!(meta.episode_key(series, half), Some(al(136145, 1)));
         assert_eq!(meta.episode(series, half).unwrap().0.id, 136145);
         let split = meta.split(&library);
@@ -1297,7 +1297,7 @@ mod tests {
                 (show.id, info.unwrap().title.clone(), key)
             })
             .collect();
-        let al = mio_core::media::MediaKey::al;
+        let al = miop_core::media::MediaKey::al;
         assert_eq!(
             found,
             [
@@ -1326,7 +1326,7 @@ mod tests {
             .map(|s| (meta.series(s).unwrap().id, s.episodes.len()))
             .collect();
         assert_eq!(shows, [(1, 1), (2, 1), (3, 1)]);
-        let al = mio_core::media::MediaKey::al;
+        let al = miop_core::media::MediaKey::al;
         let keys: Vec<_> = split
             .series
             .iter()
@@ -1364,7 +1364,7 @@ mod tests {
             .iter()
             .map(|e| meta.episode_key(series, e).unwrap())
             .collect();
-        let al = mio_core::media::MediaKey::al;
+        let al = miop_core::media::MediaKey::al;
         assert_eq!(keys, [al(9, 1), al(9, 2), al(9, 3)]);
         assert_eq!(meta.episode(series, &series.episodes[1]).unwrap().0.id, 9);
     }
@@ -1381,7 +1381,7 @@ mod tests {
         }));
         assert_eq!(
             meta.episode_key(series, &series.episodes[2]),
-            Some(mio_core::media::MediaKey::al(1, 3))
+            Some(miop_core::media::MediaKey::al(1, 3))
         );
     }
 }

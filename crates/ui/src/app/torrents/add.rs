@@ -8,11 +8,11 @@ use crate::input::{self, Input, Key, TextField};
 use crate::overlays::{Kind, Toast};
 use crate::screen::{Action, BrowseMode};
 use crate::{Browse, Overlay, OverlayKind, TorrentFileData};
-use mio_core::batch::{Wanted, pick_episode};
-use mio_core::media::MediaKey;
-use mio_core::resume::{Progress, ResumeState, classify};
-use mio_torrent::{FileMeta, Link, Meta};
-use mio_util::fmt::human_size;
+use miop_core::batch::{Wanted, pick_episode};
+use miop_core::media::MediaKey;
+use miop_core::resume::{Progress, ResumeState, classify};
+use miop_torrent::{FileMeta, Link, Meta};
+use miop_util::fmt::human_size;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 pub(super) const MAX_TORRENT_FILE: u64 = 16 << 20;
@@ -147,7 +147,7 @@ impl App {
                 }
             }
             Err(e) => {
-                eprintln!("mio: torrent metadata: {e}");
+                eprintln!("miop: torrent metadata: {e}");
                 let (toast, wanted) = self.torrents.metadata_failed(reopen.is_some() || autoplay);
                 if toast {
                     self.push_toast(Toast::new(
@@ -233,7 +233,7 @@ impl App {
             0 => {}
             1 => self.torrent_play(videos[0].index),
             _ => {
-                videos.sort_by(|a, b| mio_sources::local::natural_cmp(&a.path, &b.path));
+                videos.sort_by(|a, b| miop_sources::local::natural_cmp(&a.path, &b.path));
                 let hash = meta.info_hash.clone();
                 let chosen = videos
                     .iter()
@@ -573,7 +573,7 @@ pub(super) fn read_torrent_file(path: &std::path::Path) -> Option<(Vec<u8>, Stri
     std::fs::metadata(path)
         .ok()
         .filter(|m| m.len() <= MAX_TORRENT_FILE)?;
-    let link = Link::File(mio_torrent::library::read_torrent_file(path)?);
+    let link = Link::File(miop_torrent::library::read_torrent_file(path)?);
     let hash = link.info_hash()?;
     let Link::File(bytes) = link else {
         return None;
@@ -587,7 +587,7 @@ mod pick_tests {
 
     #[test]
     fn a_missing_or_foreign_file_is_not_a_torrent() {
-        let dir = std::env::temp_dir().join(format!("mio-pick-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-pick-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let text = dir.join("notes.torrent");
         std::fs::write(&text, b"not bencode").unwrap();

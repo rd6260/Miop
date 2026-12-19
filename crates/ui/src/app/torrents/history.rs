@@ -3,12 +3,12 @@ use super::Current;
 use super::Target;
 use super::add::key_moves;
 use crate::overlays::{Kind, Toast};
-use mio_core::batch::Wanted;
-use mio_core::library::build_library;
-use mio_core::media::{FileEntry, MediaKey};
-use mio_store::torrent_history::{self, Entry as HistoryEntry};
-use mio_torrent::{Link, Meta};
-use mio_util::time::unix_now;
+use miop_core::batch::Wanted;
+use miop_core::library::build_library;
+use miop_core::media::{FileEntry, MediaKey};
+use miop_store::torrent_history::{self, Entry as HistoryEntry};
+use miop_torrent::{Link, Meta};
+use miop_util::time::unix_now;
 use std::path::PathBuf;
 
 impl App {
@@ -31,7 +31,7 @@ impl App {
                     .store
                     .set_blob(&torrent_history::blob_name(&current.info_hash), bytes)
                 {
-                    eprintln!("mio: cannot keep the torrent file: {e:#}");
+                    eprintln!("miop: cannot keep the torrent file: {e:#}");
                 }
                 current.info_hash.clone()
             }
@@ -54,7 +54,7 @@ impl App {
         };
         match torrent_history::record(&*self.store, entry) {
             Ok(recorded) => self.torrents.history = recorded.entries,
-            Err(e) => eprintln!("mio: cannot save the torrent history: {e:#}"),
+            Err(e) => eprintln!("miop: cannot save the torrent history: {e:#}"),
         }
     }
 
@@ -189,17 +189,17 @@ impl App {
         if moves.is_empty() {
             return;
         }
-        match mio_store::keys::migrate(&**self.aliases.inner(), &moves) {
+        match miop_store::keys::migrate(&**self.aliases.inner(), &moves) {
             Ok(0) => {}
             Ok(_) => self.rebuild_home(),
             Err(e) => {
-                eprintln!("mio: cannot move the progress of a torrent to episode keys: {e:#}")
+                eprintln!("miop: cannot move the progress of a torrent to episode keys: {e:#}")
             }
         }
         match torrent_history::rekey(&*self.store, &moves) {
             Ok(true) => self.torrents.history = torrent_history::load(&*self.store),
             Ok(false) => {}
-            Err(e) => eprintln!("mio: cannot move the torrent history to episode keys: {e:#}"),
+            Err(e) => eprintln!("miop: cannot move the torrent history to episode keys: {e:#}"),
         }
         let mut retitle = false;
         for (old, new) in &moves {

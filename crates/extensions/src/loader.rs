@@ -2,16 +2,16 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 
 use anyhow::{Result, anyhow, bail};
-use mio_core::parse::re;
-use mio_store::Store;
-use mio_store::{load_json, save_json};
-use mio_util::hash::fnv64;
+use miop_core::parse::re;
+use miop_store::Store;
+use miop_store::{load_json, save_json};
+use miop_util::hash::fnv64;
 use regex::Regex;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use mio_http::{guard, ureq};
+use miop_http::{guard, ureq};
 
 use crate::http::Http;
 use crate::manifest::{Index, SourceConfig, parse_index};

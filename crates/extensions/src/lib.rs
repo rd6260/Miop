@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use mio_store::Store;
+use miop_store::Store;
 use serde_json::Value;
 
 pub use hosts::{HostInfo, HostState};
@@ -563,7 +563,7 @@ impl Extensions {
             .count();
         if elsewhere.len() + new > loader::MAX_SOURCES {
             return Err(format!(
-                "Mio can load up to {} extensions",
+                "Miop can load up to {} extensions",
                 loader::MAX_SOURCES
             ));
         }
@@ -632,7 +632,7 @@ impl Extensions {
                 let mut list = self.repositories();
                 if list.len() >= MAX_REPOSITORIES {
                     return Err(format!(
-                        "Mio can load up to {MAX_REPOSITORIES} repositories"
+                        "Miop can load up to {MAX_REPOSITORIES} repositories"
                     ));
                 }
                 list.push(link.to_string());
@@ -928,7 +928,7 @@ impl Extensions {
     }
     fn report(&self, outcome: &SearchOutcome, query_json: &str) {
         for f in &outcome.failures {
-            mio_util::throttle::eprint(&format!(
+            miop_util::throttle::eprint(&format!(
                 "extensions: {} search failed: {}",
                 f.name, f.message
             ));
@@ -936,7 +936,7 @@ impl Extensions {
         let Some(reason) = &outcome.unreachable else {
             return;
         };
-        mio_util::throttle::eprint(&format!("extensions: the search reached no site: {reason}"));
+        miop_util::throttle::eprint(&format!("extensions: the search reached no site: {reason}"));
         let tail = format!(
             "
 {query_json}"

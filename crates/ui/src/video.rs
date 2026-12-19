@@ -4,7 +4,7 @@ use std::num::NonZeroU32;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
-use mio_player::{GlResolver, NativeDisplay, Player};
+use miop_player::{GlResolver, NativeDisplay, Player};
 use slint::{ComponentHandle, GraphicsAPI};
 
 use crate::AppWindow;

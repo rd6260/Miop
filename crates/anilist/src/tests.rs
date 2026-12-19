@@ -1,6 +1,6 @@
 use std::sync::mpsc;
 
-use mio_store::MemoryStore;
+use miop_store::MemoryStore;
 
 use super::*;
 
@@ -1027,11 +1027,11 @@ fn a_match_saved_before_parts_existed_still_loads() {
 
 #[test]
 fn another_machine_on_the_stick_borrows_a_match_only_for_the_same_query() {
-    let root = std::env::temp_dir().join(format!("mio-anilist-shared-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("miop-anilist-shared-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let machine = |name: &str| -> Arc<dyn Store> {
-        let store = mio_store::FileStore::open_plain(&root.join(name)).unwrap();
-        store.share_with(mio_store::CommonCache::new(&root.join("shared"), &[9; 32]));
+        let store = miop_store::FileStore::open_plain(&root.join(name)).unwrap();
+        store.share_with(miop_store::CommonCache::new(&root.join("shared"), &[9; 32]));
         store.set_sharing(true);
         Arc::new(store)
     };
@@ -1079,8 +1079,8 @@ fn another_machine_on_the_stick_borrows_a_match_only_for_the_same_query() {
     let (mut third, _events) = self::worker(three.clone());
     third.resolve(vec![query("show#1")]);
     assert_eq!(load::<Show>(&*three, &show_blob(7)).unwrap().romaji, "Mine");
-    let four = mio_store::FileStore::open_plain(&root.join("four")).unwrap();
-    four.share_with(mio_store::CommonCache::new(&root.join("shared"), &[9; 32]));
+    let four = miop_store::FileStore::open_plain(&root.join("four")).unwrap();
+    four.share_with(miop_store::CommonCache::new(&root.join("shared"), &[9; 32]));
     assert!(four.shared(SHARED_FOUND, "show#1").is_none());
     let _ = std::fs::remove_dir_all(&root);
 }

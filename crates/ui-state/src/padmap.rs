@@ -1,5 +1,5 @@
-use mio_store::Store;
-use mio_system::pad::{PadButton, PadInfo};
+use miop_store::Store;
+use miop_system::pad::{PadButton, PadInfo};
 
 const PREFIX: &str = "pad_map.";
 
@@ -145,15 +145,15 @@ pub fn save(store: &dyn Store, key: &str, map: &PadMap) {
         store.set_setting(&name, &map.encode())
     };
     if let Err(e) = result {
-        eprintln!("mio: cannot save the gamepad buttons: {e}");
+        eprintln!("miop: cannot save the gamepad buttons: {e}");
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_store::MemoryStore;
-    use mio_system::pad::Family;
+    use miop_store::MemoryStore;
+    use miop_system::pad::Family;
 
     #[test]
     fn assigning_swaps_so_every_button_keeps_a_place() {

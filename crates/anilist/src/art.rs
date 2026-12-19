@@ -284,7 +284,7 @@ mod tests {
 
     #[test]
     fn svg_icons_cannot_read_local_files() {
-        let path = std::env::temp_dir().join("mio-svg-href.png");
+        let path = std::env::temp_dir().join("miop-svg-href.png");
         std::fs::write(&path, png(4, 4)).unwrap();
         let svg = format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 4 4"><image width="4" height="4" xlink:href="{}"/></svg>"#,

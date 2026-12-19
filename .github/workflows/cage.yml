@@ -18,7 +18,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  WORK: /var/tmp/mio-build
+  WORK: /var/tmp/miop-build
 
 jobs:
   builder:
@@ -53,8 +53,8 @@ jobs:
 
       - name: Build the app
         run: |
-          cargo build --release --locked -p mio-os
-          install -D -m 755 target/release/mio "$WORK/target/release/mio"
+          cargo build --release --locked -p miop-os
+          install -D -m 755 target/release/miop "$WORK/target/release/miop"
 
       - name: Test clips
         run: bash image/make-test-clips.sh "$WORK/clips"

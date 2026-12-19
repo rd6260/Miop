@@ -1,4 +1,4 @@
-use mio_extensions::{HostState, SourceInfo, Status};
+use miop_extensions::{HostState, SourceInfo, Status};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::{App, with_app};
@@ -63,7 +63,7 @@ impl App {
         if ids.is_empty() {
             return;
         }
-        let name = mio_extensions::repository::name(&link);
+        let name = miop_extensions::repository::name(&link);
         self.ext.ask = Some(HostsAsk {
             link,
             name,

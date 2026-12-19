@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::sftp::{self, Runner, Sftp, System};
 use kernel::{Kernel, Linux};
 
-pub const NET_ROOT: &str = "/run/mio/net";
-pub const PRIVATE_ROOT: &str = "/run/mio/sftp";
+pub const NET_ROOT: &str = "/run/miop/net";
+pub const PRIVATE_ROOT: &str = "/run/miop/sftp";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -102,7 +102,7 @@ impl Share {
             self.port,
             self.folder.trim().trim_matches(['/', '\\'])
         );
-        format!("{:016x}", mio_util::hash::fnv64(&place))
+        format!("{:016x}", miop_util::hash::fnv64(&place))
     }
 
     pub fn summary(&self) -> String {
@@ -290,7 +290,7 @@ impl<R: Runner, K: Kernel> Net<R, K> {
 
     pub fn mounted(&self, id: &str) -> bool {
         let dir = self.mount_dir(id);
-        let listed = mio_util::mountinfo::read()
+        let listed = miop_util::mountinfo::read()
             .iter()
             .any(|m| std::path::Path::new(&m.point) == dir);
         listed && fs::metadata(&dir).is_ok()

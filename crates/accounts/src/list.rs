@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use anyhow::Result;
-use mio_store::Store;
+use miop_store::Store;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -145,7 +145,7 @@ impl List {
     }
 
     pub fn load(store: &dyn Store, account: &Account) -> Option<Self> {
-        let list: List = mio_store::load_json(store, &Self::blob_name(account.provider))?;
+        let list: List = miop_store::load_json(store, &Self::blob_name(account.provider))?;
         (list.user_id == account.user_id).then_some(list)
     }
 
@@ -628,7 +628,7 @@ mod tests {
     use super::*;
     use crate::account::sample;
     use crate::mock::Mock;
-    use mio_store::MemoryStore;
+    use miop_store::MemoryStore;
 
     const AL_CHUNK_1: &str = r#"{"data":{"MediaListCollection":{"hasNextChunk":true,"lists":[{"entries":[
         {"status":"CURRENT","progress":5,"score":7.5,"repeat":0,"notes":"n","private":false,"hiddenFromStatusLists":false,"updatedAt":1700000000,"startedAt":{"year":2024,"month":3,"day":1},"completedAt":{"year":null,"month":null,"day":null},"media":{"id":1,"idMal":11,"episodes":12,"isAdult":false,"format":"TV","title":{"userPreferred":"Frieren"},"coverImage":{"large":"https://img/1.jpg"}}},

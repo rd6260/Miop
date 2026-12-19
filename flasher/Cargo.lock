@@ -2464,24 +2464,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "mio-flash"
+name = "miop-flash"
 version = "0.0.0"
 dependencies = [
  "libc",
- "mio-util",
+ "miop-util",
  "sha2",
  "windows-sys 0.101.0",
 ]
 
 [[package]]
-name = "mio-flasher"
+name = "miop-flasher"
 version = "0.1.0"
 dependencies = [
  "i-slint-common",
  "libc",
  "lzma-rust2",
- "mio-flash",
- "mio-util",
+ "miop-flash",
+ "miop-util",
  "png",
  "ring",
  "rustls",
@@ -2495,7 +2495,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mio-util"
+name = "miop-util"
 version = "0.0.0"
 dependencies = [
  "getrandom 0.4.3",

@@ -2,15 +2,16 @@ use std::time::{Duration, Instant};
 
 use std::collections::{HashMap, HashSet};
 
-use mio_accounts::{
+use miop_accounts::{
     Account, Accounts, Error, Gate, List, ListStatus, Poll, Provider, SignIn, Started,
     fetch_profile, now, pull,
 };
-use mio_anilist::pace::Priority;
-use mio_system::Cancel;
+use miop_anilist::pace::Priority;
+use miop_system::Cancel;
 use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::{App, with_app};
+use crate::onboarding::Stop;
 use crate::overlays::{Kind, Toast};
 use crate::screen::{Action, Screen};
 use crate::{AccountData, Overlay, OverlayKind, Settings};
@@ -37,7 +38,7 @@ pub(super) struct AccountsState {
     pub(super) lists: HashMap<Provider, List>,
     pub(super) ask: Option<super::listwrite::Ask>,
     pub(super) undo: Option<super::listwrite::Undo>,
-    pub(super) queue: mio_accounts::Queue,
+    pub(super) queue: miop_accounts::Queue,
     pub(super) written: HashMap<Provider, HashSet<i64>>,
     pub(super) sending: bool,
     pub(super) queue_timer: slint::Timer,
@@ -77,15 +78,15 @@ pub(super) struct Paced(pub(super) Priority);
 
 impl Gate for Paced {
     fn take(&self) -> bool {
-        mio_anilist::pace_anilist(self.0)
+        miop_anilist::pace_anilist(self.0)
     }
 
     fn limited(&self, secs: u64) {
-        mio_anilist::anilist_limited(Duration::from_secs(secs));
+        miop_anilist::anilist_limited(Duration::from_secs(secs));
     }
 
     fn blocked_for(&self) -> u64 {
-        mio_anilist::anilist_blocked_for().as_secs_f64().ceil() as u64
+        miop_anilist::anilist_blocked_for().as_secs_f64().ceil() as u64
     }
 }
 
@@ -196,7 +197,7 @@ fn check(jobs: Vec<(Account, Option<List>)>, full: bool) {
             &Paced(Priority::Background),
         ) {
             Ok(list) => {
-                let counts: Vec<String> = mio_accounts::ListStatus::ALL
+                let counts: Vec<String> = miop_accounts::ListStatus::ALL
                     .into_iter()
                     .map(|s| format!("{} {}", s.label(), list.count(s)))
                     .collect();
@@ -250,11 +251,11 @@ pub(super) fn score_label(raw: f64, format: Option<&str>) -> Option<String> {
     })
 }
 
-pub(super) fn list_meta(entry: &mio_accounts::Entry) -> String {
+pub(super) fn list_meta(entry: &miop_accounts::Entry) -> String {
     let format = entry
         .format
         .as_deref()
-        .and_then(mio_anilist::format::known_label)
+        .and_then(miop_anilist::format::known_label)
         .unwrap_or("TV");
     match entry.episodes {
         Some(1) if format == "Movie" => format.to_string(),
@@ -270,7 +271,7 @@ pub(super) fn badge_status(status: ListStatus) -> i32 {
         .map_or(0, |i| i as i32 + 1)
 }
 
-pub(super) fn badge_progress(entry: &mio_accounts::Entry) -> String {
+pub(super) fn badge_progress(entry: &miop_accounts::Entry) -> String {
     match (entry.progress, entry.episodes) {
         (0, _) if entry.status == ListStatus::Planning => String::new(),
         (p, Some(n)) => format!("{p}/{n}"),
@@ -447,7 +448,7 @@ impl App {
         if pending.is_empty() {
             return;
         }
-        let kept: Vec<mio_accounts::Entry> = self
+        let kept: Vec<miop_accounts::Entry> = self
             .accounts
             .lists
             .get(&provider)
@@ -484,7 +485,7 @@ impl App {
         self.accounts.lists.get(&provider)
     }
 
-    pub(super) fn list_entry(&self, show: i64) -> Option<&mio_accounts::Entry> {
+    pub(super) fn list_entry(&self, show: i64) -> Option<&miop_accounts::Entry> {
         self.primary_list()?.get(show)
     }
 
@@ -627,6 +628,10 @@ impl App {
         };
         if self.accounts.list.get(provider).is_some() && !self.accounts.list.is_signed_out(provider)
         {
+            // First-run setup only connects accounts. Signing out is in Settings.
+            if self.screen == Screen::SignInStep {
+                return;
+            }
             self.accounts.list.remove(provider);
             self.save_accounts();
             self.accounts.lists.remove(&provider);
@@ -818,7 +823,10 @@ impl App {
     fn refresh_account_views(&mut self) {
         match self.screen {
             Screen::Settings => self.sync_settings(),
-            Screen::SignInStep => self.show_screen(),
+            Screen::SignInStep => {
+                self.settle_account_focus();
+                self.show_screen();
+            }
             _ => {}
         }
     }
@@ -840,6 +848,32 @@ impl App {
             .unzip()
     }
 
+    /// The account the focus is on. It stops only at those still to be signed in to.
+    pub(super) fn focused_account(&self) -> Option<usize> {
+        let (_, done) = self.sign_in_lines();
+        (0..done.len())
+            .filter(|&i| !done[i])
+            .nth(self.accounts.nav.index())
+    }
+
+    pub(super) fn account_tapped(&mut self, index: usize) {
+        let (_, done) = self.sign_in_lines();
+        let before = done.iter().take(index).filter(|d| !**d).count();
+        self.accounts.nav.select(before);
+        self.account_action(index);
+    }
+
+    /// Moves the focus off an account that is signed in: to the other one, or on to Next.
+    pub(super) fn settle_account_focus(&mut self) {
+        let (_, done) = self.sign_in_lines();
+        self.accounts
+            .nav
+            .resize(done.iter().filter(|d| !**d).count());
+        if self.accounts.nav.is_empty() {
+            self.setup.focus = Some(Stop::Next);
+        }
+    }
+
     pub(super) fn input_sign_in_step(&mut self, input: crate::input::Input) -> Option<Action> {
         use crate::input::Key;
         if self.accounts.nav.apply(input) {
@@ -847,7 +881,7 @@ impl App {
             return None;
         }
         match input.key {
-            Key::Enter | Key::Space => Some(Action::AccountButton(self.accounts.nav.index())),
+            Key::Enter | Key::Space => self.focused_account().map(Action::AccountButton),
             Key::Escape | Key::Backspace => {
                 self.onboarding_back();
                 None

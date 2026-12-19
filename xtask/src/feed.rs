@@ -15,7 +15,7 @@ pub(crate) struct Release {
 }
 
 pub(crate) fn signing_key() -> PathBuf {
-    std::env::var_os("MIO_SIGNING_KEY")
+    std::env::var_os("MIOP_SIGNING_KEY")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
             crate::root()
@@ -55,7 +55,7 @@ impl Release {
         json!({
             "tag_name": format!("v{}", self.version),
             "prerelease": self.version.contains('-'),
-            "name": format!("Mio {}", self.version),
+            "name": format!("Miop {}", self.version),
             "body": format!("- Local test release {}\n- Served by cargo x feed", self.version),
             "published_at": "2026-11-14T00:00:00Z",
             "assets": assets,
@@ -140,7 +140,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         Some(release.clone()),
     )?;
     println!(
-        "serving Mio {} from {} on port {port}",
+        "serving Miop {} from {} on port {port}",
         release.version,
         bundle.display()
     );

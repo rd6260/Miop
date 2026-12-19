@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use mio_anilist::{ArtKind, Event};
-use mio_core::media::MediaKey;
+use miop_anilist::{ArtKind, Event};
+use miop_core::media::MediaKey;
 use slint::TimerMode;
 
 use super::{App, post, with_app};
@@ -21,7 +21,7 @@ pub(super) struct MetaUi {
     pub(super) offline: bool,
     pub(super) rebuild: bool,
     pub(super) icons: bool,
-    pub(super) lists: Vec<Vec<std::sync::Arc<mio_anilist::Show>>>,
+    pub(super) lists: Vec<Vec<std::sync::Arc<miop_anilist::Show>>>,
     pub(super) lists_token: u64,
     pub(super) lists_at: Option<std::time::Instant>,
     pub(super) lists_failed: Option<std::time::Instant>,
@@ -29,9 +29,9 @@ pub(super) struct MetaUi {
 
 impl MetaUi {
     pub(super) fn start_service(
-        store: std::sync::Arc<dyn mio_store::Store>,
+        store: std::sync::Arc<dyn miop_store::Store>,
         epoch: u64,
-    ) -> mio_anilist::Service {
+    ) -> miop_anilist::Service {
         let deliver = move |event| {
             post(move |app| {
                 if app.meta.cache_epoch == epoch {
@@ -40,9 +40,9 @@ impl MetaUi {
             })
         };
         if epoch == 0 {
-            mio_anilist::Service::start(store, deliver)
+            miop_anilist::Service::start(store, deliver)
         } else {
-            mio_anilist::Service::start_fresh(store, deliver)
+            miop_anilist::Service::start_fresh(store, deliver)
         }
     }
 
@@ -286,7 +286,7 @@ impl App {
         match self.aliases.align(pairs) {
             Ok(Some(_)) => self.rebuild_home(),
             Ok(None) => {}
-            Err(e) => eprintln!("mio: cannot move the progress to episode keys: {e:#}"),
+            Err(e) => eprintln!("miop: cannot move the progress to episode keys: {e:#}"),
         }
     }
 

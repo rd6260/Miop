@@ -1,0 +1,14 @@
+[Unit]
+Description=Miop data partition on the boot stick
+ConditionKernelCommandLine=miop.mode=player
+After=systemd-udev-settle.service local-fs.target
+Wants=systemd-udev-settle.service
+Before=miop-player.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/miop-data
+StandardOutput=journal
+StandardError=journal
+TimeoutStartSec=infinity

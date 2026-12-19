@@ -8,7 +8,7 @@ pub(super) struct Machine {
 }
 
 pub(super) fn store_path() -> PathBuf {
-    if let Some(path) = std::env::var_os("MIO_DEV_PAIRINGS") {
+    if let Some(path) = std::env::var_os("MIOP_DEV_PAIRINGS") {
         return PathBuf::from(path);
     }
     crate::root()

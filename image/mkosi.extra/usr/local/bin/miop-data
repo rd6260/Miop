@@ -1,0 +1,440 @@
+#!/bin/sh
+say() { echo "MIOP: $*"; }
+fail_data() { : >/run/miop/data-failed; say "DATA none ($*)"; exit 0; }
+
+MNT=/run/miop/stick
+VENTOY_INFO=/run/miop/ventoy
+VENTOY_HOST=/run/miop/ventoy-host
+VENTOY_LOOP=/run/miop/ventoy-loop
+VENTOY_DATA_REL=ventoy/miop-data.dat
+MIB=2048
+DATA_MIN_MIB=16
+DATA_MAX_MIB=4096
+VENTOY_DATA_INIT_MIB=64
+VENTOY_DATA_MAX_MIB=2048
+DATA_FULL_PCT=75
+FS_TYPE_LINUX=0FC63DAF-8483-4772-8E79-3D69D8477DE4
+FS_TYPE_ROOT=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709
+
+# Keep the initial size (full=0) in sync with crates/flash/src/gpt.rs.
+wanted_mib() {
+	total=$1 have=$2 full=$3
+	cap=$((total / 10))
+	[ "$cap" -gt "$DATA_MAX_MIB" ] && cap=$DATA_MAX_MIB
+	want=$((total / 50))
+	[ "$full" = 1 ] && [ $((have * 2)) -gt "$want" ] && want=$((have * 2))
+	[ "$want" -gt "$cap" ] && want=$cap
+	[ "$want" -lt "$DATA_MIN_MIB" ] && want=$DATA_MIN_MIB
+	echo "$want"
+}
+
+# The flasher writes this at the offset mkfs.ext4 uses for the primary superblock.
+data_is_marked() {
+	marker=MIOP-DATA-UNFORMATTED-v1
+	printf '%s' "$marker" | cmp -s -n "${#marker}" -i 1024:0 "$1" -
+}
+
+format_data() (
+	seed=$(mktemp -d /run/miop/seed.XXXXXX) || exit 1
+	trap 'rm -rf "$seed"' EXIT
+	mkdir -m 700 "$seed/miop" &&
+		dd if=/dev/urandom of="$seed/miop/install-salt" bs=32 count=1 iflag=fullblock status=none &&
+		mkfs.ext4 -q -F -L miop-data -m 0 -E lazy_itable_init=1,lazy_journal_init=1 -d "$seed" "$1"
+)
+
+hand_to_session() (
+	id miop >/dev/null 2>&1 || return 0
+	[ ! -L "$MNT/miop" ] && mkdir -p "$MNT/miop" && cd -P "$MNT/miop" || return 1
+	[ "$(pwd -P)" = "$MNT/miop" ] && chmod 700 . || return 1
+	find . ! -user miop -exec chown -h miop:miop {} +
+)
+
+fs_full() {
+	dumpe2fs -h "$1" 2>/dev/null | awk -v pct="$DATA_FULL_PCT" '
+		/^Block count:/ { n = $3 } /^Free blocks:/ { f = $3 }
+		END { exit !(n > 0 && (n - f) * 100 >= n * pct) }'
+}
+
+fs_bytes() {
+	dumpe2fs -h "$1" 2>/dev/null | awk '/^Block count:/ { n = $3 } /^Block size:/ { b = $3 } END { printf "%.0f\n", n * b }'
+}
+
+ventoy_val() {
+	sed -n "s/^$1=//p" "$VENTOY_INFO" 2>/dev/null | head -n1
+}
+
+ventoy_mount_host() {
+	v_dev=$1 v_type=$2 v_mode=$3
+	mkdir -p "$VENTOY_HOST"
+	case "$v_type" in
+	exfat)
+		mount -t exfat -o "${v_mode},noatime,nodev,nosuid,noexec,iocharset=utf8" "$v_dev" "$VENTOY_HOST" 2>/dev/null && return 0
+		;;
+	ntfs3)
+		mount -t ntfs3 -o "${v_mode},noatime,nodev,nosuid,noexec,iocharset=utf8" "$v_dev" "$VENTOY_HOST" 2>/dev/null && return 0
+		command -v ntfs-3g >/dev/null 2>&1 && ntfs-3g -o "${v_mode},noatime,nodev,nosuid,noexec" "$v_dev" "$VENTOY_HOST" 2>/dev/null && return 0
+		;;
+	vfat)
+		mount -t vfat -o "${v_mode},noatime,nodev,nosuid,noexec,iocharset=utf8" "$v_dev" "$VENTOY_HOST" 2>/dev/null && return 0
+		;;
+	ext4 | xfs | udf)
+		mount -t "$v_type" -o "${v_mode},noatime,nodev,nosuid,noexec" "$v_dev" "$VENTOY_HOST" 2>/dev/null && return 0
+		;;
+	esac
+	mount -o "${v_mode},noatime,nodev,nosuid,noexec" "$v_dev" "$VENTOY_HOST" 2>/dev/null
+}
+
+ventoy_cleanup_host() {
+	if [ -n "${v_loop:-}" ]; then
+		losetup -d "$v_loop" 2>/dev/null || true
+		rm -f "$VENTOY_LOOP"
+	fi
+	if mountpoint -q "$VENTOY_HOST" 2>/dev/null; then
+		umount "$VENTOY_HOST" 2>/dev/null || umount -l "$VENTOY_HOST" 2>/dev/null || true
+	fi
+}
+
+ventoy_grow_file() {
+	v_file=$1 v_ldev=$2
+	fs_full "$v_ldev" || return 0
+	v_have_bytes=$(stat -c %s "$v_file" 2>/dev/null) || return 0
+	v_have_mib=$((v_have_bytes / 1048576))
+	[ "$v_have_mib" -lt "$VENTOY_DATA_MAX_MIB" ] || return 0
+	v_avail_kb=$(df -Pk "$VENTOY_HOST" 2>/dev/null | awk 'NR == 2 { print $4 }')
+	[ -n "$v_avail_kb" ] || return 0
+	v_avail_mib=$((v_avail_kb / 1024))
+	v_want_mib=$((v_have_mib * 2))
+	[ "$v_want_mib" -gt "$VENTOY_DATA_MAX_MIB" ] && v_want_mib=$VENTOY_DATA_MAX_MIB
+	v_add_mib=$((v_want_mib - v_have_mib))
+	if [ $((v_avail_mib - 64)) -lt "$v_add_mib" ]; then
+		return 0
+	fi
+	say "DATA growing $VENTOY_DATA_REL from $v_have_mib to $v_want_mib MiB"
+	if dd if=/dev/zero of="$v_file" bs=1M seek="$v_have_mib" count="$v_add_mib" conv=notrunc status=none 2>/dev/null; then
+		sync
+		losetup -c "$v_ldev" 2>/dev/null || true
+	fi
+}
+
+ventoy_fail() {
+	ventoy_cleanup_host
+	fail_data "$@"
+}
+
+# Filled and formatted under another name first: a start cut short must not leave a half-made file that later
+# starts would take for damaged data and refuse to touch.
+ventoy_create() {
+	v_dir=${v_file%/*} v_new=$v_file.new
+	[ ! -L "$v_dir" ] && mkdir -p "$v_dir" || ventoy_fail "cannot create the folder for /$VENTOY_DATA_REL"
+	rm -f "$v_new"
+	v_avail_kb=$(df -Pk "$VENTOY_HOST" 2>/dev/null | awk 'NR == 2 { print $4 }')
+	v_size_mib=$((${v_avail_kb:-0} / 1024 - 16))
+	if [ "$v_size_mib" -lt "$DATA_MIN_MIB" ]; then
+		ventoy_cleanup_host
+		say "DATA none (no room for /$VENTOY_DATA_REL on $v_dev)"
+		exit 0
+	fi
+	[ "$v_size_mib" -gt "$VENTOY_DATA_INIT_MIB" ] && v_size_mib=$VENTOY_DATA_INIT_MIB
+	say "DATA creating /$VENTOY_DATA_REL ($v_size_mib MiB) on $v_dev"
+	if ! dd if=/dev/zero of="$v_new" bs=1M count="$v_size_mib" status=none 2>/run/miop/dd.log; then
+		rm -f "$v_new"
+		ventoy_fail "cannot write /$VENTOY_DATA_REL: $(tail -n1 /run/miop/dd.log)"
+	fi
+	if ! format_data "$v_new" >/run/miop/mkfs.log 2>&1; then
+		rm -f "$v_new"
+		ventoy_fail "cannot format /$VENTOY_DATA_REL: $(tail -n1 /run/miop/mkfs.log)"
+	fi
+	sync
+	mv "$v_new" "$v_file" || ventoy_fail "cannot name /$VENTOY_DATA_REL"
+	sync
+}
+
+ventoy_run() {
+	v_part=$(ventoy_val PART)
+	v_type=$(ventoy_val PART_TYPE)
+	v_seq=$(ventoy_val DISKSEQ)
+	if [ -z "$v_part" ] || [ ! -b "/dev/$v_part" ]; then
+		say "DATA none (Ventoy partition is not connected)"
+		exit 0
+	fi
+	if [ -n "$v_seq" ] && ! grep -qx "DISKSEQ=$v_seq" "/sys/class/block/$v_part/uevent" 2>/dev/null; then
+		say "DATA none (Ventoy partition changed)"
+		exit 0
+	fi
+	if [ "$(cat /run/miop/boot-mode 2>/dev/null)" != ram ]; then
+		say "DATA none (Ventoy booted without RAM copy)"
+		exit 0
+	fi
+	v_dev="/dev/$v_part"
+	v_loop=
+	ventoy_mount_host "$v_dev" "$v_type" rw || fail_data "cannot mount Ventoy partition $v_dev read-write"
+
+	v_file="$VENTOY_HOST/$VENTOY_DATA_REL"
+	[ -e "$v_file" ] || [ -L "$v_file" ] || ventoy_create
+	[ -f "$v_file" ] && [ ! -L "$v_file" ] || ventoy_fail "/$VENTOY_DATA_REL is not a regular file"
+
+	v_loop=$(losetup -f --show "$v_file" 2>/dev/null)
+	[ -n "$v_loop" ] && [ -b "$v_loop" ] || ventoy_fail "cannot attach /$VENTOY_DATA_REL as a loop device"
+
+	probe=0
+	fs=$(blkid -p -o value -s TYPE "$v_loop" 2>/dev/null) || probe=$?
+	[ "$probe:$fs" = 0:ext4 ] || ventoy_fail "cannot identify an ext4 filesystem in /$VENTOY_DATA_REL"
+	check=0
+	e2fsck -p "$v_loop" >/run/miop/fsck.log 2>&1 || check=$?
+	[ "$check" -le 1 ] || ventoy_fail "filesystem check failed: $(tail -n1 /run/miop/fsck.log)"
+	ventoy_grow_file "$v_file" "$v_loop"
+
+	mount -o rw,noatime,nodev,nosuid,noexec,errors=remount-ro,commit=5 "$v_loop" "$MNT" \
+		|| ventoy_fail "could not mount $v_loop"
+	printf '%s\n' "$v_loop" >"$VENTOY_LOOP"
+	if uuid=$(blkid -p -o value -s UUID "$v_loop") && [ -n "$uuid" ]; then
+		printf '%s\n' "$uuid" >/run/miop/data-uuid
+	fi
+	part=$(blockdev --getsize64 "$v_loop")
+	fsb=$(fs_bytes "$v_loop")
+	if [ -n "$fsb" ] && [ $((part - fsb)) -ge 1048576 ]; then
+		resize2fs "$v_loop" >/run/miop/resize.log 2>&1 && say "DATA grown to $((part / 1048576)) MiB"
+	fi
+	if ! hand_to_session; then
+		umount "$MNT" 2>/dev/null
+		ventoy_fail "cannot prepare the saved profile directory"
+	fi
+	say "DATA mounted $v_loop (ventoy /$VENTOY_DATA_REL) at $MNT ($(df -h --output=avail "$MNT" | tail -n1 | tr -d ' ') free)"
+}
+
+mkdir -p "$MNT"
+rm -f /run/miop/data-failed /run/miop/data-uuid
+
+if [ -r "$VENTOY_INFO" ]; then
+	ventoy_run
+	exit 0
+fi
+
+root=
+if read -r name seq </run/miop/root 2>/dev/null && [ -n "$seq" ] \
+	&& grep -qx "DISKSEQ=$seq" "/sys/class/block/$name/uevent" 2>/dev/null; then
+	root="/dev/$name"
+fi
+if [ -z "$root" ] || [ ! -b "$root" ]; then
+	say "DATA none (the partition Miop started from is not known or not connected)"
+	exit 0
+fi
+disk="/dev/$(lsblk -no pkname "$root" | head -n1)"
+[ -b "$disk" ] || { say "DATA none (cannot find the disk of $root)"; exit 0; }
+disk_bytes=$(blockdev --getsize64 "$disk") || fail_data "cannot read the size of $disk"
+disk_mib=$((disk_bytes / 1048576))
+
+onstick() {
+	lsblk -rnpo NAME,PARTLABEL "$disk" 2>/dev/null | awk -v want="$1" '$2 == want { print $1; exit }'
+}
+
+spans() {
+	sfdisk -d "$disk" 2>/dev/null | sed -n 's/^\(\/dev\/[^ ]*\) *: */\1 /p' \
+		| awk -F'[=, ]+' '{ s = ""; z = ""; for (i = 2; i < NF; i++) { if ($i == "start" && s == "") s = $(i + 1); if ($i == "size" && z == "") z = $(i + 1) } if (s != "" && z != "") printf "%.0f %.0f %s\n", s, s + z - 1, $1 }' \
+		| sort -n
+}
+
+header() {
+	sfdisk -d "$disk" 2>/dev/null | sed -n "s/^$1: *//p"
+}
+
+append() {
+	name=$1 type=$3
+	lss=$(header sector-size)
+	[ -n "$lss" ] || lss=512
+	lmib=$((1048576 / lss))
+	sectors=$(($2 * 512 / lss))
+	last_end=0
+	for end in $(spans | awk '{ print $2 + 1 }'); do
+		[ "$end" -gt "$last_end" ] && last_end=$end
+	done
+	start=$(( (last_end + lmib - 1) / lmib * lmib ))
+	end=$((start + sectors))
+	if [ -n "${4:-}" ]; then
+		end=$(( (end + lmib - 1) / lmib * lmib + $4 * 512 / lss ))
+	fi
+	usable_end=$(( disk_bytes / lss - 2 - 16384 / lss ))
+	if [ $((end - 1)) -gt "$usable_end" ]; then
+		return 1
+	fi
+	say "DATA creating $name ($((sectors / lmib)) MiB) on $disk from sector $start"
+	echo "start=$start, size=$sectors, type=$type, name=$name" | sfdisk --append --quiet --no-reread "$disk" >/run/miop/sfdisk.log 2>&1 || return 1
+	partx -u "$disk" >/dev/null 2>&1 || blockdev --rereadpt "$disk" >/dev/null 2>&1
+	udevadm settle --timeout=10 2>/dev/null
+	i=0
+	while [ -z "$(onstick "$name")" ] && [ "$i" -lt 50 ]; do
+		sleep 0.2
+		i=$((i + 1))
+	done
+	[ -n "$(onstick "$name")" ]
+}
+
+reserve_root() {
+	if append root-b "$(blockdev --getsz "$root")" "$FS_TYPE_ROOT" "${1:-}"; then
+		dd if=/dev/zero of="$(onstick root-b)" bs=1M count=1 status=none
+	else
+		say "DATA no room for a second root slot, updates will replace the system in place"
+	fi
+}
+
+set_span() {
+	dev=${data##*/}
+	num=$(cat "/sys/class/block/$dev/partition")
+	echo "start=$1, size=$2" | sfdisk --no-reread --no-tell-kernel --quiet --wipe never --wipe-partitions never -N "$num" "$disk" >/run/miop/sfdisk.log 2>&1 || return 1
+	partx -u --nr "$num" "$disk" >/dev/null 2>&1
+	udevadm settle --timeout=10 2>/dev/null
+	[ "$(cat "/sys/class/block/$dev/start")" -eq $(($1 * ss / 512)) ] && [ "$(cat "/sys/class/block/$dev/size")" -eq $(($2 * ss / 512)) ]
+}
+
+copy_to() {
+	bytes=$(((dlast - dstart + 1) * ss))
+	dd if="$data" of="$disk" bs=4M oflag=seek_bytes seek=$(($1 * ss)) conv=notrunc,fsync status=none 2>/run/miop/dd.log || return 1
+	sync
+	echo 3 >/proc/sys/vm/drop_caches
+	dd if="$disk" bs=4M iflag=skip_bytes,count_bytes skip=$(($1 * ss)) count="$bytes" status=none 2>>/run/miop/dd.log | cmp -s - "$data"
+}
+
+grow_data() {
+	[ "$(header label)" = gpt ] || return 0
+	ss=$(header sector-size)
+	first_lba=$(header first-lba)
+	last_lba=$(header last-lba)
+	[ -n "$ss" ] && [ -n "$first_lba" ] && [ -n "$last_lba" ] || return 0
+	mib=$((1048576 / ss))
+	list=$(spans)
+	set -- $(printf '%s\n' "$list" | awk -v d="$data" '$3 == d { print $1, $2 }')
+	[ $# -eq 2 ] || return 0
+	dstart=$1 dlast=$2
+	set -- $(printf '%s\n' "$list" | awk -v d="$(onstick root-b)" '$3 == d { print $1, $2 }')
+	keep=0
+	[ $# -eq 2 ] && keep=$((2 * ($2 - $1 + 1)))
+	have=$(((dlast - dstart + 1) / mib))
+	full=0
+	fs_full "$data" && full=1
+	want=$(wanted_mib "$disk_mib" "$have" "$full")
+	[ "$want" -gt "$have" ] || return 0
+	need=$((want * mib))
+	next=$((last_lba + 1))
+	for s in $(printf '%s\n' "$list" | awk '{ print $1 }'); do
+		[ "$s" -gt "$dlast" ] && [ "$s" -lt "$next" ] && next=$s
+	done
+	if [ $((dstart + need)) -le "$next" ] && { [ "$next" -le "$last_lba" ] || [ $((dstart + need + keep)) -le "$next" ]; }; then
+		say "DATA growing $data in place from $have to $want MiB"
+		if ! set_span "$dstart" "$need"; then
+			set_span "$dstart" $((dlast - dstart + 1)) || { say "DATA none (the partition table changed but the kernel did not take it)"; exit 0; }
+			say "DATA could not grow: $(tail -n1 /run/miop/sfdisk.log 2>/dev/null)"
+		fi
+		return 0
+	fi
+	to=$(printf '%s\n' "$list" | awk -v need="$need" -v mib="$mib" -v first="$first_lba" -v last="$last_lba" -v keep="$keep" '
+		function up(x) { return int((x + mib - 1) / mib) * mib }
+		BEGIN { prev = first - 1 }
+		{ g = up(prev + 1); if (g + need <= $1) { printf "%.0f\n", g; found = 1; exit } if ($2 > prev) prev = $2 }
+		END { if (found) exit; g = up(prev + 1); if (g + need + keep <= last + 1) printf "%.0f\n", g }')
+	if [ -z "$to" ]; then
+		say "DATA stays at $have MiB (no free space for $want MiB on $disk)"
+		return 0
+	fi
+	say "DATA moving $data to sector $to to grow it from $have to $want MiB"
+	grep -qw splash /proc/cmdline && plymouth display-message --text=room 2>/dev/null
+	if ! copy_to "$to"; then
+		say "DATA could not move: the copy did not match ($(tail -n1 /run/miop/dd.log 2>/dev/null))"
+		return 0
+	fi
+	if ! set_span "$to" "$need"; then
+		set_span "$dstart" $((dlast - dstart + 1)) || { say "DATA none (the partition table changed but the kernel did not take it)"; exit 0; }
+		say "DATA could not move: $(tail -n1 /run/miop/sfdisk.log 2>/dev/null)"
+		return 0
+	fi
+	if [ -z "$(blkid -p -o value -s TYPE "$data" 2>/dev/null)" ]; then
+		set_span "$dstart" $((dlast - dstart + 1)) || { say "DATA none (the moved partition is empty and the old one did not come back)"; exit 0; }
+		say "DATA could not move: the moved partition has no filesystem"
+	fi
+}
+
+grow_fs() {
+	part=$(blockdev --getsize64 "$data")
+	fs=$(fs_bytes "$data")
+	[ -n "$fs" ] && [ $((part - fs)) -ge 1048576 ] || return 0
+	if resize2fs "$data" >/run/miop/resize.log 2>&1; then
+		say "DATA grown to $((part / 1048576)) MiB"
+	else
+		say "DATA resize2fs says: $(tail -n1 /run/miop/resize.log)"
+	fi
+}
+
+data=$(onstick data)
+created=0
+root_attempted=0
+if [ -z "$data" ] || [ ! -b "$data" ]; then
+	data_mib=$(wanted_mib "$disk_mib" 0 0)
+	data_sectors=$((data_mib * MIB))
+	root_attempted=1
+	# Reserve the second slot only if data still fits after it.
+	[ -n "$(onstick root-b)" ] || reserve_root "$data_sectors"
+	if ! append data "$data_sectors" "$FS_TYPE_LINUX"; then
+		say "DATA none (no room for $data_mib MiB of saved data on $disk, or sfdisk failed: $(tail -n1 /run/miop/sfdisk.log 2>/dev/null))"
+		exit 0
+	fi
+	data=$(onstick data)
+	if [ -z "$data" ] || [ ! -b "$data" ]; then
+		say "DATA none (the new partition did not appear)"
+		exit 0
+	fi
+	created=1
+fi
+
+if [ "$created" = 0 ] && data_is_marked "$data"; then
+	created=1
+fi
+
+if [ "$created" = 0 ]; then
+	fs=
+	probe=0
+	fs=$(blkid -p -o value -s TYPE "$data" 2>/dev/null) || probe=$?
+	case "$probe:$fs" in
+	0:ext4)
+		check=0
+		e2fsck -p "$data" >/run/miop/fsck.log 2>&1 || check=$?
+		if [ "$check" -gt 1 ]; then
+			fail_data "filesystem check failed: $(tail -n1 /run/miop/fsck.log)"
+		fi
+		;;
+	2:)
+		size=$(blockdev --getsize64 "$data") || size=0
+		if [ "$size" -gt 0 ] && cmp -s -n "$size" "$data" /dev/zero; then
+			created=1
+		else
+			fail_data "the existing partition has no readable filesystem"
+		fi
+		;;
+	*)
+		fail_data "cannot identify an ext4 filesystem on $data"
+		;;
+	esac
+fi
+
+if [ "$created" = 1 ] && ! format_data "$data" >/run/miop/mkfs.log 2>&1; then
+	fail_data "mkfs failed: $(tail -n1 /run/miop/mkfs.log)"
+fi
+
+if [ "$root_attempted" = 0 ] && [ -z "$(onstick root-b)" ]; then
+	reserve_root
+fi
+
+grow_data
+
+if mount -o rw,noatime,nodev,nosuid,noexec,errors=remount-ro,commit=5 "$data" "$MNT"; then
+	if uuid=$(blkid -p -o value -s UUID "$data") && [ -n "$uuid" ]; then
+		printf '%s\n' "$uuid" >/run/miop/data-uuid
+	fi
+	grow_fs
+	if ! hand_to_session; then
+		umount "$MNT"
+		fail_data "cannot prepare the saved profile directory"
+	fi
+	say "DATA mounted $data at $MNT ($(df -h --output=avail "$MNT" | tail -n1 | tr -d ' ') free)"
+else
+	fail_data "could not mount $data"
+fi
+exit 0

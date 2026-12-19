@@ -1,0 +1,612 @@
+mount_top()
+{
+	:
+}
+
+mount_premount()
+{
+	:
+}
+
+mount_bottom()
+{
+	:
+}
+
+miop_say()
+{
+	if [ "$miop_splash" = 1 ]; then
+		echo "miop: $*" >/dev/kmsg 2>/dev/null
+	else
+		echo "miop: $*" >&2
+	fi
+}
+
+miop_progress()
+{
+	[ "$miop_splash" = 1 ] && plymouth system-update --progress="$1" 2>/dev/null
+	return 0
+}
+
+miop_message()
+{
+	[ "$miop_splash" = 1 ] && plymouth display-message --text="$1" 2>/dev/null
+	return 0
+}
+
+miop_fatal()
+{
+	miop_say "$2"
+	if [ "$slot" != b ] && [ "$miop_splash" = 1 ] && plymouth --ping 2>/dev/null; then
+		plymouth display-message --text="$1" 2>/dev/null
+		if key=$(plymouth watch-keystroke 2>/dev/null); then
+			case "$key" in
+			d | D)
+				plymouth quit 2>/dev/null
+				{
+					printf '\033c'
+					dmesg | tail -n 30
+					printf "\nPress any key to restart.\n"
+				} >/dev/tty0 2>/dev/null
+				stty -icanon -echo min 1 </dev/tty0 2>/dev/null
+				dd bs=1 count=1 </dev/tty0 >/dev/null 2>&1
+				reboot -f
+				echo b >/proc/sysrq-trigger
+				;;
+			*)
+				reboot -f
+				echo b >/proc/sysrq-trigger
+				;;
+			esac
+		fi
+	fi
+	panic "$2"
+}
+
+miop_wait_stick()
+{
+	w_at=0
+	w_told=0
+	while [ ! -b "$1" ]; do
+		[ "$w_at" -ge 90 ] && return 1
+		if [ "$w_at" -ge "$2" ] && [ "$w_told" = 0 ]; then
+			miop_message plug
+			w_told=1
+		fi
+		udevadm settle --timeout=1 2>/dev/null
+		sleep 1
+		w_at=$((w_at + 1))
+	done
+	return 0
+}
+
+miop_copy()
+{
+	c_total=$(($3 / 1048576))
+	c_at=0
+	: >"$2"
+	while [ "$c_at" -lt "$c_total" ]; do
+		c_n=$((c_total - c_at))
+		[ "$c_n" -gt 16 ] && c_n=16
+		dd if="$1" of="$2" bs=1M skip="$c_at" seek="$c_at" count="$c_n" iflag=fullblock conv=notrunc 2>/dev/null || return 1
+		c_at=$((c_at + c_n))
+		miop_progress $((c_at * 85 / c_total))
+	done
+}
+
+miop_trailer()
+{
+	t_want=$2
+	t_line=$(dd if="$1" bs=1M skip=$(($2 / 1048576)) count=1 iflag=fullblock 2>/dev/null | head -c 200 | head -n 1 | tr -cd 'a-z0-9 -')
+	set -- $t_line
+	[ "$1" = miop-root-sha256 ] || return 1
+	t_sha=$2
+	t_size=$3
+	case "$t_sha" in
+	*[!0-9a-f]* | "") t_sha=bad ;;
+	esac
+	[ "${#t_sha}" -eq 64 ] || t_sha=bad
+	case "$t_size" in
+	*[!0-9]* | "") t_size=0 ;;
+	esac
+	if [ "${#t_size}" -gt 15 ] || [ "$t_size" -le 0 ] || [ "$t_size" -gt "$t_want" ]; then
+		t_size=$t_want
+		t_sha=bad
+	fi
+	return 0
+}
+
+miop_sum()
+{
+	rm -f "$work/sum" "$work/sum.pid"
+	( head -c "$2" <"$1" & echo $! >"$work/sum.pid"; wait ) | sha256sum >"$work/sum" &
+	s_pid=$!
+	s_shown=-1
+	while kill -0 "$s_pid" 2>/dev/null; do
+		s_pos=$(sed -n 's/^pos:[[:space:]]*//p' "/proc/$(cat "$work/sum.pid" 2>/dev/null)/fdinfo/0" 2>/dev/null)
+		if [ -n "$s_pos" ]; then
+			s_now=$(($3 + s_pos * ($4 - $3) / $2))
+			[ "$s_now" != "$s_shown" ] && miop_progress "$s_now"
+			s_shown=$s_now
+		fi
+		sleep 0.2 2>/dev/null || sleep 1
+	done
+	wait "$s_pid"
+	miop_progress "$4"
+	cut -d' ' -f1 "$work/sum"
+}
+
+miop_verify()
+{
+	if ! miop_trailer "$dev" "$want"; then
+		miop_say "no checksum trailer after the root image"
+		return 1
+	fi
+	miop_message check
+	v_sum=$(miop_sum "$1" "$t_size" "$2" 100)
+	miop_message "$3"
+	[ "$v_sum" = "$t_sha" ] && return 0
+	miop_say "the root image checksum does not match ($1)"
+	return 1
+}
+
+miop_meminfo_kb()
+{
+	while read -r key value unit; do
+		if [ "$key" = "$1:" ]; then
+			echo "$value"
+			return
+		fi
+	done < /proc/meminfo
+}
+
+miop_squashfs_size()
+{
+	magic=$(dd if="$1" bs=1 count=4 2>/dev/null)
+	[ "$magic" = hsqs ] || return 1
+	set -- $(dd if="$1" bs=1 skip=40 count=8 2>/dev/null | od -An -v -tu1)
+	[ $# -eq 8 ] || return 1
+	size=$(($1 + ($2 << 8) + ($3 << 16) + ($4 << 24) + ($5 << 32) + ($6 << 40)))
+	[ "$size" -gt 0 ] || return 1
+	echo "$size"
+}
+
+miop_diagnose()
+{
+	[ -n "$miop_checked" ] && return "$miop_checked"
+	miop_checked=2
+	d_dev="$1"
+	d_bytes="$2"
+	d_want="$3"
+	d_trailer=$(dd if="$d_dev" bs=1M skip=$((d_want / 1048576)) count=1 iflag=fullblock 2>/dev/null | head -c 200 | head -n 1 | tr -cd 'a-z0-9 -')
+	set -- $d_trailer
+	if [ "$1" != miop-root-sha256 ]; then
+		miop_say "CHECK: no checksum trailer after the root image: the image on the stick is incomplete or damaged."
+		miop_say "CHECK: re-flash it (Rufus: close and reopen it first, so it re-reads the file size)."
+		return 2
+	fi
+	d_expected="$2"
+	d_size="$3"
+	miop_say "CHECK: verifying the root image checksum (a few seconds)"
+	miop_message check
+	d_actual=$(head -c "$d_size" "$d_dev" | sha256sum | cut -d' ' -f1)
+	if [ "$d_actual" = "$d_expected" ]; then
+		miop_say "CHECK: the root image on the stick is intact (checksum matches); the failure has another cause."
+		miop_checked=0
+	else
+		miop_say "CHECK: checksum MISMATCH: the root image on the stick is corrupt. Re-flash it, or try another stick."
+		miop_checked=1
+	fi
+	return "$miop_checked"
+}
+
+miop_broken()
+{
+	if miop_diagnose "$dev" "$bytes" "$((((bytes + 1048575) / 1048576) * 1048576))"; then
+		miop_fatal failed "$1"
+	fi
+	miop_fatal damaged "$1"
+}
+
+miop_twins()
+{
+	t_n=0
+	for t_ev in /sys/class/block/*/uevent; do
+		grep -qx DEVTYPE=partition "$t_ev" 2>/dev/null || continue
+		if [ -n "$1" ]; then
+			t_dev=/dev/$(sed -n 's/^DEVNAME=//p' "$t_ev")
+			udevadm info -q property -n "$t_dev" 2>/dev/null | grep -qix "ID_PART_ENTRY_UUID=$1" || continue
+		else
+			grep -qx "PARTNAME=root-$slot" "$t_ev" 2>/dev/null || continue
+		fi
+		t_n=$((t_n + 1))
+	done
+	[ "$t_n" -gt 1 ]
+}
+
+miop_part()
+{
+	p_name=$(readlink -f "$dev")
+	p_name=${p_name##*/}
+	p_disk=$(readlink -f "/sys/class/block/$p_name/..")
+	p_disk=${p_disk##*/}
+	for p_ev in /sys/class/block/"$p_disk"/*/uevent; do
+		if grep -qx "PARTNAME=$1" "$p_ev" 2>/dev/null; then
+			echo "/dev/$(sed -n 's/^DEVNAME=//p' "$p_ev")"
+			return 0
+		fi
+	done
+	return 1
+}
+
+miop_root_sum()
+{
+	head -c "$2" "$1" 2>/dev/null | sha256sum | cut -d' ' -f1
+}
+
+miop_resume()
+{
+	r_esp=$(miop_part ESP) || return 0
+	mkdir -p "$work/esp" "$work/data"
+	mount -t vfat -o ro "$r_esp" "$work/esp" 2>/dev/null || return 0
+	r_mark=$(sed -n 's/^inplace=//p' "$work/esp/EFI/debian/grubenv" 2>/dev/null | tr -cd 'a-f0-9:')
+	umount "$work/esp"
+	[ -n "$r_mark" ] || return 0
+	r_sha=${r_mark%%:*}
+	r_size=${r_mark##*:}
+	[ -n "$r_sha" ] && [ -n "$r_size" ] && [ "$r_size" -gt 0 ] 2>/dev/null || return 0
+	miop_message finish
+	[ "$(miop_root_sum "$dev" "$r_size")" = "$r_sha" ] && return 0
+	miop_say "the last update did not finish writing root-a, finishing it"
+	r_data=$(miop_part data) || miop_fatal damaged "miop: no data partition to finish the update from"
+	modprobe ext4 2>/dev/null
+	mount -t ext4 -o ro "$r_data" "$work/data" || miop_fatal damaged "miop: cannot open the data partition to finish the update"
+	r_src="$work/data/miop-update/root.img"
+	if [ -L "$work/data/miop-update" ] || [ -L "$r_src" ] || [ ! -f "$r_src" ] ||
+		[ "$(wc -c <"$r_src" | tr -d '[:space:]')" != "$r_size" ] || [ "$(miop_root_sum "$r_src" "$r_size")" != "$r_sha" ]; then
+		umount "$work/data"
+		miop_fatal damaged "miop: the staged update is damaged, so root-a cannot be finished"
+	fi
+	r_try=1
+	while [ "$r_try" -le 3 ]; do
+		dd if="$r_src" of="$dev" bs=1M count=$(((r_size + 1048575) / 1048576)) iflag=fullblock conv=fsync 2>/dev/null
+		if [ "$(miop_root_sum "$dev" "$r_size")" = "$r_sha" ]; then
+			umount "$work/data"
+			miop_say "the update is finished"
+			return 0
+		fi
+		r_try=$((r_try + 1))
+	done
+	umount "$work/data"
+	miop_fatal damaged "miop: root-a does not read back the finished update"
+}
+
+miop_ventoy_read()
+{
+	modprobe efivarfs 2>/dev/null
+	if [ -d /sys/firmware/efi/efivars ] && ! grep -q " /sys/firmware/efi/efivars " /proc/mounts 2>/dev/null; then
+		mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null || true
+	fi
+	v_src=
+	v_skip=0
+	v_efi=/sys/firmware/efi/efivars/VentoyOsParam-77772020-2e77-6576-6e74-6f792e6e6574
+	v_acpi=/sys/firmware/acpi/tables/VTOY
+	if [ -r "$v_efi" ]; then
+		v_src="$v_efi"
+		v_skip=4
+	elif [ -r "$v_acpi" ]; then
+		if [ "$(dd if="$v_acpi" bs=1 count=4 2>/dev/null)" = VTOY ]; then
+			v_src="$v_acpi"
+			v_skip=36
+		fi
+	fi
+	[ -n "$v_src" ] || return 1
+	dd if="$v_src" of="$work/vtoy.bin" bs=1 skip="$v_skip" count=512 2>/dev/null || return 1
+	[ "$(wc -c <"$work/vtoy.bin" 2>/dev/null | tr -d '[:space:]')" = 512 ] || return 1
+	v_magic=$(dd if="$work/vtoy.bin" bs=1 count=16 2>/dev/null | od -An -v -tx1 | tr -d ' \t\n')
+	[ "$v_magic" = 20207777772e76656e746f792e6e6574 ] || return 1
+	v_sum=0
+	for v_b in $(od -An -v -tu1 "$work/vtoy.bin"); do
+		v_sum=$((v_sum + v_b))
+	done
+	[ $((v_sum & 255)) -eq 0 ] || return 1
+	vtoy_guid=$(dd if="$work/vtoy.bin" bs=1 skip=17 count=16 2>/dev/null | od -An -v -tx1 | tr -d ' \t\n')
+	set -- $(dd if="$work/vtoy.bin" bs=1 skip=41 count=4 2>/dev/null | od -An -v -tu1)
+	[ $# -eq 4 ] || return 1
+	vtoy_part_id=$(($1 + ($2 << 8)))
+	vtoy_part_type=$(($3 + ($4 << 8)))
+	[ "$vtoy_part_id" -ge 1 ] || return 1
+	case "$vtoy_part_type" in
+	0) vtoy_fs=exfat ;;
+	1) vtoy_fs=ntfs3 ;;
+	2) vtoy_fs=ext4 ;;
+	3) vtoy_fs=xfs ;;
+	4) vtoy_fs=udf ;;
+	5) vtoy_fs=vfat ;;
+	*) vtoy_fs= ;;
+	esac
+	vtoy_img_path=$(dd if="$work/vtoy.bin" bs=1 skip=45 count=384 2>/dev/null | tr '\0' '\n' | head -n 1)
+	case "$vtoy_img_path" in
+	/*) ;;
+	*) return 1 ;;
+	esac
+	case "$vtoy_img_path" in
+	*/../* | */.. | *"
+"*) return 1 ;;
+	esac
+	vtoy_sig=$(dd if="$work/vtoy.bin" bs=1 skip=481 count=4 2>/dev/null | od -An -v -tx1 | tr -d ' \t\n')
+	rm -f "$work/vtoy.bin"
+	return 0
+}
+
+miop_ventoy_find_disk()
+{
+	vtoy_disk=
+	for v_blk in /sys/class/block/*; do
+		[ -e "$v_blk/partition" ] && continue
+		v_name=${v_blk##*/}
+		case "$v_name" in
+		loop* | ram* | zram* | dm-* | nbd* | sr* | fd*) continue ;;
+		esac
+		[ -b "/dev/$v_name" ] || continue
+		if [ "$vtoy_guid" != 00000000000000000000000000000000 ]; then
+			v_got=$(dd if="/dev/$v_name" bs=1 skip=384 count=16 2>/dev/null | od -An -v -tx1 | tr -d ' \t\n')
+			if [ "$v_got" = "$vtoy_guid" ]; then
+				vtoy_disk="$v_name"
+				return 0
+			fi
+		elif [ "$vtoy_sig" != 00000000 ]; then
+			v_got=$(dd if="/dev/$v_name" bs=1 skip=440 count=4 2>/dev/null | od -An -v -tx1 | tr -d ' \t\n')
+			if [ "$v_got" = "$vtoy_sig" ]; then
+				vtoy_disk="$v_name"
+				return 0
+			fi
+		fi
+	done
+	return 1
+}
+
+miop_ventoy_find_part()
+{
+	vtoy_part=
+	for v_p in /sys/class/block/"$1"/*/partition; do
+		[ -r "$v_p" ] || continue
+		if [ "$(cat "$v_p" 2>/dev/null)" = "$2" ]; then
+			v_pn=${v_p%/partition}
+			v_pn=${v_pn##*/}
+			if [ -b "/dev/$v_pn" ]; then
+				vtoy_part="$v_pn"
+				return 0
+			fi
+		fi
+	done
+	return 1
+}
+
+miop_ventoy_setup()
+{
+	miop_say "Ventoy boot detected ($vtoy_img_path on partition $vtoy_part_id)"
+	miop_message find
+	v_at=0
+	v_told=0
+	while :; do
+		if miop_ventoy_find_disk && miop_ventoy_find_part "$vtoy_disk" "$vtoy_part_id"; then
+			break
+		fi
+		[ "$v_at" -ge 90 ] && miop_fatal missing "miop: Ventoy USB stick did not appear. Is the USB stick plugged in?"
+		if [ "$v_at" -ge 8 ] && [ "$v_told" = 0 ]; then
+			miop_message plug
+			v_told=1
+		fi
+		udevadm settle --timeout=1 2>/dev/null
+		sleep 1
+		v_at=$((v_at + 1))
+	done
+	miop_message find
+	for m in exfat ntfs3 ext4 vfat xfs udf nls_utf8 nls_cp437 nls_ascii; do
+		modprobe "$m" 2>/dev/null
+	done
+	mkdir -p "$work/ventoy-part"
+	v_mounted=0
+	if [ -n "$vtoy_fs" ] && mount -t "$vtoy_fs" -o ro "/dev/$vtoy_part" "$work/ventoy-part" 2>/dev/null; then
+		v_mounted=1
+	elif mount -o ro "/dev/$vtoy_part" "$work/ventoy-part" 2>/dev/null; then
+		v_mounted=1
+	fi
+	[ "$v_mounted" = 1 ] || miop_fatal failed "miop: cannot mount Ventoy partition /dev/$vtoy_part"
+	vtoy_img="$work/ventoy-part$vtoy_img_path"
+	if [ -L "$vtoy_img" ] || [ ! -f "$vtoy_img" ]; then
+		umount "$work/ventoy-part" 2>/dev/null
+		miop_fatal missing "miop: Ventoy image $vtoy_img_path was not found on /dev/$vtoy_part"
+	fi
+	vtoy_loop=$(losetup -fP --show --read-only "$vtoy_img" 2>/dev/null)
+	if [ -z "$vtoy_loop" ] || [ ! -b "$vtoy_loop" ]; then
+		umount "$work/ventoy-part" 2>/dev/null
+		miop_fatal failed "miop: cannot attach Ventoy image $vtoy_img_path as a loop device"
+	fi
+	v_lname=${vtoy_loop##*/}
+	v_root=
+	v_try=0
+	while [ "$v_try" -lt 25 ]; do
+		udevadm settle --timeout=1 2>/dev/null
+		for v_ev in /sys/class/block/"$v_lname"/*/uevent; do
+			[ -r "$v_ev" ] || continue
+			if grep -qx "PARTNAME=root-$slot" "$v_ev" 2>/dev/null || grep -qx "PARTNAME=root-a" "$v_ev" 2>/dev/null; then
+				v_root=/dev/$(sed -n 's/^DEVNAME=//p' "$v_ev")
+				[ -b "$v_root" ] && break
+				v_root=
+			fi
+		done
+		[ -n "$v_root" ] && break
+		if [ -b "${vtoy_loop}p2" ]; then
+			v_root="${vtoy_loop}p2"
+			break
+		fi
+		sleep 0.2 2>/dev/null || sleep 1
+		v_try=$((v_try + 1))
+	done
+	if [ -z "$v_root" ] || [ ! -b "$v_root" ]; then
+		losetup -d "$vtoy_loop" 2>/dev/null
+		umount "$work/ventoy-part" 2>/dev/null
+		miop_fatal damaged "miop: Ventoy image $vtoy_img_path has no root partition"
+	fi
+	dev="$v_root"
+	v_pseq=$(sed -n 's/^DISKSEQ=//p' "/sys/class/block/$vtoy_part/uevent" 2>/dev/null)
+	{
+		printf 'DISK=%s\n' "$vtoy_disk"
+		printf 'PART=%s\n' "$vtoy_part"
+		printf 'PART_ID=%s\n' "$vtoy_part_id"
+		printf 'PART_TYPE=%s\n' "${vtoy_fs:-auto}"
+		printf 'DISK_GUID=%s\n' "$vtoy_guid"
+		printf 'DISK_SIG=%s\n' "$vtoy_sig"
+		printf 'DISKSEQ=%s\n' "$v_pseq"
+		printf 'IMG_PATH=%s\n' "$vtoy_img_path"
+	} >"$work/ventoy"
+	miop_say "Ventoy root partition is $dev (from /dev/$vtoy_part$vtoy_img_path)"
+}
+
+mountroot()
+{
+	. /scripts/functions
+
+	slot=a
+	rootdev=
+	nocopy=0
+	miop_splash=0
+	miop_checked=
+	ventoy=0
+	vtoy_loop=
+	for x in $(cat /proc/cmdline); do
+		case "$x" in
+		splash) [ -x /bin/plymouth ] || [ -x /usr/bin/plymouth ] || [ -x /sbin/plymouth ] && miop_splash=1 ;;
+		miop.slot=*) slot="${x#miop.slot=}" ;;
+		miop.root=PARTUUID=*) rootdev="/dev/disk/by-partuuid/${x#miop.root=PARTUUID=}" ;;
+		miop.nocopy) nocopy=1 ;;
+		esac
+	done
+
+	for m in loop squashfs overlay; do
+		modprobe "$m" 2>/dev/null
+	done
+
+	work=/run/miop
+	mkdir -p "$work"
+
+	want_dev="${rootdev:-/dev/disk/by-partlabel/root-$slot}"
+	if miop_ventoy_read; then
+		ventoy=1
+		miop_ventoy_setup
+	else
+		dev="$want_dev"
+		miop_say "waiting for $dev"
+		miop_message find
+		miop_wait_stick "$want_dev" 8 || miop_fatal missing "miop: root partition $want_dev did not appear. Is the USB stick plugged in?"
+		miop_message find
+		udevadm settle --timeout=3 2>/dev/null
+		if miop_twins "${rootdev:+${rootdev##*/}}"; then
+			miop_fatal twin "miop: more than one disk has the partition $want_dev. Unplug the other Miop stick."
+		fi
+		dev=$(readlink -f "$want_dev")
+
+		echo "${dev##*/} $(sed -n 's/^DISKSEQ=//p' "/sys/class/block/${dev##*/}/uevent")" >"$work/root"
+		miop_resume
+	fi
+
+	bytes=$(miop_squashfs_size "$dev") || miop_fatal damaged "miop: $dev does not start with a squashfs image"
+	miop_say "root image is $((bytes / 1048576)) MiB"
+
+	work=/run/miop
+	mkdir -p "$work/img" "$work/ro" "$work/rw"
+
+	avail_kb=$(miop_meminfo_kb MemAvailable)
+	need_kb=$((bytes / 1024 + 384 * 1024))
+	mode=ram
+	why=
+	if [ "$nocopy" = 1 ]; then
+		mode=usb
+		miop_say "miop.nocopy: running from the stick"
+	elif [ "$avail_kb" -lt "$need_kb" ]; then
+		mode=usb
+		why=memory
+		miop_say "WARNING: only $((avail_kb / 1024)) MiB RAM free, need $((need_kb / 1024)) MiB: running from the stick, do not remove it"
+	fi
+
+	if [ "$mode" = ram ]; then
+		mount -t tmpfs -o "size=$((bytes / 1024 + 4096))k,mode=0700" tmpfs "$work/img" || miop_fatal memory "miop: cannot create the RAM disk"
+		miop_say "copying the root image to RAM"
+		miop_message copy
+		src="$work/img/root.sfs"
+		want=$((((bytes + 1048575) / 1048576) * 1048576))
+		copied=0
+		try=1
+		while [ $try -le 3 ]; do
+			miop_copy "$dev" "$src" "$want"
+			copied=$(wc -c <"$src")
+			magic=$(dd if="$src" bs=1 count=4 2>/dev/null)
+			if [ "$copied" -eq "$want" ] && [ "$magic" = hsqs ] && miop_verify "$src" 85 copy; then
+				break
+			fi
+			miop_say "copy attempt $try failed: got $copied of $want bytes"
+			rm -f "$src"
+			magic=
+			if [ "$ventoy" = 1 ] && [ ! -b "/dev/$vtoy_part" ]; then
+				miop_say "the Ventoy stick is gone, waiting for it"
+				[ -n "$vtoy_loop" ] && losetup -d "$vtoy_loop" 2>/dev/null
+				vtoy_loop=
+				umount -l "$work/ventoy-part" 2>/dev/null
+				miop_ventoy_setup
+				miop_message copy
+				continue
+			elif [ "$ventoy" = 0 ] && [ ! -b "$dev" ]; then
+				miop_say "the stick is gone, waiting for it"
+				miop_wait_stick "$want_dev" 0 || miop_fatal missing "miop: the USB stick was removed during the copy"
+				udevadm settle --timeout=3 2>/dev/null
+				dev=$(readlink -f "$want_dev")
+				echo "${dev##*/} $(sed -n 's/^DISKSEQ=//p' "/sys/class/block/${dev##*/}/uevent")" >"$work/root"
+				miop_message copy
+				continue
+			fi
+			miop_message retry
+			try=$((try + 1))
+		done
+		if [ "$copied" -eq "$want" ] && [ "$magic" = hsqs ] && mount -t squashfs -o ro,loop "$src" "$work/ro"; then
+			miop_say "root image is in RAM ($copied bytes)"
+			if [ "$ventoy" = 1 ]; then
+				[ -n "$vtoy_loop" ] && losetup -d "$vtoy_loop" 2>/dev/null
+				vtoy_loop=
+				umount "$work/ventoy-part" 2>/dev/null
+				rmdir "$work/ventoy-part" 2>/dev/null || true
+			fi
+		else
+			miop_say "WARNING: could not use the RAM copy ($copied of $want bytes): running from the stick, do not remove it"
+			miop_diagnose "$dev" "$bytes" "$want"
+			[ "$miop_checked" != 0 ] && miop_fatal damaged "miop: the root image on the stick is damaged"
+			mode=usb
+			why=copy
+			rm -f "$src"
+			umount "$work/img" 2>/dev/null
+		fi
+	fi
+	if [ "$mode" = usb ]; then
+		miop_message stick
+		if [ -z "$miop_checked" ]; then
+			want=$((((bytes + 1048575) / 1048576) * 1048576))
+			miop_verify "$dev" 0 stick || miop_broken "miop: the root image on the stick is damaged"
+		fi
+		mount -t squashfs -o ro "$dev" "$work/ro" || miop_broken "miop: cannot mount the root image from $dev"
+	fi
+	echo "$mode" >"$work/boot-mode"
+	[ -n "$why" ] && echo "$why" >"$work/boot-why"
+
+	mount -t tmpfs -o mode=0755 tmpfs "$work/rw" || miop_fatal memory "miop: cannot create the overlay tmpfs"
+	mkdir -p "$work/rw/upper" "$work/rw/work"
+	mount -t overlay overlay -o "lowerdir=$work/ro,upperdir=$work/rw/upper,workdir=$work/rw/work" "${rootmnt}" \
+		|| miop_broken "miop: cannot mount the root overlay"
+
+	if [ -d /miop-dev ]; then
+		cp -a /miop-dev/. "${rootmnt}/" && miop_say "development files applied over the root"
+	fi
+
+	[ "$mode" = ram ] && miop_message root
+	miop_say "root ready (mode: $mode)"
+}

@@ -318,12 +318,12 @@ pub fn serve(
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         let Some(peer) = peer_uid(&stream).filter(|uid| *uid == 0 || allowed.contains(uid)) else {
-            eprintln!("mio-helper: refused a caller that is not the session");
+            eprintln!("miop-helper: refused a caller that is not the session");
             continue;
         };
         if live.fetch_add(1, Ordering::AcqRel) >= MAX_CALLS {
             live.fetch_sub(1, Ordering::AcqRel);
-            eprintln!("mio-helper: refused a caller over {MAX_CALLS} open calls");
+            eprintln!("miop-helper: refused a caller over {MAX_CALLS} open calls");
             continue;
         }
         let call = Call(live.clone());
@@ -333,7 +333,7 @@ pub fn serve(
             .spawn(move || {
                 let _call = call;
                 if let Err(e) = handle(stream, peer, &*handler) {
-                    eprintln!("mio-helper: {e:#}");
+                    eprintln!("miop-helper: {e:#}");
                 }
             });
     }

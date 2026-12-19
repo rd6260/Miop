@@ -23,7 +23,7 @@ impl Kernel for Linux {
     }
 
     fn mount(&self, source: &str, target: &Path, fstype: &str, data: &str) -> io::Result<()> {
-        if !mio_helper::remote() {
+        if !miop_helper::remote() {
             return self.mount_here(source, target, fstype, data);
         }
         let asked = crate::privileged::NetMount {
@@ -32,7 +32,7 @@ impl Kernel for Linux {
             fstype: fstype.to_owned(),
             data: data.to_owned(),
         };
-        match mio_helper::call::<_, Result<(), i32>>(crate::privileged::NET_MOUNT, &asked) {
+        match miop_helper::call::<_, Result<(), i32>>(crate::privileged::NET_MOUNT, &asked) {
             Ok(Ok(())) => Ok(()),
             Ok(Err(errno)) => Err(io::Error::from_raw_os_error(errno)),
             Err(e) => Err(io::Error::other(format!("{e:#}"))),
@@ -40,16 +40,16 @@ impl Kernel for Linux {
     }
 
     fn detach(&self, target: &Path) {
-        if mio_helper::remote() {
-            let _ = mio_helper::call::<_, ()>(crate::privileged::NET_DETACH, &target);
+        if miop_helper::remote() {
+            let _ = miop_helper::call::<_, ()>(crate::privileged::NET_DETACH, &target);
         } else {
             self.detach_here(target);
         }
     }
 
     fn abort(&self, target: &Path) {
-        if mio_helper::remote() {
-            let _ = mio_helper::call::<_, ()>(crate::privileged::NET_ABORT, &target);
+        if miop_helper::remote() {
+            let _ = miop_helper::call::<_, ()>(crate::privileged::NET_ABORT, &target);
         } else {
             self.abort_here(target);
         }

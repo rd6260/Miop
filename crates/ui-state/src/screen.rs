@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use mio_core::media::MediaKey;
-use mio_system::Power;
+use miop_core::media::MediaKey;
+use miop_system::Power;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {

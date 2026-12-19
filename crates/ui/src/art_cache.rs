@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
-use mio_anilist::{ArtKind, Picture};
+use miop_anilist::{ArtKind, Picture};
 use slint::{Image, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer};
 
 use crate::meta::{ART_BUDGET, ART_IN_VIEW};

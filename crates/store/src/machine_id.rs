@@ -134,9 +134,9 @@ fn identity(ids: &HardwareIds, always_mac: bool) -> Option<MachineId> {
 }
 
 pub fn read_hardware_ids() -> HardwareIds {
-    if mio_helper::remote() {
-        return mio_helper::call(HARDWARE_IDS, &()).unwrap_or_else(|e| {
-            eprintln!("mio-store: cannot read the machine's ids: {e:#}");
+    if miop_helper::remote() {
+        return miop_helper::call(HARDWARE_IDS, &()).unwrap_or_else(|e| {
+            eprintln!("miop-store: cannot read the machine's ids: {e:#}");
             HardwareIds::default()
         });
     }
@@ -144,7 +144,7 @@ pub fn read_hardware_ids() -> HardwareIds {
 }
 
 pub fn serve(op: &str) -> Option<anyhow::Result<serde_json::Value>> {
-    (op == HARDWARE_IDS).then(|| mio_helper::reply(read_hardware_ids_here()))
+    (op == HARDWARE_IDS).then(|| miop_helper::reply(read_hardware_ids_here()))
 }
 
 #[cfg(target_os = "linux")]

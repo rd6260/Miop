@@ -1,5 +1,6 @@
 import { Theme } from "../theme.slint";
 import { TrackerGlyph } from "../components/tracker-glyph.slint";
+import { Icon } from "../components/icon.slint";
 import { Icons } from "../icons.slint";
 import { Button } from "../components/button.slint";
 import { OnboardingFrame, StepNav } from "frame.slint";
@@ -59,13 +60,33 @@ component AccountRow inherits Rectangle {
                 font-size: Theme.font-small;
             }
         }
-        Rectangle {
+        if root.done: HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Rectangle {
+                width: 18px;
+                Icon {
+                    y: (parent.height - self.height) / 2;
+                    source: Icons.circle-check;
+                    tint: Theme.ok;
+                    size: 18px;
+                }
+            }
+            Text {
+                text: "Sign-in successful";
+                color: Theme.ok;
+                font-size: Theme.font-small;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+        if !root.done: Rectangle {
             width: sign-in.width;
             height: parent.height;
             sign-in := Button {
                 y: (parent.height - self.height) / 2;
-                text: root.done ? "Sign out" : "Sign in";
-                icon: root.done ? Icons.log-out : Icons.log-in;
+                text: "Sign in";
+                icon: Icons.log-in;
                 kind: "ghost";
                 focused: root.focused;
                 clicked => {

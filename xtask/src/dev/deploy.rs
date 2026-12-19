@@ -22,9 +22,9 @@ pub(super) fn exec(host: Option<String>, cmd: &str) -> Result<(), String> {
 
 pub(super) fn build_linux(package: &str, bin: &str) -> Result<PathBuf, String> {
     crate::linux(&format!(
-        "export PATH=$HOME/.cargo/bin:$PATH CARGO_TARGET_DIR=/var/tmp/mio-build/target; \
+        "export PATH=$HOME/.cargo/bin:$PATH CARGO_TARGET_DIR=/var/tmp/miop-build/target; \
          python3 image/cargo-build.py --release -p {package}; mkdir -p .local/dev; \
-         cp /var/tmp/mio-build/target/release/{bin} .local/dev/{bin}"
+         cp /var/tmp/miop-build/target/release/{bin} .local/dev/{bin}"
     ))?;
     Ok(crate::root().join(".local").join("dev").join(bin))
 }
@@ -39,7 +39,7 @@ pub(super) fn binary(opts: &[&str], package: &str, bin: &str) -> Result<Vec<u8>,
 }
 
 pub(super) fn push_app(host: Option<String>, opts: &[&str]) -> Result<(), String> {
-    let bytes = binary(opts, "mio-os", "mio")?;
+    let bytes = binary(opts, "miop-os", "miop")?;
     let s = session(host, 120)?;
     println!("dev: sending {} MiB", bytes.len() >> 20);
     let reply = s
@@ -59,7 +59,7 @@ pub(super) fn push_app(host: Option<String>, opts: &[&str]) -> Result<(), String
 }
 
 pub(super) fn put_path(remote: &str, mode: Option<&str>) -> String {
-    let mut path = format!("/file?path={}", mio_dev::http::encode(remote));
+    let mut path = format!("/file?path={}", miop_dev::http::encode(remote));
     if let Some(mode) = mode {
         path.push_str("&mode=");
         path.push_str(mode);
@@ -86,7 +86,7 @@ pub(super) fn put(
 }
 
 pub(super) fn push_devd(host: Option<String>, opts: &[&str]) -> Result<(), String> {
-    let bytes = binary(opts, "mio-devd", "mio-devd")?;
+    let bytes = binary(opts, "miop-devd", "miop-devd")?;
     let s = session(host.clone(), 120)?;
     s.send("PUT", "/devd", &bytes)?;
     std::thread::sleep(Duration::from_secs(2));
@@ -96,7 +96,7 @@ pub(super) fn push_devd(host: Option<String>, opts: &[&str]) -> Result<(), Strin
 pub(super) fn revert_devd(host: Option<String>) -> Result<(), String> {
     let v = session(host.clone(), 30)?.send_json("DELETE", "/devd", "")?;
     if v["reverted"] != true {
-        println!("dev: mio-devd is already the image's");
+        println!("dev: miop-devd is already the image's");
         return Ok(());
     }
     std::thread::sleep(Duration::from_secs(2));
@@ -168,7 +168,7 @@ pub(crate) fn push(host: Option<String>, opts: PushOpts) -> Result<(), String> {
         }
     }
     let manifest_sha256 = std::fs::read(bundle.join("manifest.json"))
-        .map(|m| mio_dev::sha256_hex(&m))
+        .map(|m| miop_dev::sha256_hex(&m))
         .map_err(|e| format!("cannot read the manifest: {e}"))?;
     let s = session(host.clone(), 30)?;
     let local = std::net::UdpSocket::bind("0.0.0.0:0")
@@ -183,7 +183,7 @@ pub(crate) fn push(host: Option<String>, opts: PushOpts) -> Result<(), String> {
     let control = s
         .send_json("GET", "/control", "")
         .is_ok_and(|v| v["control"] == true);
-    let code = mio_util::random::six_digit_code()?;
+    let code = miop_util::random::six_digit_code()?;
     s.send_json(
         "POST",
         "/update",
@@ -224,7 +224,7 @@ pub(crate) fn push(host: Option<String>, opts: PushOpts) -> Result<(), String> {
                 let e = v["error"].as_str().unwrap_or("");
                 let hint = if cfg!(windows) && e.contains(&url) {
                     format!(
-                        "\nthe machine cannot connect back to this PC. Allow it once, in an administrator PowerShell:\n  New-NetFirewallRule -DisplayName \"Mio push (xtask)\" -Direction Inbound -Action Allow -Profile Private -Program \"{}\"",
+                        "\nthe machine cannot connect back to this PC. Allow it once, in an administrator PowerShell:\n  New-NetFirewallRule -DisplayName \"Miop push (xtask)\" -Direction Inbound -Action Allow -Profile Private -Program \"{}\"",
                         std::env::current_exe()
                             .map(|p| p.display().to_string())
                             .unwrap_or_default()

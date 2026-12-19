@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use mio_sources::local::{self, DirEntry};
+use miop_sources::local::{self, DirEntry};
 
 use super::{App, post, with_app};
 use crate::browser::BrowserState;

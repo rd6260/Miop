@@ -277,7 +277,7 @@ mod platform {
         let offset = target.first * SECTOR;
         let old_size = (target.last - target.first + 1) * SECTOR;
         let bytes = (new_last - target.first + 1) * SECTOR;
-        let guid = mio_util::gpt::guid_string(&target.guid);
+        let guid = miop_util::gpt::guid_string(&target.guid);
         let script = format!(
             "$ErrorActionPreference = 'Stop'; \
             $p = Get-Partition -DiskNumber {number} | Where-Object {{ $_.Offset -eq {offset} -and $_.Size -eq {old_size} -and $_.Guid -and ([Guid]$_.Guid -eq [Guid]'{guid}') }}; \

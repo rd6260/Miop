@@ -5,8 +5,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result};
-use mio_core::library::is_video_file;
-use mio_core::media::FileEntry;
+use miop_core::library::is_video_file;
+use miop_core::media::FileEntry;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntryKind {
@@ -383,7 +383,7 @@ mod tests {
             fs::write(root.join(name), b"data").unwrap();
         }
         let found = scan_files(root, 0, |p| {
-            is_video_file(p) || mio_core::library::is_torrent_source(p)
+            is_video_file(p) || miop_core::library::is_torrent_source(p)
         });
         let names: Vec<_> = found
             .iter()

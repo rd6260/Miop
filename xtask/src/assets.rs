@@ -131,7 +131,7 @@ pub fn i18n(_: &[String]) -> Result<(), String> {
         .collect();
     files.sort();
     let mut cmd = Command::new("slint-tr-extractor");
-    cmd.arg("-o").arg(ui.join("i18n/mio.pot")).args(files);
+    cmd.arg("-o").arg(ui.join("i18n/miop.pot")).args(files);
     run(&mut cmd).map_err(|e| {
         format!("{e}\n(install the extractor with `cargo install slint-tr-extractor`)")
     })

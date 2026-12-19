@@ -2,9 +2,9 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use mio_anilist::{Ask, Event, Service, Show};
-use mio_extensions::{Extensions, Options, Prefs, SearchRequest, Status, build_query};
-use mio_store::{MemoryStore, Store};
+use miop_anilist::{Ask, Event, Service, Show};
+use miop_extensions::{Extensions, Options, Prefs, SearchRequest, Status, build_query};
+use miop_store::{MemoryStore, Store};
 
 struct Args {
     repository: String,

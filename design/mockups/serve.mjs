@@ -31,11 +31,11 @@ async function gallery() {
       ? `<figure id="${f}"><div class="pair">${img("/png/" + f)}${img("/preview/" + f)}</div><figcaption>${f.slice(0, 2)} · ${name} · left: mockup, right: Slint</figcaption></figure>`
       : `<figure id="${f}">${img("/png/" + f)}<figcaption>${f.slice(0, 2)} · ${name}</figcaption></figure>`;
   }
-  return `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mio mockups</title>
+  return `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Miop mockups</title>
 <style>body{margin:0;background:#0d0e13;color:#e8e9f0;font:15px system-ui,sans-serif}main{max-width:1600px;margin:auto;padding:24px}
 h1{margin:0 0 4px}p{color:#9a9cb0;margin:0 0 8px}h2{margin:40px 0 12px;font-size:20px}figure{margin:0 0 28px}
 img{width:100%;border-radius:10px;display:block;border:1px solid #ffffff14}figcaption{color:#9a9cb0;margin-top:8px;font-weight:600}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}a{color:#9fb0ff}</style>
-<main><h1>Mio mockups</h1><p>${files.length} screens at 1920×1080. Tap an image for full size.</p>${html}</main>`;
+<main><h1>Miop mockups</h1><p>${files.length} screens at 1920×1080. Tap an image for full size.</p>${html}</main>`;
 }
 
 createServer(async (req, res) => {

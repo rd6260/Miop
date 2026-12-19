@@ -1,5 +1,5 @@
-use mio_anilist::ArtKind;
-use mio_store::WatchRecord;
+use miop_anilist::ArtKind;
+use miop_store::WatchRecord;
 use slint::Image;
 
 use super::{App, HISTORY_LIMIT};
@@ -32,7 +32,7 @@ impl App {
         shuffle(&mut urls);
         Some(
             urls.into_iter()
-                .find(|url| mio_anilist::art_cached(&*self.store, url, ArtKind::Still)),
+                .find(|url| miop_anilist::art_cached(&*self.store, url, ArtKind::Still)),
         )
     }
 
@@ -52,7 +52,7 @@ impl App {
 }
 
 fn shuffle<T>(items: &mut [T]) {
-    let Ok(bytes) = mio_util::random::random_bytes(items.len() * 4) else {
+    let Ok(bytes) = miop_util::random::random_bytes(items.len() * 4) else {
         return;
     };
     for i in (1..items.len()).rev() {

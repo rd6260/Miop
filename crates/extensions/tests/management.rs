@@ -5,9 +5,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use common::{Reply, Server};
-use mio_extensions::runtime::Config;
-use mio_extensions::{Extensions, Options, SourceInfo, Status, UpdateReport};
-use mio_store::{MemoryStore, Store};
+use miop_extensions::runtime::Config;
+use miop_extensions::{Extensions, Options, SourceInfo, Status, UpdateReport};
+use miop_store::{MemoryStore, Store};
 use serde_json::{Value, json};
 
 const INDEX: &str = include_str!("fixtures/repo/index.json");

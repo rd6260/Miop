@@ -12,7 +12,7 @@ members = [
     "crates/ui",
     "crates/ui-state",
     "crates/ui-view",
-    "crates/mio",
+    "crates/miop",
     "crates/torrent",
     "crates/extensions",
     "crates/update",
@@ -37,7 +37,7 @@ default-members = [
     "crates/ui",
     "crates/ui-state",
     "crates/ui-view",
-    "crates/mio",
+    "crates/miop",
     "crates/torrent",
     "crates/extensions",
     "crates/update",
@@ -77,25 +77,25 @@ getrandom = "0.4"
 tempfile = "3"
 windows-sys = "0.101"
 slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "renderer-femtovg", "backend-winit", "backend-winit-wayland", "raw-window-handle-06", "unstable-winit-030", "accessibility"] }
-mio-core = { path = "crates/core" }
-mio-store = { path = "crates/store" }
-mio-player = { path = "crates/player" }
-mio-sources = { path = "crates/sources" }
-mio-anilist = { path = "crates/anilist" }
-mio-accounts = { path = "crates/accounts" }
-mio-ui = { path = "crates/ui" }
-mio-ui-view = { path = "crates/ui-view" }
-mio-ui-state = { path = "crates/ui-state" }
-mio-http = { path = "crates/http" }
-mio-system = { path = "crates/system" }
-mio-torrent = { path = "crates/torrent" }
-mio-extensions = { path = "crates/extensions" }
-mio-update = { path = "crates/update" }
-mio-dev = { path = "crates/dev" }
-mio-util = { path = "crates/util" }
-mio-flash = { path = "crates/flash" }
-mio-vpn = { path = "crates/vpn" }
-mio-helper = { path = "crates/helper" }
+miop-core = { path = "crates/core" }
+miop-store = { path = "crates/store" }
+miop-player = { path = "crates/player" }
+miop-sources = { path = "crates/sources" }
+miop-anilist = { path = "crates/anilist" }
+miop-accounts = { path = "crates/accounts" }
+miop-ui = { path = "crates/ui" }
+miop-ui-view = { path = "crates/ui-view" }
+miop-ui-state = { path = "crates/ui-state" }
+miop-http = { path = "crates/http" }
+miop-system = { path = "crates/system" }
+miop-torrent = { path = "crates/torrent" }
+miop-extensions = { path = "crates/extensions" }
+miop-update = { path = "crates/update" }
+miop-dev = { path = "crates/dev" }
+miop-util = { path = "crates/util" }
+miop-flash = { path = "crates/flash" }
+miop-vpn = { path = "crates/vpn" }
+miop-helper = { path = "crates/helper" }
 
 [patch.crates-io]
 librqbit = { path = "vendor/librqbit" }
@@ -123,9 +123,9 @@ opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
 
-[profile.dev.package.mio-update]
+[profile.dev.package.miop-update]
 opt-level = 1
 
-[profile.release.package.mio-ui-view]
+[profile.release.package.miop-ui-view]
 codegen-units = 16
 opt-level = 2

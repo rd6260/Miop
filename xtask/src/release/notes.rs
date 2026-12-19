@@ -20,7 +20,7 @@ impl Notes {
         }
         let body = group(self.commits(merged, target, head)?);
         Ok(if body.is_empty() {
-            format!("Mio {target}")
+            format!("Miop {target}")
         } else {
             body
         })
@@ -99,7 +99,7 @@ pub(super) fn group(entries: &[Commit]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_update::feed::{NOTE_LINES, first_summary_lines};
+    use miop_update::feed::{NOTE_LINES, first_summary_lines};
     #[test]
     fn picker_uses_current_selection_and_wording() {
         let mut rows = entries("feat: removed\nci: hidden");

@@ -1,5 +1,5 @@
 #![windows_subsystem = "windows"]
 
 fn main() {
-    mio_flasher::main();
+    miop_flasher::main();
 }

@@ -2,8 +2,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use mio_anilist::{ArtKind, Ask, Filter, Show};
-use mio_core::parse::Kind as NameKind;
+use miop_anilist::{ArtKind, Ask, Filter, Show};
+use miop_core::parse::Kind as NameKind;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::{App, with_app};
@@ -327,8 +327,8 @@ impl App {
                 .zip(old)
                 .map(|(e, old)| (e.file.key(), old, self.meta.data.episode_key(&series, e))),
         );
-        if let Err(e) = mio_store::keys::migrate(&**self.aliases.inner(), &moves) {
-            eprintln!("mio: cannot move the progress to the new match: {e:#}");
+        if let Err(e) = miop_store::keys::migrate(&**self.aliases.inner(), &moves) {
+            eprintln!("miop: cannot move the progress to the new match: {e:#}");
         }
         self.refresh_keys();
         self.annotate_library();

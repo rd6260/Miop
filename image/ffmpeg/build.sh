@@ -4,8 +4,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="${1:?usage: build.sh OUTDIR [--force]}"
 FORCE="${2:-}"
-WORK="${WORK:-/var/tmp/mio-ffmpeg-build}"
-SUFFIX="+mio1"
+WORK="${WORK:-/var/tmp/miop-ffmpeg-build}"
+SUFFIX="+miop1"
 
 DISABLE=(
     chromaprint frei0r ladspa lv2 opencl opengl openal sdl2 pocketsphinx
@@ -88,7 +88,7 @@ done
 
 DATE="$(dpkg-parsechangelog -S Date)"
 {
-    printf 'ffmpeg (%s%s) trixie; urgency=medium\n\n  * Mio build with fewer external libraries.\n\n -- Mio <mio@localhost>  %s\n\n' \
+    printf 'ffmpeg (%s%s) trixie; urgency=medium\n\n  * Miop build with fewer external libraries.\n\n -- Miop <miop@localhost>  %s\n\n' \
         "$SRC_VERSION" "$SUFFIX" "$DATE"
     cat debian/changelog
 } >debian/changelog.new

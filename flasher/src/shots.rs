@@ -41,7 +41,7 @@ fn model<T: Clone + 'static>(items: Vec<T>) -> slint::ModelRc<T> {
 
 fn sticks(ui: &AppWindow, selected: i32) {
     ui.set_sticks(model(vec![
-        row("SanDisk Ultra", "32 GB, Mio", "Fits", 1, true),
+        row("SanDisk Ultra", "32 GB, Miop", "Fits", 1, true),
         row("Kingston DataTraveler", "64 GB, Files", "Fits", 1, true),
         row("Verbatim Store n Go", "2 GB", "Single slot", 2, true),
         row("Generic Flash Disk", "1 GB", "Too small", 3, false),
@@ -49,7 +49,7 @@ fn sticks(ui: &AppWindow, selected: i32) {
     ui.set_stick_selected(selected);
 }
 
-fn mio(kinds: [i32; 5], actions: bool) -> Vec<Seg> {
+fn miop(kinds: [i32; 5], actions: bool) -> Vec<Seg> {
     let names = [
         ("ESP", "256 MB", 256.0),
         ("root-a", "600 MB", 600.0),
@@ -95,7 +95,7 @@ fn running(ui: &AppWindow, progress: f32, steps: Vec<Step>, stats: [&str; 3]) {
 
 fn flash_page(ui: &AppWindow, erase: bool, countdown: i32) {
     ui.set_page(3);
-    ui.set_image_title("Mio 0.4.0".into());
+    ui.set_image_title("Miop 0.4.0".into());
     ui.set_image_sub("412 MB".into());
     ui.set_image_trust(1);
     ui.set_stick_title("SanDisk Ultra".into());
@@ -115,12 +115,12 @@ fn flash_page(ui: &AppWindow, erase: bool, countdown: i32) {
 
 fn frame(ui: &AppWindow, n: usize) -> &'static str {
     ui.set_releases(model(vec![
-        row("Mio 0.4.0", "412 MB, 20 Nov", "Latest", 1, true),
-        row("Mio 0.4.0-rc.2", "411 MB, 14 Nov", "Pre-release", 4, true),
-        row("Mio 0.3.2", "398 MB, 2 Nov", "", 0, true),
+        row("Miop 0.4.0", "412 MB, 20 Nov", "Latest", 1, true),
+        row("Miop 0.4.0-rc.2", "411 MB, 14 Nov", "Pre-release", 4, true),
+        row("Miop 0.3.2", "398 MB, 2 Nov", "", 0, true),
     ]));
     ui.set_files(model(vec![row(
-        "mio-0.4.0-dev.img",
+        "miop-0.4.0-dev.img",
         "1.2 GB",
         "Not verified",
         2,
@@ -162,15 +162,15 @@ fn frame(ui: &AppWindow, n: usize) -> &'static str {
         4 => {
             ui.set_page(2);
             ui.set_stick_size("29.8 GB".into());
-            ui.set_before(model(mio([0, 0, 0, 0, 4], false)));
-            ui.set_after(model(mio([1, 1, 0, 0, 4], true)));
+            ui.set_before(model(miop([0, 0, 0, 0, 4], false)));
+            ui.set_after(model(miop([1, 1, 0, 0, 4], true)));
             ui.set_erase(false);
             "preview"
         }
         5 => {
             ui.set_page(2);
-            ui.set_before(model(mio([5, 5, 5, 5, 4], false)));
-            ui.set_after(model(mio([2, 2, 2, 2, 4], true)));
+            ui.set_before(model(miop([5, 5, 5, 5, 4], false)));
+            ui.set_after(model(miop([2, 2, 2, 2, 4], true)));
             ui.set_erase(true);
             "preview-erase"
         }

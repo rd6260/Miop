@@ -165,7 +165,7 @@ mod tests {
 
     #[test]
     fn only_an_up_ethernet_link_counts() {
-        let root = std::env::temp_dir().join(format!("mio-net-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("miop-net-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         nic(&root, "lo", "772\n", "unknown\n", false);
         nic(&root, "wlan0", "1\n", "up\n", true);

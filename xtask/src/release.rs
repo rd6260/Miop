@@ -1,7 +1,7 @@
 use std::io::{self, IsTerminal, Write};
 use std::process::Command;
 
-use mio_update::feed::{Channel, NOTE_LINES, release_summary};
+use miop_update::feed::{Channel, NOTE_LINES, release_summary};
 use semver::Version;
 
 mod artifacts;
@@ -167,8 +167,8 @@ fn sync_status(remote: &str, branch: &str, head: &str, refs: &str) -> String {
     };
     let (label, other) = if let Some(other) = sha(branch) {
         (format!("{remote}/{branch}"), other)
-    } else if let Some(master) = sha("master") {
-        (format!("New branch · {remote}/master"), master)
+    } else if let Some(main) = sha("main") {
+        (format!("New branch · {remote}/main"), main)
     } else {
         return format!("New branch on {remote}");
     };
@@ -215,7 +215,7 @@ impl Repo {
                 "--refs",
                 "--",
                 &url,
-                "refs/heads/master",
+                "refs/heads/main",
                 &format!("refs/heads/{}", repo.branch),
                 "refs/tags/v*",
             ])?;
@@ -300,7 +300,7 @@ fn simulation(repo: &Repo, v: &Version, local: bool) -> Vec<ChannelChange> {
 }
 
 fn display_plan(repo: &Repo, opts: &Options, target: &Version, body: &str) {
-    println!("Mio · {}\n{}\n{}", repo.status(), repo.sync, repo.workflow);
+    println!("Miop · {}\n{}\n{}", repo.status(), repo.sync, repo.workflow);
     for c in Channel::ALL {
         let last = |tags: &[Version]| {
             versions::latest(tags, c).map_or_else(|| "—".into(), |v| format!("v{v}"))
@@ -312,7 +312,7 @@ fn display_plan(repo: &Repo, opts: &Options, target: &Version, body: &str) {
             last(&repo.remote)
         );
     }
-    println!("\n{body}\n\nUpdate card · Mio {target}");
+    println!("\n{body}\n\nUpdate card · Miop {target}");
     let summary = release_summary(body, NOTE_LINES);
     if !summary.headline.is_empty() {
         println!("  {}", summary.headline);
@@ -392,7 +392,7 @@ fn create_tag(tag: &str, head: &str, body: &str) -> Result<(), String> {
         .stdin(std::process::Stdio::piped())
         .spawn()
         .map_err(|e| format!("cannot start git tag: {e}"))?;
-    let written = writeln!(child.stdin.take().unwrap(), "Mio {tag}\n\n{}", body.trim());
+    let written = writeln!(child.stdin.take().unwrap(), "Miop {tag}\n\n{}", body.trim());
     let status = child.wait().map_err(|e| e.to_string())?;
     written.map_err(|e| format!("cannot write release notes: {e}"))?;
     if !status.success() {
@@ -458,9 +458,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
                     "for-each-ref",
                     "--format=%(objecttype) %(contents:subject)",
                     &reference,
-                ])? != format!("tag Mio v{v}")
+                ])? != format!("tag Miop v{v}")
             {
-                return Err("resume requires a Mio release tag at HEAD".into());
+                return Err("resume requires a Miop release tag at HEAD".into());
             }
             (
                 v,

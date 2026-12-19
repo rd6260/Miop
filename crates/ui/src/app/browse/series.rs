@@ -11,10 +11,10 @@ use crate::overlays::{Kind, Modal};
 use crate::screen::{Action, Screen};
 use crate::series::{Focus, PER_PAGE, Remote, Row, SeriesNav, SeriesState, remote_of};
 use crate::{Browse, EpisodeData, FileData, FilterItem, SeriesData, SourceData};
-use mio_anilist::{ArtKind, EpisodeInfo, Show};
-use mio_core::library::{Episode, Series, torrent_source};
-use mio_core::resume::ResumeState;
-use mio_sources::local::{DirEntry, EntryKind};
+use miop_anilist::{ArtKind, EpisodeInfo, Show};
+use miop_core::library::{Episode, Series, torrent_source};
+use miop_core::resume::ResumeState;
+use miop_sources::local::{DirEntry, EntryKind};
 use slint::{ComponentHandle, Image, SharedString};
 
 fn range_items(pages: usize, on: usize, total: usize) -> Vec<FilterItem> {
@@ -997,17 +997,17 @@ impl App {
             .data
             .by_id(show)
             .map_or_else(String::new, |s| s.title().to_owned());
-        let now = mio_util::time::unix_now();
+        let now = miop_util::time::unix_now();
         for episode in 1..=count {
-            let key = mio_core::media::MediaKey::al(show, episode);
+            let key = miop_core::media::MediaKey::al(show, episode);
             let duration = self
                 .store
                 .watch(&key)
                 .ok()
                 .flatten()
                 .map_or(0.0, |r| r.duration);
-            let duration = mio_core::resume::watched_duration(duration);
-            let record = mio_store::WatchRecord {
+            let duration = miop_core::resume::watched_duration(duration);
+            let record = miop_store::WatchRecord {
                 key,
                 title: title.clone(),
                 position: duration,
@@ -1022,7 +1022,7 @@ impl App {
         let Some(series) = self.library.series.get(index) else {
             return;
         };
-        let now = mio_util::time::unix_now();
+        let now = miop_util::time::unix_now();
         for episode in &series.episodes {
             let key = episode.file.key();
             let known = self
@@ -1031,8 +1031,8 @@ impl App {
                 .ok()
                 .flatten()
                 .map_or(0.0, |r| r.duration);
-            let duration = mio_core::resume::watched_duration(known);
-            let record = mio_store::WatchRecord {
+            let duration = miop_core::resume::watched_duration(known);
+            let record = miop_store::WatchRecord {
                 key,
                 title: crate::fmt::display_title(&episode.file.path),
                 position: duration,
@@ -1178,9 +1178,9 @@ fn series_key(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_core::library::build_library;
-    use mio_core::media::FileEntry;
-    use mio_store::MemoryStore;
+    use miop_core::library::build_library;
+    use miop_core::media::FileEntry;
+    use miop_store::MemoryStore;
     use std::path::PathBuf;
 
     pub(super) fn series() -> Series {

@@ -1,5 +1,5 @@
 [package]
-name = "mio-ui"
+name = "miop-ui"
 version = "0.0.0"
 edition.workspace = true
 license.workspace = true
@@ -7,27 +7,27 @@ publish.workspace = true
 
 [features]
 default = ["dev-tree"]
-dev-tree = ["mio-ui-view/dev-tree", "dep:i-slint-backend-testing"]
-x11 = ["mio-ui-view/x11"]
+dev-tree = ["miop-ui-view/dev-tree", "dep:i-slint-backend-testing"]
+x11 = ["miop-ui-view/x11"]
 
 [dependencies]
-mio-ui-view.workspace = true
-mio-ui-state.workspace = true
-mio-core.workspace = true
-mio-extensions.workspace = true
-mio-store.workspace = true
-mio-player.workspace = true
-mio-sources.workspace = true
-mio-anilist.workspace = true
-mio-accounts.workspace = true
+miop-ui-view.workspace = true
+miop-ui-state.workspace = true
+miop-core.workspace = true
+miop-extensions.workspace = true
+miop-store.workspace = true
+miop-player.workspace = true
+miop-sources.workspace = true
+miop-anilist.workspace = true
+miop-accounts.workspace = true
 qrcodegen = "1.8"
-mio-system.workspace = true
-mio-util.workspace = true
-mio-torrent.workspace = true
-mio-update.workspace = true
-mio-vpn.workspace = true
-mio-http.workspace = true
-mio-dev.workspace = true
+miop-system.workspace = true
+miop-util.workspace = true
+miop-torrent.workspace = true
+miop-update.workspace = true
+miop-vpn.workspace = true
+miop-http.workspace = true
+miop-dev.workspace = true
 anyhow.workspace = true
 i-slint-backend-testing = { version = "=1.18.1", optional = true }
 slint.workspace = true

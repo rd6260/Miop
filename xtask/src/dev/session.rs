@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) fn command_id() -> String {
     static ID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    ID.get_or_init(|| mio_util::random::random_hex(8).unwrap_or_default())
+    ID.get_or_init(|| miop_util::random::random_hex(8).unwrap_or_default())
         .clone()
 }
 
@@ -28,7 +28,7 @@ fn resolve_within(
             name,
             port.parse().map_err(|_| format!("bad port in {host}"))?,
         ),
-        None => (host, mio_dev::PORT),
+        None => (host, miop_dev::PORT),
     };
     let started = std::time::Instant::now();
     loop {
@@ -187,21 +187,21 @@ mod tests {
     #[test]
     fn a_one_shot_lookup_fails_on_the_first_empty_answer() {
         let mut calls = 0;
-        let err = resolve_within("mio.local", Duration::ZERO, |_, _| {
+        let err = resolve_within("miop.local", Duration::ZERO, |_, _| {
             calls += 1;
             Ok(vec![v6()])
         })
         .unwrap_err();
-        assert_eq!(err, "mio.local has no IPv4 address");
+        assert_eq!(err, "miop.local has no IPv4 address");
         assert_eq!(calls, 1);
     }
 
     #[test]
     fn a_waiting_lookup_retries_until_mdns_answers() {
         let mut calls = 0;
-        let addr = resolve_within("mio.local", Duration::from_secs(10), |name, port| {
+        let addr = resolve_within("miop.local", Duration::from_secs(10), |name, port| {
             calls += 1;
-            assert_eq!((name, port), ("mio.local", mio_dev::PORT));
+            assert_eq!((name, port), ("miop.local", miop_dev::PORT));
             match calls {
                 1 => Err(std::io::Error::other("no such host")),
                 2 => Ok(Vec::new()),
@@ -215,11 +215,11 @@ mod tests {
 
     #[test]
     fn a_waiting_lookup_gives_up_with_the_last_reason() {
-        let err = resolve_within("mio.local:9000", Duration::from_millis(600), |_, port| {
+        let err = resolve_within("miop.local:9000", Duration::from_millis(600), |_, port| {
             assert_eq!(port, 9000);
             Ok(Vec::new())
         })
         .unwrap_err();
-        assert_eq!(err, "mio.local:9000 has no IPv4 address");
+        assert_eq!(err, "miop.local:9000 has no IPv4 address");
     }
 }

@@ -3,7 +3,7 @@ From: heyngra <heyngra.wspolpraca@gmail.com>
 Date: Thu, 17 Dec 2026 17:12:13 +0100
 Subject: [PATCH] seat: apply natural scrolling on libinput touchpads
 
-Read /run/mio/natural-scroll when attaching a libinput touchpad and reload all pointers on SIGUSR2 so the scroll direction changes live without restarting cage.
+Read /run/miop/natural-scroll when attaching a libinput touchpad and reload all pointers on SIGUSR2 so the scroll direction changes live without restarting cage.
 ---
  cage.c |  5 +++++
  seat.c | 46 ++++++++++++++++++++++++++++++++++++++++++++++
@@ -48,7 +48,7 @@ index a1d8c39..4cd7f63 100644
  	update_capabilities(seat);
  }
  
-+#define CG_NATURAL_SCROLL_FILE "/run/mio/natural-scroll"
++#define CG_NATURAL_SCROLL_FILE "/run/miop/natural-scroll"
 +
 +static bool
 +read_natural_scroll(void)

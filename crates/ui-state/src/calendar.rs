@@ -15,7 +15,7 @@ pub struct Local;
 
 impl Offset for Local {
     fn at(self, t: i64) -> i64 {
-        mio_system::timezone::offset_minutes_at(t) * 60
+        miop_system::timezone::offset_minutes_at(t) * 60
     }
 }
 
@@ -48,7 +48,7 @@ const MONTH_NAMES: [&str; 12] = [
 ];
 
 pub fn day_of(t: i64, offset: impl Offset) -> i64 {
-    mio_util::time::local_day(t, offset.at(t))
+    miop_util::time::local_day(t, offset.at(t))
 }
 
 pub fn weekday(day: i64) -> usize {

@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, bail};
-use mio_vpn::{Conf, Scope, System, Tunnel};
+use miop_vpn::{Conf, Scope, System, Tunnel};
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();

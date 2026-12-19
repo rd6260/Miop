@@ -11,7 +11,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use mio_core::chapters::Chapter;
+use miop_core::chapters::Chapter;
 use mpv::{Event, ObserveKind, Value};
 
 pub use mpv::{GlResolver, NativeDisplay};
@@ -367,7 +367,7 @@ impl Core {
     fn log_video(&self) {
         let get = |name: &str| self.mpv.get_string(name).unwrap_or_else(|| "-".into());
         eprintln!(
-            "mio-player: video {} {}x{} {} hwdec={} colormatrix={} fps={} deinterlace={} deband={} vf={}",
+            "miop-player: video {} {}x{} {} hwdec={} colormatrix={} fps={} deinterlace={} deband={} vf={}",
             get("video-codec"),
             get("video-params/w"),
             get("video-params/h"),
@@ -425,7 +425,7 @@ impl Core {
         let none = self.mpv.get_string("sid").is_none_or(|sid| sid == "no");
         let flag = if none { "select" } else { "auto" };
         if let Err(e) = self.mpv.command(&["sub-add", &url, flag, &sub.title, lang]) {
-            eprintln!("mio: mpv cannot add the subtitle {}: {e:#}", sub.title);
+            eprintln!("miop: mpv cannot add the subtitle {}: {e:#}", sub.title);
         }
     }
 
@@ -497,7 +497,7 @@ impl Core {
             Command::LogLevel(level) => self.mpv.log_level(level),
         };
         if let Err(e) = result {
-            eprintln!("mio: mpv command failed: {e:#}");
+            eprintln!("miop: mpv command failed: {e:#}");
         }
     }
 
@@ -669,7 +669,7 @@ impl Player {
         });
         let worker = core.clone();
         let thread = std::thread::Builder::new()
-            .name("mio-mpv".into())
+            .name("miop-mpv".into())
             .spawn(move || worker.run())?;
         Ok(Self {
             inner: Arc::new(Inner {

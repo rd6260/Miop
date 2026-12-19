@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use mio_system::Power;
-use mio_update::remote::{Request, State as RemoteState, Status};
-use mio_update::{Progress, Slots, Step, Trial};
+use miop_system::Power;
+use miop_update::remote::{Request, State as RemoteState, Status};
+use miop_update::{Progress, Slots, Step, Trial};
 use slint::{Timer, TimerMode};
 
 use super::{App, post, with_app};
@@ -47,7 +47,7 @@ fn mib(bytes: u64) -> u64 {
 }
 
 pub(super) fn backup_before_update(
-    store: &dyn mio_store::Store,
+    store: &dyn miop_store::Store,
     mount: Option<PathBuf>,
 ) -> anyhow::Result<()> {
     store
@@ -56,12 +56,12 @@ pub(super) fn backup_before_update(
     let Some(m) = mount else {
         return Ok(());
     };
-    mio_update::backup_data(&m)
+    miop_update::backup_data(&m)
 }
 
 pub(super) fn read_slots() -> Slots {
-    mio_update::slots().unwrap_or_else(|e| {
-        eprintln!("mio: cannot read the update slots: {e:#}");
+    miop_update::slots().unwrap_or_else(|e| {
+        eprintln!("miop: cannot read the update slots: {e:#}");
         Slots::default()
     })
 }
@@ -78,9 +78,9 @@ impl App {
             return;
         }
         std::thread::spawn(|| {
-            let trial = mio_update::check_boot();
+            let trial = miop_update::check_boot();
             match &trial {
-                Ok(Trial::FellBack) => match mio_update::forget_failed_trial() {
+                Ok(Trial::FellBack) => match miop_update::forget_failed_trial() {
                     Ok(()) => post(|app| {
                         app.push_toast(
                             Toast::new(Kind::Warn, "rotate-ccw", "The update did not start")
@@ -88,10 +88,10 @@ impl App {
                                 .logged(),
                         )
                     }),
-                    Err(e) => eprintln!("mio: cannot clear the failed update: {e:#}"),
+                    Err(e) => eprintln!("miop: cannot clear the failed update: {e:#}"),
                 },
                 Ok(_) => {}
-                Err(e) => eprintln!("mio: cannot check the boot slot: {e:#}"),
+                Err(e) => eprintln!("miop: cannot check the boot slot: {e:#}"),
             }
             let slots = read_slots();
             post(move |app| {
@@ -117,28 +117,28 @@ impl App {
 
     fn trial_passed(&mut self) {
         if self.data == DataState::Failed {
-            eprintln!("mio: the saved data did not open, so this update is not kept");
+            eprintln!("miop: the saved data did not open, so this update is not kept");
             self.update_status(RemoteState::Failed(
                 "the saved data did not open, so this update is not kept".into(),
             ));
-            std::thread::spawn(|| match mio_update::reject_trial() {
+            std::thread::spawn(|| match miop_update::reject_trial() {
                 Ok(()) => post(App::trial_rejected),
-                Err(e) => eprintln!("mio: cannot give up this update: {e:#}"),
+                Err(e) => eprintln!("miop: cannot give up this update: {e:#}"),
             });
             return;
         }
         let status = self.updates.status.clone();
-        std::thread::spawn(move || match mio_update::mark_good() {
+        std::thread::spawn(move || match miop_update::mark_good() {
             Ok(()) => {
                 status.set(RemoteState::Kept);
-                eprintln!("mio: this update is kept");
+                eprintln!("miop: this update is kept");
                 let slots = read_slots();
                 post(move |app| {
                     app.set_slots(slots);
                     app.releases_boot(Boot::Settled);
                 });
             }
-            Err(e) => eprintln!("mio: cannot keep this update: {e:#}"),
+            Err(e) => eprintln!("miop: cannot keep this update: {e:#}"),
         });
     }
 
@@ -177,7 +177,7 @@ impl App {
     fn update_requested(&mut self, request: Request) {
         let m = &request.manifest;
         let body = format!(
-            "From {}\nMio {}, {} MiB\nCode {}",
+            "From {}\nMiop {}, {} MiB\nCode {}",
             request.from,
             m.version,
             mib(m.root.size + m.vmlinuz.size + m.initrd.size),
@@ -245,7 +245,7 @@ impl App {
         let store = self.store.clone();
         std::thread::spawn(move || {
             let backup = backup_before_update(&*store, mount);
-            if backup.as_ref().is_err_and(mio_update::is_out_of_space) {
+            if backup.as_ref().is_err_and(miop_update::is_out_of_space) {
                 post(move |app| {
                     app.updates.request = Some(request);
                     app.updates.without_backup = true;
@@ -255,7 +255,7 @@ impl App {
             }
             let result = backup.and_then(|()| {
                 let mut last = 0;
-                mio_update::install_on_stick(
+                miop_update::install_on_stick(
                     &request.url,
                     Some(&request.pin),
                     &request.manifest,
@@ -378,7 +378,7 @@ Keep the stick plugged in"
                     });
             }
             Err(e) => {
-                eprintln!("mio: the update failed: {e}");
+                eprintln!("miop: the update failed: {e}");
                 self.update_status(RemoteState::Failed(e.clone()));
                 self.push_toast(
                     Toast::new(Kind::Danger, "triangle-alert", "Update failed").body(e),
@@ -405,34 +405,36 @@ impl App {
         }
         self.updates.status.set(RemoteState::Waiting);
         let url = url.to_owned();
-        std::thread::spawn(move || match mio_update::fetch_manifest(&url, Some(&pin)) {
-            Ok(manifest) => post(move |app| {
-                let request = Request {
-                    url,
-                    code,
-                    from,
-                    pin,
-                    manifest,
-                };
-                if ask {
-                    app.update_requested(request);
-                } else {
-                    app.updates.request = Some(request);
-                    app.install_update();
+        std::thread::spawn(
+            move || match miop_update::fetch_manifest(&url, Some(&pin)) {
+                Ok(manifest) => post(move |app| {
+                    let request = Request {
+                        url,
+                        code,
+                        from,
+                        pin,
+                        manifest,
+                    };
+                    if ask {
+                        app.update_requested(request);
+                    } else {
+                        app.updates.request = Some(request);
+                        app.install_update();
+                    }
+                }),
+                Err(e) => {
+                    let e = format!("{e:#}");
+                    post(move |app| app.update_status(RemoteState::Failed(e)));
                 }
-            }),
-            Err(e) => {
-                let e = format!("{e:#}");
-                post(move |app| app.update_status(RemoteState::Failed(e)));
-            }
-        });
+            },
+        );
         serde_json::json!({ "ok": true })
     }
 
     pub(super) fn dev_update_status(&self) -> serde_json::Value {
         let mut v: serde_json::Value =
             serde_json::from_str(&self.updates.status.get().json()).unwrap_or_default();
-        v["slot"] = mio_util::cmdline::value("mio.slot").into();
+        v["slot"] = miop_util::cmdline::value("miop.slot").into();
         v
     }
 }

@@ -2,9 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{SendError, Sender, channel};
 
-use mio_sources::drives::Place;
-use mio_sources::net::{Auth, Failure, Net, Outcome, Protocol, Share};
-use mio_ui_state::shares::{Entry, Field, Link, ShareForm, Shares, Step, read_key};
+use miop_sources::drives::Place;
+use miop_sources::net::{Auth, Failure, Net, Outcome, Protocol, Share};
+use miop_ui_state::shares::{Entry, Field, Link, ShareForm, Shares, Step, read_key};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use super::latest::Latest;
@@ -54,7 +54,7 @@ pub(super) const EDIT: &str = "Edit";
 pub(super) const FORGET: &str = "Forget";
 
 fn new_id() -> String {
-    mio_util::random::random_hex(4).unwrap_or_else(|_| {
+    miop_util::random::random_hex(4).unwrap_or_else(|_| {
         format!(
             "{:x}",
             std::time::SystemTime::now()
@@ -221,7 +221,7 @@ impl App {
             let answers = net.answers(&share);
             let dir = net.mount_dir(&share.id);
             let mounted = answers
-                && mio_util::mountinfo::read()
+                && miop_util::mountinfo::read()
                     .iter()
                     .any(|mount| Path::new(&mount.point) == dir);
             post(move |app| {

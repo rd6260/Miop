@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use mio_anilist::{Filter, SHELF_LEN, Show};
+use miop_anilist::{Filter, SHELF_LEN, Show};
 
 pub fn shelf_rows<'a>(
     shelves: impl IntoIterator<Item = (&'a Filter, &'a Vec<Arc<Show>>)>,

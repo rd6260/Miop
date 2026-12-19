@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use mio_dev::http::{Request, respond_error, respond_json};
+use miop_dev::http::{Request, respond_error, respond_json};
 use serde_json::{Value, json};
 
 use crate::uinput::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, Devices, key_code, output_size, pad_code};
@@ -513,7 +513,7 @@ impl Daemon {
         let len = req.length();
         let Some(target) = req
             .param("path")
-            .map(|p| PathBuf::from(mio_dev::http::decode(p)))
+            .map(|p| PathBuf::from(miop_dev::http::decode(p)))
             .filter(|p| p.is_absolute() && !p.components().any(|c| c.as_os_str() == ".."))
         else {
             return respond_error(r.get_mut(), 400, "path must be absolute");
@@ -615,7 +615,7 @@ impl Daemon {
             }
             _ => {
                 let paths: Vec<String> = match req.param("path") {
-                    Some(p) => vec![mio_dev::http::decode(p)],
+                    Some(p) => vec![miop_dev::http::decode(p)],
                     None => self.overlay().into_keys().collect(),
                 };
                 let mut reverted = Vec::new();

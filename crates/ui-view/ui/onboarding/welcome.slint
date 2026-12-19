@@ -2,7 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Icon } from "../components/icon.slint";
 import { FocusRing } from "../components/focus-ring.slint";
-import { MioLogo } from "../components/logo.slint";
+import { MiopLogo } from "../components/logo.slint";
 
 export component WelcomeStep inherits Rectangle {
     in property <string> layout;
@@ -27,7 +27,7 @@ export component WelcomeStep inherits Rectangle {
             alignment: center;
             HorizontalLayout {
                 alignment: center;
-                MioLogo {
+                MiopLogo {
                     size: root.compact ? 88px : 120px;
                 }
             }
@@ -35,7 +35,7 @@ export component WelcomeStep inherits Rectangle {
                 height: root.compact ? 20px : 36px;
             }
             Text {
-                text: @tr("Welcome to Mio");
+                text: @tr("Welcome to Miop");
                 color: Theme.text;
                 font-size: root.compact ? 36px : 44px;
                 font-weight: 700;

@@ -3,9 +3,9 @@ use crate::theme::{self, Theme};
 use crate::tune::{
     SUB_COLOR_IDS, SUB_POS_HIGHEST, SUB_POS_LOWEST, SUB_SIZE_MAX, SUB_SIZE_MIN, SubBack, Tune,
 };
-use mio_anilist::TitleLanguage;
-use mio_store::Store;
-use mio_update::feed::{CHANNEL_SETTING, Channel};
+use miop_anilist::TitleLanguage;
+use miop_store::Store;
+use miop_update::feed::{CHANNEL_SETTING, Channel};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prefs {

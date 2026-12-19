@@ -1,8 +1,8 @@
-# Contributing to Mio
+# Contributing to Miop
 
-You/your agent want/s contribute to Mio? That's awesome! Here's a quick rundown of basics you'll need to test everything out.
+You/your agent want/s contribute to Miop? That's awesome! Here's a quick rundown of basics you'll need to test everything out.
 > [!CAUTION]
-> While Mio does not forbid AI contributions, please be sure you are not submitting un-verified slop. Mio is maintainted by one person, so verifying everything before requesting a PR is a must. If you notoriously break this rule and ship slop, you might get blocked. But if you are here to contribute, then don't be scared, just be sure you at least partially know what you're doing :)
+> While Miop does not forbid AI contributions, please be sure you are not submitting un-verified slop. Miop is maintainted by one person, so verifying everything before requesting a PR is a must. If you notoriously break this rule and ship slop, you might get blocked. But if you are here to contribute, then don't be scared, just be sure you at least partially know what you're doing :)
 
 Everything goes through `cargo x`, a small task runner in `xtask/`. Run `cargo x` with no task to see the full list.
 
@@ -49,7 +49,7 @@ cargo x dev --host vm push-app          # hot-swap the app; reverts if it doesn'
 
 ```sh
 cargo x test          # Rust tests
-cargo x image         # dist/mio-0.0.0.img
+cargo x image         # dist/miop-0.0.0.img
 cargo x image-test    # builds a test image and boots it in QEMU: stick pulled, A/B updates, Secure Boot
 cargo x flash         # writes dist/ to a stick, keeping its saved data
 ```

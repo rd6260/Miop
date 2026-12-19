@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use mio_vpn::{Machine, Profiles, Route};
+use miop_vpn::{Machine, Profiles, Route};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VpnAction {
@@ -79,7 +79,7 @@ pub fn profile_menu(view: &VpnView, index: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_vpn::{Event, Scope};
+    use miop_vpn::{Event, Scope};
 
     fn profiles() -> Profiles {
         let mut p = Profiles::default();

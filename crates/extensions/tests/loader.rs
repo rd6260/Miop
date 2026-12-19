@@ -3,9 +3,9 @@ mod common;
 use std::sync::Arc;
 
 use common::Server;
-use mio_extensions::http::Http;
-use mio_extensions::loader::{Hosts, Loader};
-use mio_store::{MemoryStore, Store};
+use miop_extensions::http::Http;
+use miop_extensions::loader::{Hosts, Loader};
+use miop_store::{MemoryStore, Store};
 
 fn hosts(base: &str) -> Hosts {
     Hosts {

@@ -18,15 +18,15 @@ mod tests {
 
     #[test]
     fn the_last_value_of_a_repeated_key_wins() {
-        let line = "ro quiet mio.slot=a mio.trial_wait=30 mio.slot=b\n";
-        assert_eq!(value_in(line, "mio.slot"), Some("b"));
-        assert_eq!(value_in(line, "mio.trial_wait"), Some("30"));
-        assert_eq!(value_in(line, "mio.other"), None);
+        let line = "ro quiet miop.slot=a miop.trial_wait=30 miop.slot=b\n";
+        assert_eq!(value_in(line, "miop.slot"), Some("b"));
+        assert_eq!(value_in(line, "miop.trial_wait"), Some("30"));
+        assert_eq!(value_in(line, "miop.other"), None);
     }
 
     #[test]
     fn a_key_needs_an_equals_sign_and_an_exact_name() {
-        assert_eq!(value_in("mio.slotx=1 mio.slot", "mio.slot"), None);
-        assert_eq!(value_in("mio.slot=", "mio.slot"), Some(""));
+        assert_eq!(value_in("miop.slotx=1 miop.slot", "miop.slot"), None);
+        assert_eq!(value_in("miop.slot=", "miop.slot"), Some(""));
     }
 }

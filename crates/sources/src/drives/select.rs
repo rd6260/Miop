@@ -3,16 +3,16 @@ use std::path::{Path, PathBuf};
 
 use super::lsblk::BlockDev;
 use super::{IMG_MOUNT, MOUNT_ROOT, Place, UnlockError};
-use mio_util::fmt::human_size;
-use mio_util::mountinfo::Mount;
+use miop_util::fmt::human_size;
+use miop_util::mountinfo::Mount;
 
 fn boot_disk() -> Option<String> {
-    let partition = mio_util::block::boot_partition()?;
-    mio_util::block::parent_disk(partition.file_name()?.to_str()?)
+    let partition = miop_util::block::boot_partition()?;
+    miop_util::block::parent_disk(partition.file_name()?.to_str()?)
 }
 
 pub(super) fn stick_data_uuid() -> Option<String> {
-    let record = std::fs::read_to_string("/run/mio/data-uuid").ok()?;
+    let record = std::fs::read_to_string("/run/miop/data-uuid").ok()?;
     let uuid = record.trim();
     (!uuid.is_empty()).then(|| uuid.to_owned())
 }
@@ -25,7 +25,7 @@ pub(super) fn is_stick_data(dev: &BlockDev, data_uuid: Option<&str>) -> bool {
 }
 
 fn ventoy_disk() -> Option<String> {
-    let text = std::fs::read_to_string("/run/mio/ventoy").ok()?;
+    let text = std::fs::read_to_string("/run/miop/ventoy").ok()?;
     let disk = text.lines().find_map(|l| l.strip_prefix("DISK="))?.trim();
     (!disk.is_empty()).then(|| disk.to_owned())
 }
@@ -326,7 +326,7 @@ pub(super) fn in_naming_order<T>(devs: &mut [(&BlockDev, T)]) {
 }
 
 pub(super) const MAPPER_DIR: &str = "/dev/mapper/";
-pub(super) const MAPPER_PREFIX: &str = "mio-bitlk-";
+pub(super) const MAPPER_PREFIX: &str = "miop-bitlk-";
 
 pub(super) fn mapper_in(source: &str) -> Option<&str> {
     source
@@ -673,13 +673,13 @@ mod tests {
             source: source.into(),
         };
         let mounts = [
-            mount("/run/mio/mnt/444_mega", "/dev/sda5"),
-            mount("/run/mio/mnt/444_mega-2", "/dev/sdb5"),
+            mount("/run/miop/mnt/444_mega", "/dev/sda5"),
+            mount("/run/miop/mnt/444_mega-2", "/dev/sdb5"),
             mount(
-                "/run/mio/mnt/C",
-                "/run/mio/bitlk/clear/nvme0n1p3/dislocker-file",
+                "/run/miop/mnt/C",
+                "/run/miop/bitlk/clear/nvme0n1p3/dislocker-file",
             ),
-            mount("/run/mio/stick", "/dev/sda2"),
+            mount("/run/miop/stick", "/dev/sda2"),
         ];
         let gone = gone_mounts(&mounts, |_, p| {
             p != Path::new("/dev/sda5") && p != Path::new("/dev/sda2")
@@ -687,7 +687,7 @@ mod tests {
         assert_eq!(
             gone,
             [Gone {
-                point: PathBuf::from("/run/mio/mnt/444_mega"),
+                point: PathBuf::from("/run/miop/mnt/444_mega"),
                 mapper: None,
             }]
         );
@@ -701,22 +701,22 @@ mod tests {
             source: source.into(),
         };
         let mounts = [
-            mount("/run/mio/mnt/C", "/dev/mapper/mio-bitlk-nvme0n1p3"),
-            mount("/run/mio/mnt/D", "/dev/mapper/other"),
-            mount("/run/mio/mnt/E", "/dev/sdc1"),
+            mount("/run/miop/mnt/C", "/dev/mapper/miop-bitlk-nvme0n1p3"),
+            mount("/run/miop/mnt/D", "/dev/mapper/other"),
+            mount("/run/miop/mnt/E", "/dev/sdc1"),
         ];
         let gone = gone_mounts(&mounts, |point, device| {
-            device != Path::new("/dev/nvme0n1p3") && point != Path::new("/run/mio/mnt/E")
+            device != Path::new("/dev/nvme0n1p3") && point != Path::new("/run/miop/mnt/E")
         });
         assert_eq!(
             gone,
             [
                 Gone {
-                    point: PathBuf::from("/run/mio/mnt/C"),
-                    mapper: Some("mio-bitlk-nvme0n1p3".into()),
+                    point: PathBuf::from("/run/miop/mnt/C"),
+                    mapper: Some("miop-bitlk-nvme0n1p3".into()),
                 },
                 Gone {
-                    point: PathBuf::from("/run/mio/mnt/E"),
+                    point: PathBuf::from("/run/miop/mnt/E"),
                     mapper: None,
                 },
             ]

@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 
 pub const SETTING_KEY: &str = "network.pppoe";
 pub const IFACE: &str = "ppp0";
-pub const RUNTIME_DIR: &str = "/run/mio/ppp";
-pub const NFT_TABLE: &str = "mio_pppoe";
+pub const RUNTIME_DIR: &str = "/run/miop/ppp";
+pub const NFT_TABLE: &str = "miop_pppoe";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Config {
@@ -145,22 +145,22 @@ pub fn connect(config: &Config) -> Result<Status> {
     if let Err(msg) = config.validate() {
         bail!("{msg}");
     }
-    if mio_helper::remote() {
-        return mio_helper::call(crate::privileged::PPPOE_CONNECT, config);
+    if miop_helper::remote() {
+        return miop_helper::call(crate::privileged::PPPOE_CONNECT, config);
     }
     connect_here(config)
 }
 
 pub fn disconnect() -> Result<()> {
-    if mio_helper::remote() {
-        return mio_helper::call(crate::privileged::PPPOE_DISCONNECT, &());
+    if miop_helper::remote() {
+        return miop_helper::call(crate::privileged::PPPOE_DISCONNECT, &());
     }
     disconnect_here()
 }
 
 pub fn status() -> Status {
-    if mio_helper::remote() {
-        return mio_helper::call(crate::privileged::PPPOE_STATUS, &()).unwrap_or_default();
+    if miop_helper::remote() {
+        return miop_helper::call(crate::privileged::PPPOE_STATUS, &()).unwrap_or_default();
     }
     status_here()
 }
@@ -182,7 +182,7 @@ pub fn status_here() -> Status {
 
 #[cfg(not(target_os = "linux"))]
 pub fn connect_here(_config: &Config) -> Result<Status> {
-    bail!("PPPoE is only available on the Mio image")
+    bail!("PPPoE is only available on the Miop image")
 }
 
 #[cfg(not(target_os = "linux"))]

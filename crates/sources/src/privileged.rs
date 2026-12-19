@@ -53,7 +53,7 @@ fn share_name(target: &Path) -> Result<&str> {
 }
 
 fn a_share_mount(target: &Path) -> bool {
-    mio_util::mountinfo::read().iter().any(|m| {
+    miop_util::mountinfo::read().iter().any(|m| {
         Path::new(&m.point) == target
             && (SHARE_TYPES.contains(&m.fstype.as_str()) || m.fstype.starts_with("fuse"))
     })
@@ -80,7 +80,7 @@ fn cifs_has_option(data: &str, prefix: &str) -> bool {
 }
 
 fn share_data(fstype: &str, data: &str) -> String {
-    match (fstype, mio_util::session::owner()) {
+    match (fstype, miop_util::session::owner()) {
         ("cifs", Some((uid, gid))) if !cifs_has_option(data, "uid=") => {
             let sep = if data.is_empty() { "" } else { "," };
             format!("{data}{sep}uid={uid},gid={gid},forceuid,forcegid")
@@ -92,45 +92,49 @@ fn share_data(fstype: &str, data: &str) -> String {
 pub fn serve(op: &str, args: Value) -> Option<Result<Value>> {
     let args = || Ok::<Value, anyhow::Error>(args.clone());
     Some(match op {
-        PLACES => mio_helper::reply(drives::places_here()),
-        MOUNT_DRIVES => drives::mount_here().and_then(mio_helper::reply),
+        PLACES => miop_helper::reply(drives::places_here()),
+        MOUNT_DRIVES => drives::mount_here().and_then(miop_helper::reply),
         UNLOCK => args()
-            .and_then(mio_helper::args::<Unlock>)
-            .and_then(|u| mio_helper::reply(drives::unlock_here(&u.device, &u.key))),
+            .and_then(miop_helper::args::<Unlock>)
+            .and_then(|u| miop_helper::reply(drives::unlock_here(&u.device, &u.key))),
         LOCK => args()
-            .and_then(mio_helper::args::<PathBuf>)
+            .and_then(miop_helper::args::<PathBuf>)
             .and_then(|mount| drives::lock_here(&mount))
-            .and_then(mio_helper::reply),
+            .and_then(miop_helper::reply),
         CLOSE_ALL => {
             drives::close_here();
-            mio_helper::reply(())
+            miop_helper::reply(())
         }
-        RENAMED => mio_helper::reply(drives::renamed_here()),
-        NET_MOUNT => args().and_then(mio_helper::args::<NetMount>).and_then(|m| {
-            let name = share_name(&m.target)?;
-            if !SHARE_TYPES.contains(&m.fstype.as_str()) {
-                bail!("{} is not a share type", m.fstype);
-            }
-            let data = share_data(&m.fstype, &m.data);
-            let result = Linux
-                .mount_in_here(&m.source, Path::new(NET_ROOT), name, &m.fstype, &data)
-                .map_err(|e| e.raw_os_error().unwrap_or(libc_eio()));
-            mio_helper::reply(result)
-        }),
-        NET_DETACH | NET_ABORT => args()
-            .and_then(mio_helper::args::<PathBuf>)
-            .and_then(|target| {
-                share_name(&target)?;
-                if !a_share_mount(&target) {
-                    return mio_helper::reply(());
+        RENAMED => miop_helper::reply(drives::renamed_here()),
+        NET_MOUNT => args()
+            .and_then(miop_helper::args::<NetMount>)
+            .and_then(|m| {
+                let name = share_name(&m.target)?;
+                if !SHARE_TYPES.contains(&m.fstype.as_str()) {
+                    bail!("{} is not a share type", m.fstype);
                 }
-                if op == NET_DETACH {
-                    Linux.detach_here(&target);
-                } else {
-                    Linux.abort_here(&target);
-                }
-                mio_helper::reply(())
+                let data = share_data(&m.fstype, &m.data);
+                let result = Linux
+                    .mount_in_here(&m.source, Path::new(NET_ROOT), name, &m.fstype, &data)
+                    .map_err(|e| e.raw_os_error().unwrap_or(libc_eio()));
+                miop_helper::reply(result)
             }),
+        NET_DETACH | NET_ABORT => {
+            args()
+                .and_then(miop_helper::args::<PathBuf>)
+                .and_then(|target| {
+                    share_name(&target)?;
+                    if !a_share_mount(&target) {
+                        return miop_helper::reply(());
+                    }
+                    if op == NET_DETACH {
+                        Linux.detach_here(&target);
+                    } else {
+                        Linux.abort_here(&target);
+                    }
+                    miop_helper::reply(())
+                })
+        }
         _ => return None,
     })
 }
@@ -145,12 +149,12 @@ mod tests {
 
     #[test]
     fn shares_mount_only_on_a_named_folder_in_the_share_root() {
-        assert_eq!(share_name(Path::new("/run/mio/net/a1b2")).unwrap(), "a1b2");
-        assert!(share_name(Path::new("/run/mio/net")).is_err());
-        assert!(share_name(Path::new("/run/mio/net/")).is_err());
-        assert!(share_name(Path::new("/run/mio/net/../stick")).is_err());
-        assert!(share_name(Path::new("/run/mio/net/a/b")).is_err());
-        assert!(share_name(Path::new("/run/mio/net/..")).is_err());
+        assert_eq!(share_name(Path::new("/run/miop/net/a1b2")).unwrap(), "a1b2");
+        assert!(share_name(Path::new("/run/miop/net")).is_err());
+        assert!(share_name(Path::new("/run/miop/net/")).is_err());
+        assert!(share_name(Path::new("/run/miop/net/../stick")).is_err());
+        assert!(share_name(Path::new("/run/miop/net/a/b")).is_err());
+        assert!(share_name(Path::new("/run/miop/net/..")).is_err());
         assert!(share_name(Path::new("/etc")).is_err());
     }
 

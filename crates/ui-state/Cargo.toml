@@ -1,23 +1,23 @@
 [package]
-name = "mio-ui-state"
+name = "miop-ui-state"
 version = "0.0.0"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
-mio-core.workspace = true
-mio-extensions.workspace = true
-mio-store.workspace = true
-mio-player.workspace = true
-mio-sources.workspace = true
-mio-anilist.workspace = true
-mio-accounts.workspace = true
-mio-system.workspace = true
-mio-util.workspace = true
-mio-torrent.workspace = true
-mio-update.workspace = true
-mio-vpn.workspace = true
+miop-core.workspace = true
+miop-extensions.workspace = true
+miop-store.workspace = true
+miop-player.workspace = true
+miop-sources.workspace = true
+miop-anilist.workspace = true
+miop-accounts.workspace = true
+miop-system.workspace = true
+miop-util.workspace = true
+miop-torrent.workspace = true
+miop-update.workspace = true
+miop-vpn.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

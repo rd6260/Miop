@@ -75,7 +75,7 @@ def make_trial_copy(image, tmp, good):
     return out
 
 def run_trial(image, kind, secure, cpus, timeout):
-    tmp = tempfile.mkdtemp(prefix="mio-trial-")
+    tmp = tempfile.mkdtemp(prefix="miop-trial-")
     serial_log = os.path.join(tmp, "serial.log")
     disk = make_trial_copy(image, tmp, good=(kind == "good"))
     partitions = json.loads(subprocess.check_output(["sfdisk", "--json", disk]))["partitiontable"]["partitions"]
@@ -113,7 +113,7 @@ def run_trial(image, kind, secure, cpus, timeout):
                     text = f.read()
             except FileNotFoundError:
                 continue
-            if re.search(r"MIO: PLAYER_VERDICT .*\n" if secure else r"MIO: SECUREBOOT .*\n", text):
+            if re.search(r"MIOP: PLAYER_VERDICT .*\n" if secure else r"MIOP: SECUREBOOT .*\n", text):
                 break
     finally:
         if qemu.poll() is None:
@@ -122,7 +122,7 @@ def run_trial(image, kind, secure, cpus, timeout):
     env = esp_env(disk, tmp)
     tried_b = text.count("waiting for /dev/disk/by-partlabel/root-b")
     tried_a = text.count("waiting for /dev/disk/by-partlabel/root-a")
-    sb = (re.search(r"MIO: SECUREBOOT (.*)", text) or [None, ""])[1].strip()
+    sb = (re.search(r"MIOP: SECUREBOOT (.*)", text) or [None, ""])[1].strip()
     failures = []
 
     def check(name, ok, detail=""):
@@ -133,12 +133,12 @@ def run_trial(image, kind, secure, cpus, timeout):
     if secure:
         cmdline = (re.search(r"Kernel command line: (.*)", text) or [None, ""])[1].strip()
         check("firmware booted shim and GRUB with Secure Boot on", "UEFI Secure Boot is enabled" in text)
-        check("GRUB booted slot b's kernel", f"/k/{env.get('b_k')}/vmlinuz" in cmdline and "mio.slot=b" in cmdline.split(), cmdline)
+        check("GRUB booted slot b's kernel", f"/k/{env.get('b_k')}/vmlinuz" in cmdline and "miop.slot=b" in cmdline.split(), cmdline)
         check("the tested slot was kept", env.get("trial") == "" and env.get("a_root", "").lower() == trial_root)
-        check("booted to userspace with Secure Boot enabled", "MIO: BOOT_OK" in text and "enabled" in sb.lower(), sb)
-        check("Mio player self-test passed", bool(re.search(r"MIO: PLAYER_VERDICT .*selftest PASS", text)))
+        check("booted to userspace with Secure Boot enabled", "MIOP: BOOT_OK" in text and "enabled" in sb.lower(), sb)
+        check("Miop player self-test passed", bool(re.search(r"MIOP: PLAYER_VERDICT .*selftest PASS", text)))
     else:
-        check("booted to userspace", "MIO: BOOT_OK" in text)
+        check("booted to userspace", "MIOP: BOOT_OK" in text)
         check("secure boot off", "enabled" not in sb.lower(), sb)
     if kind == "good" and not secure:
         check("booted the trial slot b", tried_b == 1 and tried_a == 0, f"(b tried {tried_b}, a tried {tried_a})")
@@ -203,7 +203,7 @@ def main():
     if args.trial:
         return run_trial(args.image, args.trial, args.secure_boot, args.cpus or 2, args.timeout)
 
-    tmp = tempfile.mkdtemp(prefix="mio-qemu-")
+    tmp = tempfile.mkdtemp(prefix="miop-qemu-")
     serial_log = os.path.join(tmp, "serial.log")
     stick = f"if=none,id=stick,format=raw,file={args.image},snapshot=on"
     if args.corrupt:
@@ -256,21 +256,21 @@ def main():
                     text = f.read()
             except FileNotFoundError:
                 continue
-            if not args.no_pull and pulled_at is None and "MIO: BOOT_OK " in text:
+            if not args.no_pull and pulled_at is None and "MIOP: BOOT_OK " in text:
                 print("[test] hot-unplugging the USB stick")
                 r = q.run("device_del", id="stickdev")
                 if "error" in r:
                     print("[test] device_del failed:", r["error"])
                 pulled_at = len(text)
-            if "MIO: TEST_DONE" in text:
+            if "MIOP: TEST_DONE" in text:
                 break
-            if args.corrupt and re.search(r"mio: CHECK: (checksum MISMATCH|no checksum trailer|the root image on the stick is intact)", text):
+            if args.corrupt and re.search(r"miop: CHECK: (checksum MISMATCH|no checksum trailer|the root image on the stick is intact)", text):
                 break
-        if "MIO: " not in text and qemu.poll() is None:
+        if "MIOP: " not in text and qemu.poll() is None:
             shot = serial_log + ".ppm"
             q.run("screendump", filename=shot)
             print(f"[test] no output on serial; screen saved to {shot}")
-        if "MIO: TEST_DONE" in text:
+        if "MIOP: TEST_DONE" in text:
             try:
                 qemu.wait(timeout=60)
             except subprocess.TimeoutExpired:
@@ -286,15 +286,15 @@ def main():
         qemu.wait()
 
     def strip_kmsg(s):
-        return re.sub(r"(?<=[^\r\n])(?:\[\s*\d+\.\d+\](?:(?!MIO: )[^\r\n])*\r?\n)+", "", s)
+        return re.sub(r"(?<=[^\r\n])(?:\[\s*\d+\.\d+\](?:(?!MIOP: )[^\r\n])*\r?\n)+", "", s)
     clean = strip_kmsg(text)
     results = {}
-    for m in re.finditer(r"MIO: (\S+) ?(.*)", clean):
+    for m in re.finditer(r"MIOP: (\S+) ?(.*)", clean):
         results.setdefault(m.group(1), m.group(2).strip())
     failures = []
     if args.corrupt:
         want = "checksum MISMATCH" if args.corrupt == "end" else "no checksum trailer"
-        lines = re.findall(r"mio: .*", text)
+        lines = re.findall(r"miop: .*", text)
         for line in lines:
             print("   ", line)
         ok = want in text
@@ -308,13 +308,13 @@ def main():
         if not ok:
             failures.append(name)
 
-    for line in re.findall(r"MIO: .*", clean):
+    for line in re.findall(r"MIOP: .*", clean):
         print("   ", line)
     check("booted to userspace", "BOOT_OK" in results)
     if args.sd:
         check("root found on the SD card (mmcblk0p2)", re.search(r"mmcblk0: p1 p2", text) is not None)
     check("root image copied to RAM", results.get("BOOT_MODE") == "ram", results.get("BOOT_MODE", ""))
-    check("console login closed (login binary, PAM, root locked, session user)", results.get("LOGIN") == "bin=ok pam=ok root=L session=mio", results.get("LOGIN", ""))
+    check("console login closed (login binary, PAM, root locked, session user)", results.get("LOGIN") == "bin=ok pam=ok root=L session=miop", results.get("LOGIN", ""))
     check("device firmware installed (iwlwifi, i915)", "iwlwifi=ok i915=ok" in results.get("FIRMWARE", ""), results.get("FIRMWARE", ""))
     check("Bluetooth gamepads: HID modules, BlueZ input plugin and config", results.get("BTPAD") == "ok", results.get("BTPAD", ""))
     check("BitLocker: cryptsetup, dislocker-fuse and FUSE present", results.get("BITLOCKER") == "cryptsetup=ok dislocker=ok fuse=ok", results.get("BITLOCKER", ""))
@@ -328,7 +328,7 @@ def main():
     sb_on = "enabled" in results.get("SECUREBOOT", "").lower()
     check("secure boot off, as the test VM is set up", not sb_on, results.get("SECUREBOOT", ""))
     if not args.no_pull:
-        alive_after_pull = len(re.findall(r"MIO: ALIVE \d+ ", strip_kmsg(text[pulled_at:]))) if pulled_at is not None else 0
+        alive_after_pull = len(re.findall(r"MIOP: ALIVE \d+ ", strip_kmsg(text[pulled_at:]))) if pulled_at is not None else 0
         check("kept running after the stick was pulled", alive_after_pull >= 3, f"({alive_after_pull} ALIVE lines after unplug)")
         check("stick really gone from the guest", re.search(r"ALIVE \d+ stick=no", clean) is not None)
         check("no I/O errors after unplug", not re.search(r"I/O error|Buffer I/O|squashfs.*error", text, re.I))

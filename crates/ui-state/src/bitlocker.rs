@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use mio_sources::drives::UnlockError;
-use mio_store::{Store, load_json, save_json};
+use miop_sources::drives::UnlockError;
+use miop_store::{Store, load_json, save_json};
 
 use crate::input::{Input, Key};
 

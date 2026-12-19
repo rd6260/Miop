@@ -1,6 +1,6 @@
-use mio_core::media::MediaKey;
-use mio_core::resume::{Progress, ResumeState, classify, watched_duration};
-use mio_store::WatchRecord;
+use miop_core::media::MediaKey;
+use miop_core::resume::{Progress, ResumeState, classify, watched_duration};
+use miop_store::WatchRecord;
 
 use super::App;
 use crate::overlays::{Kind, Modal, Toast};
@@ -176,7 +176,7 @@ impl App {
         self.save_watched(
             target.key.clone(),
             target.title.clone(),
-            mio_util::time::unix_now(),
+            miop_util::time::unix_now(),
         );
         self.episode_marks_changed(|app| {
             if let Some((show, episode)) = target.place {
@@ -206,7 +206,7 @@ impl App {
         let body = if later {
             format!(
                 "Your list only keeps how far you are, so it goes back to {back} there. \
-                 Mio still shows the later episodes as watched."
+                 Miop still shows the later episodes as watched."
             )
         } else {
             format!("Your list has the show as completed. It goes back to watching, at {back}.")
@@ -258,7 +258,7 @@ impl App {
         }
     }
 
-    /// Saves in Mio the episodes after `episode` that only the list says were watched,
+    /// Saves in Miop the episodes after `episode` that only the list says were watched,
     /// with the time the list last changed, so they do not move to the front of the history.
     fn keep_later_episodes(&self, show: i64, episode: u32, last: u32, at: i64) {
         let mut keep: Vec<(MediaKey, String)> = Vec::new();

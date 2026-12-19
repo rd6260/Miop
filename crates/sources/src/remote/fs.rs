@@ -443,7 +443,7 @@ pub fn mount(remote: Box<dyn Remote>, dir: &Path, name: &str) -> io::Result<Sess
         MountOption::NoDev,
         MountOption::NoAtime,
         MountOption::FSName(name.to_string()),
-        MountOption::Subtype("mio".into()),
+        MountOption::Subtype("miop".into()),
     ];
     config.n_threads = Some(THREADS);
     Session::new(RemoteFs::new(remote), dir, &config)

@@ -5,9 +5,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use common::{Reply, Server};
-use mio_extensions::hosts::{HostEntry, HostList, Policies};
-use mio_extensions::http::Guards;
-use mio_extensions::runtime::{Config, Handle, Job, ModuleStore, Modules};
+use miop_extensions::hosts::{HostEntry, HostList, Policies};
+use miop_extensions::http::Guards;
+use miop_extensions::runtime::{Config, Handle, Job, ModuleStore, Modules};
 
 const KEYS: [&str; 16] = [
     "a", "ab", "an", "bad", "c", "e", "f", "good", "hang", "hog", "m", "p", "spin", "t", "w", "x",
@@ -306,7 +306,7 @@ fn fetch_can_be_aborted_and_a_big_body_is_refused() {
         Reply::ok("late")
     });
     server.route("/big", |_| {
-        Reply::ok(vec![b'x'; (mio_extensions::http::MAX_BODY + 10) as usize])
+        Reply::ok(vec![b'x'; (miop_extensions::http::MAX_BODY + 10) as usize])
     });
     let base = server.url("");
     let code = format!(

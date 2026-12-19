@@ -1,12 +1,12 @@
 //! One `Store` made of three: what belongs to the stick (shared by every PC and profile), to this
 //! PC, and to the signed-in profile. Each setting and blob goes to one of them by its name, so the
-//! rest of Mio keeps using a single store.
+//! rest of Miop keeps using a single store.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use anyhow::Result;
-use mio_core::media::MediaKey;
+use miop_core::media::MediaKey;
 
 use crate::{MemoryStore, Store, WatchRecord};
 
@@ -18,7 +18,7 @@ pub enum Scope {
     Machine,
     /// The signed-in person: look, player, accounts, watch and torrent history.
     Profile,
-    /// Kept only while Mio runs.
+    /// Kept only while Miop runs.
     Session,
 }
 
@@ -146,7 +146,7 @@ impl SplitStore {
             store,
         );
         if let Err(e) = old.flush() {
-            eprintln!("mio: cannot save the previous profile: {e:#}");
+            eprintln!("miop: cannot save the previous profile: {e:#}");
         }
     }
 

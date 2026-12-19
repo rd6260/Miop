@@ -3,7 +3,7 @@ use crate::nightlight::{Schedule, hours, hours_text};
 use crate::prefs::{COUNTDOWNS, OpenEpisode, Prefs, Smoothing, VOLUME_STEPS, countdown_text};
 use crate::tracks::{LANGUAGES, language};
 use crate::tune::{BOOSTS, SPEEDS, SubBack, boost_text, speed_text};
-use mio_update::feed::Channel;
+use miop_update::feed::Channel;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Choices {

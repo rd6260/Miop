@@ -4,10 +4,10 @@ use super::super::picker::Pick;
 use super::super::{App, post};
 use super::add::read_torrent_file;
 use crate::overlays::{Kind, Toast};
-use mio_core::library::torrent_source;
-use mio_core::media::MediaKey;
-use mio_torrent::Link;
-use mio_torrent::library::{Source, magnets, resolve};
+use miop_core::library::torrent_source;
+use miop_core::media::MediaKey;
+use miop_torrent::Link;
+use miop_torrent::library::{Source, magnets, resolve};
 
 const MAX_MAGNET_LIST: u64 = 64 << 10;
 

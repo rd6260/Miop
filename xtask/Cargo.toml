@@ -8,7 +8,7 @@ description = "Project tasks: run with `cargo x <task>`"
 
 [dependencies]
 crossterm = "0.29"
-mio-update.workspace = true
+miop-update.workspace = true
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
 ratatui-textarea = "0.9"
 rcgen.workspace = true
@@ -16,9 +16,9 @@ ring.workspace = true
 semver = "1"
 sha2.workspace = true
 tempfile.workspace = true
-mio-dev.workspace = true
-mio-flash.workspace = true
-mio-util.workspace = true
+miop-dev.workspace = true
+miop-flash.workspace = true
+miop-util.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 

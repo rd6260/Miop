@@ -7,8 +7,8 @@ use std::sync::Mutex;
 
 use anyhow::{Context, Result, bail};
 
-use mio_util::fmt::human_size;
-use mio_util::mountinfo::Mount;
+use miop_util::fmt::human_size;
+use miop_util::mountinfo::Mount;
 
 use super::dislocker::{self, Dislocker, Secret};
 use super::lsblk::{self, BlockDev};
@@ -115,7 +115,7 @@ fn open_bitlocker(device: &Path, secret: Secret) -> Result<(), UnlockError> {
         return Ok(());
     }
     let stderr = String::from_utf8_lossy(&output.stderr);
-    eprintln!("mio-sources: cannot open {path}: {}", stderr.trim());
+    eprintln!("miop-sources: cannot open {path}: {}", stderr.trim());
     Err(open_failure(output.status.code(), &stderr, || {
         cryptsetup(&["isBitlk", path])
     }))
@@ -162,7 +162,7 @@ fn open_with_dislocker(device: &Path, secret: Secret) -> Result<Place, UnlockErr
 }
 
 fn dislocker_mounts() -> Vec<(PathBuf, dislocker::Opened)> {
-    mio_util::mountinfo::read()
+    miop_util::mountinfo::read()
         .into_iter()
         .filter(|m| Path::new(&m.point).parent() == Some(Path::new(MOUNT_ROOT)))
         .filter_map(|m| {
@@ -183,7 +183,7 @@ fn dislocker_opened() -> HashSet<PathBuf> {
 }
 
 fn mapper_of(mount: &Path) -> Option<String> {
-    mio_util::mountinfo::read()
+    miop_util::mountinfo::read()
         .into_iter()
         .find(|m| Path::new(&m.point) == mount)
         .map(|m| m.source)
@@ -226,7 +226,7 @@ pub(super) fn unlock(device: &Path, key: &str) -> Result<(), UnlockError> {
     }
     let _ = mount_all();
     let source = format!("{MAPPER_DIR}{mapper}");
-    if mio_util::mountinfo::read()
+    if miop_util::mountinfo::read()
         .iter()
         .any(|m| m.source == source)
     {
@@ -281,9 +281,9 @@ pub(super) fn close_all() {
 }
 
 fn release_gone() {
-    for gone in gone_mounts(&mio_util::mountinfo::read(), same_drive) {
+    for gone in gone_mounts(&miop_util::mountinfo::read(), same_drive) {
         eprintln!(
-            "mio-sources: releasing {}, its drive is gone",
+            "miop-sources: releasing {}, its drive is gone",
             gone.point.display()
         );
         let _ = Command::new("umount").arg("-l").arg(&gone.point).status();
@@ -299,11 +299,11 @@ fn release_stale() {
     release_gone();
     for (mount, opened) in dislocker_mounts() {
         if !opened.serving() {
-            eprintln!("mio-sources: releasing stale {}", mount.display());
+            eprintln!("miop-sources: releasing stale {}", mount.display());
             release(&mount, &opened.device);
         }
     }
-    for opened in dislocker::fuse_mounts(&mio_util::mountinfo::read()) {
+    for opened in dislocker::fuse_mounts(&miop_util::mountinfo::read()) {
         if !opened.serving() {
             Dislocker::system().close(&opened.device);
         }
@@ -311,7 +311,7 @@ fn release_stale() {
 }
 
 fn used_names() -> HashSet<String> {
-    mio_util::mountinfo::read()
+    miop_util::mountinfo::read()
         .iter()
         .filter_map(|e| {
             Path::new(&e.point)
@@ -331,7 +331,7 @@ fn mount_device(
     let dir_name = unique_dir_name(dev, used);
     let dir = Path::new(MOUNT_ROOT).join(&dir_name);
     if let Err(e) = fs::create_dir_all(&dir) {
-        eprintln!("mio-sources: cannot create {}: {e}", dir.display());
+        eprintln!("miop-sources: cannot create {}: {e}", dir.display());
         return None;
     }
     match mount_readonly(source, &dir, spec) {
@@ -346,7 +346,7 @@ fn mount_device(
             Some(mounted_place(dev, dir_name, dir))
         }
         Err(e) => {
-            eprintln!("mio-sources: cannot mount {source} read-only: {e}");
+            eprintln!("miop-sources: cannot mount {source} read-only: {e}");
             let _ = fs::remove_dir(&dir);
             None
         }
@@ -388,7 +388,7 @@ pub(super) fn mount_all() -> Result<Vec<Place>> {
         }
         match open_volume(Path::new(&dev.path), Secret::ClearKey) {
             Ok(place) => places.extend(place),
-            Err(e) => eprintln!("mio-sources: {} stays locked: {e:?}", dev.path),
+            Err(e) => eprintln!("miop-sources: {} stays locked: {e:?}", dev.path),
         }
     }
     let devs = lsblk::read()?;
@@ -459,7 +459,7 @@ fn mount_attempts(spec: &MountSpec, owner: Option<(u32, u32)>) -> Vec<(&'static 
     let mapped = owner
         .filter(|_| IDMAPPED.contains(&spec.fs_type))
         .map(|owner| {
-            let map = mio_util::session::idmap(FIRST_USER, owner);
+            let map = miop_util::session::idmap(FIRST_USER, owner);
             spec.option_sets
                 .iter()
                 .map(move |o| (spec.fs_type, format!("{o},X-mount.idmap={map}")))
@@ -470,7 +470,7 @@ fn mount_attempts(spec: &MountSpec, owner: Option<(u32, u32)>) -> Vec<(&'static 
 }
 
 fn mount_readonly(device: &str, dir: &Path, spec: &MountSpec) -> Result<()> {
-    let attempts = mount_attempts(spec, mio_util::session::owner());
+    let attempts = mount_attempts(spec, miop_util::session::owner());
     let mut errors = Vec::new();
     for (fs_type, options) in attempts {
         let output = Command::new("mount")

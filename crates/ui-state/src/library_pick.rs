@@ -1,10 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use mio_core::library::build_library;
-use mio_core::media::FileEntry;
-use mio_sources::drives::Place;
-use mio_sources::local;
+use miop_core::library::build_library;
+use miop_core::media::FileEntry;
+use miop_sources::drives::Place;
+use miop_sources::local;
 
 use crate::fmt::count;
 

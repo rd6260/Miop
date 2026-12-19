@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 use crate::net::{Auth, Failure, NET_ROOT, Outcome, PRIVATE_ROOT, Share};
 
 pub const DEFAULT_PORT: u16 = 22;
-const KEY_ALIAS: &str = "mio-share";
+const KEY_ALIAS: &str = "miop-share";
 const SCAN_TIMEOUT_SECS: u32 = 8;
 
 fn remote(share: &Share) -> String {
@@ -380,7 +380,7 @@ impl<R: Runner> Sftp<R> {
                 ("SSH_ASKPASS", &askpass_str),
                 ("SSH_ASKPASS_REQUIRE", "force"),
                 ("DISPLAY", ":0"),
-                ("MIO_SSH_PASSPHRASE", passphrase),
+                ("MIOP_SSH_PASSPHRASE", passphrase),
             ],
         );
         let _ = fs::remove_file(&askpass);
@@ -426,7 +426,7 @@ fn write_askpass(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o700);
     let mut file = options.open(path)?;
-    file.write_all(b"#!/bin/sh\nprintf '%s\\n' \"$MIO_SSH_PASSPHRASE\"\n")
+    file.write_all(b"#!/bin/sh\nprintf '%s\\n' \"$MIOP_SSH_PASSPHRASE\"\n")
 }
 
 fn args<const N: usize>(items: [&str; N]) -> Vec<String> {
@@ -574,7 +574,7 @@ mod tests {
     fn errors_map_to_one_short_line() {
         let cases = [
             (
-                "Host key for mio-share has changed and you have requested strict checking.\nHost key verification failed.\nread: Connection reset by peer",
+                "Host key for miop-share has changed and you have requested strict checking.\nHost key verification failed.\nread: Connection reset by peer",
                 Failure::KeyChanged,
             ),
             (
@@ -632,13 +632,17 @@ mod tests {
         assert_eq!(trust(&[], &scanned), Trust::New(shown.clone()));
         assert_eq!(trust(&scanned, &scanned), Trust::Known);
         assert_eq!(trust(&[OTHER.to_string()], &scanned), Trust::Changed(shown));
-        assert_eq!(known_hosts(&scanned), format!("mio-share {ED25519}\n"));
+        assert_eq!(known_hosts(&scanned), format!("miop-share {ED25519}\n"));
     }
 
     #[test]
     fn sshfs_arguments_are_read_only_and_strict() {
         let s = share(password());
-        let files = Files::new(&s.id, Path::new("/run/mio/net"), Path::new("/run/mio/sftp"));
+        let files = Files::new(
+            &s.id,
+            Path::new("/run/miop/net"),
+            Path::new("/run/miop/sftp"),
+        );
         let args = sshfs_args(&s, &files);
         let mount = files.mount.display().to_string();
         assert_eq!(&args[..2], ["-p", "2222"]);
@@ -649,7 +653,7 @@ mod tests {
             "ServerAliveInterval=5",
             "ServerAliveCountMax=3",
             "StrictHostKeyChecking=yes",
-            "HostKeyAlias=mio-share",
+            "HostKeyAlias=miop-share",
             "password_stdin",
             &format!("UserKnownHostsFile={}", files.known.display()),
         ] {
@@ -713,7 +717,7 @@ mod tests {
 
     #[test]
     fn a_changed_key_asks_again_only_when_someone_is_looking() {
-        let refused = "Host key for mio-share has changed and you have requested strict checking.
+        let refused = "Host key for miop-share has changed and you have requested strict checking.
 Host key verification failed.";
         let dir = tempfile::tempdir().unwrap();
         let fake = fake(dir.path())
@@ -760,7 +764,7 @@ Host key verification failed.";
         assert_eq!(
             known,
             format!(
-                "mio-share {ED25519}
+                "miop-share {ED25519}
 "
             )
         );

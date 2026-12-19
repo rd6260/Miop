@@ -9,12 +9,12 @@ use super::screen::speed_text;
 use crate::overlays::{Kind, Toast};
 use crate::screen::Screen;
 use crate::{Overlay, OverlayKind};
-use mio_core::batch::{BatchFile, Wanted, next_file, pick_episode};
-use mio_core::media::MediaKey;
-use mio_core::parse::parse_filename;
-use mio_core::subs::{self, SubMatch};
-use mio_store::Store;
-use mio_torrent::{Config, Engine, Link, Meta, Stats};
+use miop_core::batch::{BatchFile, Wanted, next_file, pick_episode};
+use miop_core::media::MediaKey;
+use miop_core::parse::parse_filename;
+use miop_core::subs::{self, SubMatch};
+use miop_store::Store;
+use miop_torrent::{Config, Engine, Link, Meta, Stats};
 use slint::ComponentHandle;
 
 pub(super) const MAX_SUBTITLE: u64 = 4 << 20;
@@ -70,9 +70,9 @@ impl App {
                 budget_bytes: budget.torrent_bytes,
                 keep_behind_bytes: prefs.keep_behind_bytes(budget),
                 upload_bps: prefs.upload_limit,
-                bind_interface: self.vpn_bind().map(|_| mio_vpn::IFACE.to_owned()),
-                dns_interface: (self.vpn_split() == mio_vpn::Route::Tunnel)
-                    .then_some(mio_vpn::IFACE),
+                bind_interface: self.vpn_bind().map(|_| miop_vpn::IFACE.to_owned()),
+                dns_interface: (self.vpn_split() == miop_vpn::Route::Tunnel)
+                    .then_some(miop_vpn::IFACE),
                 ..Config::default()
             };
             self.torrents.bound = self.vpn_bind();
@@ -202,7 +202,7 @@ impl App {
         let url = match result {
             Ok(url) => url,
             Err(e) => {
-                eprintln!("mio: cannot stream the torrent: {e}");
+                eprintln!("miop: cannot stream the torrent: {e}");
                 self.push_toast(Toast::new(
                     Kind::Warn,
                     "magnet",
@@ -283,7 +283,7 @@ impl App {
             Ok(bytes) => self
                 .player
                 .add_subtitle(subs::decode_text(&bytes), sub.title, sub.lang),
-            Err(e) => eprintln!("mio: cannot read the subtitle {}: {e}", sub.path),
+            Err(e) => eprintln!("miop: cannot read the subtitle {}: {e}", sub.path),
         }
         self.torrent_subtitles_next();
     }

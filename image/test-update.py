@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from qemu_common import pick_accel
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WORK = os.environ.get("WORK", "/var/tmp/mio-build")
+WORK = os.environ.get("WORK", "/var/tmp/miop-build")
 OVMF_DIR = "/usr/share/OVMF"
 MIB = 1 << 20
 
@@ -76,7 +76,7 @@ def vm_shell(image, overlay, disk_mib, cpus, commands, append="", wait="PLAYER_S
     cmd = [sys.executable, os.path.join(HERE, "vm-shell.py"), "--image", image, "--keep", overlay,
            "--disk-mib", str(disk_mib), "--net", "--no-extra", *(["-q"] if quiet else []), "--cpus", str(cpus),
            *(["--copy"] if copy else []),
-           "--timeout", "300", "--append", f"mio.mode=player mio.player=prod {append}".strip(), "--wait-for", wait,
+           "--timeout", "300", "--append", f"miop.mode=player miop.player=prod {append}".strip(), "--wait-for", wait,
            *commands]
     return subprocess.run(cmd, capture_output=True, text=True).stdout
 
@@ -121,14 +121,14 @@ def delta_bundle(bundle, tmp):
     with open(root, "rb") as f:
         f.seek(size - 256)
         tail = f.read()
-    used = int(re.search(rb"mio-root-sha256 [0-9a-f]{64} (\d+)", tail).group(1))
-    trailer = tail.rfind(b"mio-root-sha256")
+    used = int(re.search(rb"miop-root-sha256 [0-9a-f]{64} (\d+)", tail).group(1))
+    trailer = tail.rfind(b"miop-root-sha256")
     pad_end = size - 256 + trailer
     changed = min(pad_end - used, 256 * 1024)
     with open(root, "r+b") as f:
         f.seek(pad_end - changed)
         f.write(os.urandom(changed))
-    subprocess.run([os.path.join(WORK, "mio-chunks"), root, os.path.join(out, "root.chunks")], check=True,
+    subprocess.run([os.path.join(WORK, "miop-chunks"), root, os.path.join(out, "root.chunks")], check=True,
                    stdout=subprocess.DEVNULL)
 
     def info(name):
@@ -172,7 +172,7 @@ def uefi_boot(overlay, tmp, cpus, timeout):
                 text = open(serial_log, errors="replace").read()
             except FileNotFoundError:
                 continue
-            if "MIO: BOOT_OK" in text or "Kernel panic" in text or "Rebooting automatically" in text:
+            if "MIOP: BOOT_OK" in text or "Kernel panic" in text or "Rebooting automatically" in text:
                 break
     finally:
         qemu.kill()
@@ -201,7 +201,7 @@ def changed_bundle(bundle, tmp):
     root = os.path.join(out, "root.img")
     shutil.copy(os.path.join(bundle, "root.img"), root)
     with open(root, "ab") as f:
-        f.write(b"mio-single-slot-test" + bytes(MIB))
+        f.write(b"miop-single-slot-test" + bytes(MIB))
     digest = hashlib.sha256()
     with open(root, "rb") as f:
         for chunk in iter(lambda: f.read(MIB), b""):
@@ -219,11 +219,11 @@ def slot_mib(image):
     return int(size.group(1)) * 512 // MIB
 
 
-IN_PLACE = "grep -a '^inplace=' /run/mio/esp-*/EFI/debian/grubenv 2>/dev/null"
+IN_PLACE = "grep -a '^inplace=' /run/miop/esp-*/EFI/debian/grubenv 2>/dev/null"
 
 
 def run_single(image, bundle, cpus):
-    tmp = tempfile.mkdtemp(prefix="mio-update-single-")
+    tmp = tempfile.mkdtemp(prefix="miop-update-single-")
     overlay = os.path.join(tmp, "stick.qcow2")
     failures = []
 
@@ -241,9 +241,9 @@ def run_single(image, bundle, cpus):
         "p=$(readlink -f /dev/disk/by-partlabel/root-b); d=/dev/$(lsblk -no PKNAME $p); n=$(cat /sys/class/block/${p##*/}/partition); "
         "sfdisk -q --delete $d $n && partx -d --nr $n $d; udevadm settle",
         LABELS,
-        f"(mio update http://10.0.2.2:{port}/ --no-reboot > /run/u.log 2>&1 &); sleep 1; "
-        f"i=0; until {IN_PLACE} || ! pgrep -f 'mio update' >/dev/null || [ $i -ge 5000 ]; do sleep 0.05; i=$((i+1)); done; "
-        f"n=$(wc -l < /run/u.log); i=0; until [ $(grep -c 'UPDATE Root' /run/u.log) -gt $(head -n $n /run/u.log | grep -c 'UPDATE Root') ] || ! pgrep -f 'mio update' >/dev/null || [ $i -ge 5000 ]; do sleep 0.05; i=$((i+1)); done; "
+        f"(miop update http://10.0.2.2:{port}/ --no-reboot > /run/u.log 2>&1 &); sleep 1; "
+        f"i=0; until {IN_PLACE} || ! pgrep -f 'miop update' >/dev/null || [ $i -ge 5000 ]; do sleep 0.05; i=$((i+1)); done; "
+        f"n=$(wc -l < /run/u.log); i=0; until [ $(grep -c 'UPDATE Root' /run/u.log) -gt $(head -n $n /run/u.log | grep -c 'UPDATE Root') ] || ! pgrep -f 'miop update' >/dev/null || [ $i -ge 5000 ]; do sleep 0.05; i=$((i+1)); done; "
         f"tail -n 2 /run/u.log; echo o > /proc/sysrq-trigger",
     ], copy=True)
     server.shutdown()
@@ -252,12 +252,12 @@ def run_single(image, bundle, cpus):
     check("the write to root-a starts behind a marker", f"inplace={manifest['root']['sha256']}:{manifest['root']['size']}" in first,
           (re.search(r"inplace=.*", first) or [""])[0])
     second = vm_shell(image, overlay, 0, cpus, [
-        "sleep 30", ENV, "ls /run/mio/stick/mio-update 2>&1 | sed 's/^/staged: /'",
+        "sleep 30", ENV, "ls /run/miop/stick/miop-update 2>&1 | sed 's/^/staged: /'",
         f"head -c {manifest['root']['size']} /dev/disk/by-partlabel/root-a | sha256sum | sed 's/^/root_a=/'",
     ], copy=True, quiet=False)
     env = env_from(second)
     check("the next boot finishes the write from the staged copy", "the update is finished" in second,
-          (re.search(r"mio: (the last update|the update is finished|.*finish).*", second) or [""])[0])
+          (re.search(r"miop: (the last update|the update is finished|.*finish).*", second) or [""])[0])
     check("root-a holds the new system", f"root_a={manifest['root']['sha256']}" in second)
     check("the marker is cleared once the system is up", env.get("inplace", "") == "" and env.get("a_k") == manifest["kernel"], str(env))
     check("the staged copy is removed", "root.img" not in second.split("staged:", 1)[-1][:200])
@@ -274,7 +274,7 @@ def run_single(image, bundle, cpus):
 def run(kind, image, bundle, cpus):
     if kind == "single":
         return run_single(image, bundle, cpus)
-    tmp = tempfile.mkdtemp(prefix=f"mio-update-{kind}-")
+    tmp = tempfile.mkdtemp(prefix=f"miop-update-{kind}-")
     overlay = os.path.join(tmp, "stick.qcow2")
     image_mib = os.path.getsize(image) // MIB
     big_size = 0
@@ -289,7 +289,7 @@ def run(kind, image, bundle, cpus):
     server = serve(bundle, 64 * MIB if kind == "broken" else 0)
     port = server.server_address[1]
     out = vm_shell(image, overlay, image_mib * (5 if big_size else 2) + 512, cpus, [
-        SPANS, f"mio update http://10.0.2.2:{port}/ --no-reboot; echo rc=$?", ENV, LABELS, SPANS,
+        SPANS, f"miop update http://10.0.2.2:{port}/ --no-reboot; echo rc=$?", ENV, LABELS, SPANS,
     ])
     server.shutdown()
     failures = []
@@ -305,19 +305,19 @@ def run(kind, image, bundle, cpus):
     labels = labels_from(out)
     if kind == "delta":
         ready = re.search(r"UPDATE_READY (\S+) kernel (\S+)", out)
-        took = (re.search(r"mio: the update took .*", out) or [""])[0]
+        took = (re.search(r"miop: the update took .*", out) or [""])[0]
         root_bytes = os.path.getsize(os.path.join(bundle, "root.img"))
         fetched = served.get("root.img", 0)
-        check("mio update finished", rc == "0" and ready is not None, (re.search(r"UPDATE_\w+.*", out) or [""])[0])
+        check("miop update finished", rc == "0" and ready is not None, (re.search(r"UPDATE_\w+.*", out) or [""])[0])
         check("the update copies the unchanged parts from the running system", 0 < fetched < root_bytes // 10
               and took != "", f"{fetched} of {root_bytes} bytes downloaded, {changed} changed; {took}")
         text = uefi_boot(overlay, tmp, cpus, 240)
         cmdline = (re.search(r"Kernel command line: (.*)", text) or [None, ""])[1]
-        check("the pieced-together system boots from slot b", "mio.slot=b" in cmdline.split() and "MIO: BOOT_OK" in text,
+        check("the pieced-together system boots from slot b", "miop.slot=b" in cmdline.split() and "MIOP: BOOT_OK" in text,
               cmdline.strip())
     if kind in ("good", "fallback"):
         ready = re.search(r"UPDATE_READY (\S+) kernel (\S+)", out)
-        check("mio update finished", rc == "0" and ready is not None, (re.search(r"UPDATE_\w+.*", out) or [""])[0])
+        check("miop update finished", rc == "0" and ready is not None, (re.search(r"UPDATE_\w+.*", out) or [""])[0])
         check("grubenv arms a trial of slot b", env.get("trial") == "b" and env.get("tries") == "3"
               and env.get("b_k") and env.get("b_k") == (ready.group(2) if ready else None)
               and env.get("b_root") and env.get("b_root") == labels.get("root-b"), f"{env} {labels}")
@@ -328,16 +328,16 @@ def run(kind, image, bundle, cpus):
               and after["root-b"][0] >= before["root-b"][0] and after["root-b"][1] >= big_size > before["root-b"][1],
               f"{before} -> {after}, needs {big_size}")
     if kind == "fallback":
-        out = vm_shell(image, overlay, 0, cpus, [], append=f"mio.slot=b mio.root=PARTUUID={env.get('b_root')} mio.trial_wait=20",
+        out = vm_shell(image, overlay, 0, cpus, [], append=f"miop.slot=b miop.root=PARTUUID={env.get('b_root')} miop.trial_wait=20",
                        wait="TRIAL_WATCHDOG", quiet=False)
-        check("the watchdog restarts a trial boot that is not kept", "MIO: TRIAL_WATCHDOG" in out
-              and "did not appear" not in out, (re.search(r"MIO: TRIAL_WATCHDOG.*", out) or [""])[0])
+        check("the watchdog restarts a trial boot that is not kept", "MIOP: TRIAL_WATCHDOG" in out
+              and "did not appear" not in out, (re.search(r"MIOP: TRIAL_WATCHDOG.*", out) or [""])[0])
         out = vm_shell(image, overlay, 0, cpus, [
             "mount -t vfat /dev/disk/by-partlabel/ESP /mnt && at=$(grep -abo 'tries=3' /mnt/EFI/debian/grubenv | cut -d: -f1)"
             " && printf 0 | dd of=/mnt/EFI/debian/grubenv bs=1 seek=$((at + 6)) conv=notrunc status=none; sync; umount /mnt",
         ])
         out = vm_shell(image, overlay, 0, cpus, ["sleep 8", ENV, "head -c 1048576 /dev/disk/by-partlabel/root-b | tr -d '\\0' | wc -c | sed 's/^/rootb_bytes=/'",
-                                                 "journalctl -b | grep -a 'mio:' | tail -5"])
+                                                 "journalctl -b | grep -a 'miop:' | tail -5"])
         env = env_from(out)
         check("a failed trial is cleared at the next boot", env.get("trial") == "" and env.get("b_k") == ""
               and env.get("b_root") == "" and env.get("a_k"), str(env))
@@ -345,19 +345,19 @@ def run(kind, image, bundle, cpus):
     if kind == "good":
         text = uefi_boot(overlay, tmp, cpus, 240)
         cmdline = (re.search(r"Kernel command line: (.*)", text) or [None, ""])[1]
-        check("GRUB boots slot b after the update", "mio.slot=b" in cmdline.split()
+        check("GRUB boots slot b after the update", "miop.slot=b" in cmdline.split()
               and f"/k/{env.get('b_k')}/vmlinuz" in cmdline, cmdline.strip())
         check("the system comes up from root-b by PARTUUID", f"waiting for /dev/disk/by-partuuid/{env.get('b_root')}" in text
-              and "MIO: BOOT_OK" in text)
+              and "MIOP: BOOT_OK" in text)
         new_root, new_k, old_k = env.get("b_root"), env.get("b_k"), env.get("a_k")
         server = serve(bundle, 0)
         port = server.server_address[1]
         out = vm_shell(image, overlay, 0, cpus, [
-            "sleep 40", ENV, LABELS, "journalctl -b | grep -a 'mio:' | tail -5",
+            "sleep 40", ENV, LABELS, "journalctl -b | grep -a 'miop:' | tail -5",
             "head -c 4 /dev/disk/by-partlabel/root-b | sed 's/^/rootb_magic=/'; echo",
             f"mount -t vfat /dev/disk/by-partlabel/ESP /mnt && ls /mnt/k/{old_k}/vmlinuz /mnt/k/{old_k}/initrd.img >/dev/null && echo old_kernel=kept; umount /mnt",
-            f"mio update http://10.0.2.2:{port}/ --no-reboot; echo again=$?", ENV, SPANS,
-        ], append=f"mio.slot=b mio.root=PARTUUID={new_root}")
+            f"miop update http://10.0.2.2:{port}/ --no-reboot; echo again=$?", ENV, SPANS,
+        ], append=f"miop.slot=b miop.root=PARTUUID={new_root}")
         server.shutdown()
         cut = re.search(r"^again=(\d+)", out, re.M)
         first, second = (out[:cut.start()], out[cut.start():]) if cut else (out, "")
@@ -377,12 +377,12 @@ def run(kind, image, bundle, cpus):
               and moved["root-b"][0] > moved["root-a"][0] and moved["root-b"][1] >= big_size, f"{moved}, needs {big_size}")
         text = uefi_boot(overlay, tmp, cpus, 240)
         cmdline = (re.search(r"Kernel command line: (.*)", text) or [None, ""])[1]
-        check("GRUB then boots the second update from the old slot", "mio.slot=b" in cmdline.split()
-              and f"mio.root=PARTUUID={again.get('b_root')}" in cmdline.split() and "MIO: BOOT_OK" in text, cmdline.strip())
+        check("GRUB then boots the second update from the old slot", "miop.slot=b" in cmdline.split()
+              and f"miop.root=PARTUUID={again.get('b_root')}" in cmdline.split() and "MIOP: BOOT_OK" in text, cmdline.strip())
         second_root = again.get("b_root")
         out = vm_shell(image, overlay, 0, cpus, [
-            "sleep 40", ENV, LABELS, "mio update --roll-back; echo back=$?", ENV,
-        ], append=f"mio.slot=b mio.root=PARTUUID={second_root}")
+            "sleep 40", ENV, LABELS, "miop update --roll-back; echo back=$?", ENV,
+        ], append=f"miop.slot=b miop.root=PARTUUID={second_root}")
         first, second = split_at(out, "back")
         env, labels = env_from(first), labels_from(first)
         check("after the second update is kept the first one is the previous system", env.get("a_root") == second_root
@@ -393,13 +393,13 @@ def run(kind, image, bundle, cpus):
               and back.get("tries") == "3" and back.get("b_root") == new_root, f"{second[:8]!r} {back}")
         text = uefi_boot(overlay, tmp, cpus, 240)
         cmdline = (re.search(r"Kernel command line: (.*)", text) or [None, ""])[1]
-        check("GRUB boots the first update again after the roll back", "mio.slot=b" in cmdline.split()
-              and f"mio.root=PARTUUID={new_root}" in cmdline.split() and "MIO: BOOT_OK" in text, cmdline.strip())
+        check("GRUB boots the first update again after the roll back", "miop.slot=b" in cmdline.split()
+              and f"miop.root=PARTUUID={new_root}" in cmdline.split() and "MIOP: BOOT_OK" in text, cmdline.strip())
         server = serve(bundle, 0)
         port = server.server_address[1]
         out = vm_shell(image, overlay, 0, cpus, [
-            "sleep 40", ENV, f"mio update http://10.0.2.2:{port}/ --no-reboot; echo third=$?", ENV,
-        ], append=f"mio.slot=b mio.root=PARTUUID={new_root}")
+            "sleep 40", ENV, f"miop update http://10.0.2.2:{port}/ --no-reboot; echo third=$?", ENV,
+        ], append=f"miop.slot=b miop.root=PARTUUID={new_root}")
         server.shutdown()
         first, second = split_at(out, "third")
         env = env_from(first)
@@ -411,18 +411,18 @@ def run(kind, image, bundle, cpus):
               f"{second[:9]!r} {third}")
         text = uefi_boot(overlay, tmp, cpus, 240)
         cmdline = (re.search(r"Kernel command line: (.*)", text) or [None, ""])[1]
-        check("GRUB boots the update after the roll back", "mio.slot=b" in cmdline.split()
-              and f"mio.root=PARTUUID={second_root}" in cmdline.split() and "MIO: BOOT_OK" in text, cmdline.strip())
+        check("GRUB boots the update after the roll back", "miop.slot=b" in cmdline.split()
+              and f"miop.root=PARTUUID={second_root}" in cmdline.split() and "MIOP: BOOT_OK" in text, cmdline.strip())
         out = vm_shell(image, overlay, 0, cpus, [
             "sleep 40", ENV, f"head -c 4 /dev/disk/by-partuuid/{new_root} | sed 's/^/old_magic=/'; echo",
-        ], append=f"mio.slot=b mio.root=PARTUUID={second_root}")
+        ], append=f"miop.slot=b miop.root=PARTUUID={second_root}")
         env = env_from(out)
         check("after that keep the rolled-back system is the previous one", env.get("a_root") == second_root
               and env.get("b_root") == new_root and env.get("b_k") and env.get("trial") == ""
               and "old_magic=hsqs" in out, str(env))
     if kind == "broken":
         failed = (re.search(r"UPDATE_FAILED.*", out) or [""])[0]
-        check("mio update fails on the broken download", rc == "1" and "root.img" in failed, failed)
+        check("miop update fails on the broken download", rc == "1" and "root.img" in failed, failed)
         check("grubenv still boots slot a", env.get("trial") == "" and env.get("b_k") == "" and env.get("a_k"), str(env))
     if failures:
         print(out)

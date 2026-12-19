@@ -1,7 +1,7 @@
-use mio_store::Store;
-use mio_torrent::Budget;
+use miop_store::Store;
+use miop_torrent::Budget;
 
-use mio_util::fmt::{human_rate, human_size};
+use miop_util::fmt::{human_rate, human_size};
 
 const MEMORY: &str = "torrent_memory";
 const KEEP_BACK: &str = "torrent_keep_back";
@@ -121,7 +121,7 @@ pub fn upload_limit_choices() -> Vec<Option<u32>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_store::MemoryStore;
+    use miop_store::MemoryStore;
 
     fn machine() -> Budget {
         Budget {

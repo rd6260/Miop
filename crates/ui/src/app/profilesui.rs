@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use mio_store::profiles::{
+use miop_store::profiles::{
     Lock, PIN_LEN, ProfileInfo, ProfileKey, Profiles, UnlockError, clean_name, secret_problem,
 };
-use mio_store::{FileStore, SplitStore};
+use miop_store::{FileStore, SplitStore};
 use slint::{ModelRc, VecModel};
 
 use super::settingsui::{choice, close};
@@ -228,7 +228,7 @@ impl App {
             ),
             (Stage::Lock, _) => (
                 "Set up a lock".into(),
-                "Forget the PIN or password and this profile is lost for good: Mio cannot reset it.".into(),
+                "Forget the PIN or password and this profile is lost for good: Miop cannot reset it.".into(),
             ),
             (Stage::Secret, _) => (
                 format!("Choose a {}", lock_word(p.lock)),
@@ -771,7 +771,7 @@ impl App {
     /// Picks up the signed-in profile's settings, sign-ins and history.
     fn reload_profile(&mut self) {
         self.prefs = Prefs::load(&*self.store);
-        mio_core::resume::set_watched_percent(self.prefs.mark_watched);
+        miop_core::resume::set_watched_percent(self.prefs.mark_watched);
         self.apply_prefs_to_player();
         self.apply_look();
         self.torrents.history_loaded = false;
@@ -805,7 +805,7 @@ impl App {
             Ok(opened) => {
                 self.signed_in(opened, Made::Skipped);
             }
-            Err(e) => eprintln!("mio: cannot open the default profile: {e:#}"),
+            Err(e) => eprintln!("miop: cannot open the default profile: {e:#}"),
         }
     }
 
@@ -859,7 +859,7 @@ impl App {
         if self.live.playing.is_some() {
             self.stop();
         }
-        self.restart_mio();
+        self.restart_miop();
     }
 
     pub(super) fn delete_profile(&mut self) {
@@ -870,11 +870,11 @@ impl App {
         };
         self.profile
             .split
-            .set_profile(Arc::new(mio_store::MemoryStore::new()));
+            .set_profile(Arc::new(miop_store::MemoryStore::new()));
         match registry.delete(&info.id) {
             Ok(()) => {
-                eprintln!("mio: deleted a profile");
-                self.restart_mio();
+                eprintln!("miop: deleted a profile");
+                self.restart_miop();
             }
             Err(e) => {
                 self.notice = format!("Could not delete the profile: {e:#}");
@@ -883,10 +883,10 @@ impl App {
         }
     }
 
-    /// Starts Mio again at the profile picker.
-    fn restart_mio(&mut self) {
+    /// Starts Miop again at the profile picker.
+    fn restart_miop(&mut self) {
         let _ = self.store.flush();
-        mio_sources::drives::close_all();
+        miop_sources::drives::close_all();
         #[cfg(unix)]
         if !self.data.on_stick()
             && let Ok(exe) = std::env::current_exe()
@@ -894,9 +894,9 @@ impl App {
             use std::os::unix::process::CommandExt;
             let e = std::process::Command::new(exe)
                 .args(std::env::args_os().skip(1))
-                .env_remove("MIO_SKIP_ONBOARDING")
+                .env_remove("MIOP_SKIP_ONBOARDING")
                 .exec();
-            eprintln!("mio: cannot start again: {e}");
+            eprintln!("miop: cannot start again: {e}");
         }
         std::process::exit(129);
     }

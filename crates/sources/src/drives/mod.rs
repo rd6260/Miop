@@ -12,7 +12,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
-use mio_util::mountinfo::Mount;
+use miop_util::mountinfo::Mount;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Place {
@@ -37,8 +37,8 @@ impl Place {
     }
 }
 
-const MOUNT_ROOT: &str = "/run/mio/mnt";
-const IMG_MOUNT: &str = "/run/mio/img";
+const MOUNT_ROOT: &str = "/run/miop/mnt";
+const IMG_MOUNT: &str = "/run/miop/img";
 const EXTERNAL_ROOTS: [&str; 3] = ["/media", "/mnt", "/run/media"];
 
 const PSEUDO_FS: &[&str] = &[
@@ -78,13 +78,13 @@ const PSEUDO_FS: &[&str] = &[
 ];
 
 fn remote<R: serde::de::DeserializeOwned>(op: &str, args: &impl serde::Serialize) -> Result<R> {
-    mio_helper::call(op, args)
+    miop_helper::call(op, args)
 }
 
 pub fn places() -> Vec<Place> {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         return remote(crate::privileged::PLACES, &()).unwrap_or_else(|e| {
-            eprintln!("mio-sources: cannot list the drives: {e:#}");
+            eprintln!("miop-sources: cannot list the drives: {e:#}");
             Vec::new()
         });
     }
@@ -97,7 +97,7 @@ pub fn places_here() -> Vec<Place> {
     out.extend(windows::drives());
     #[cfg(target_os = "linux")]
     {
-        let mut mounts = mio_util::mountinfo::read();
+        let mut mounts = miop_util::mountinfo::read();
         let devs = lsblk::read().ok();
         if let Some(devs) = &devs {
             let data_uuid = select::stick_data_uuid();
@@ -112,12 +112,12 @@ pub fn places_here() -> Vec<Place> {
             linux::describe(&mut out, &mounts, devs);
             out.extend(linux::locked(devs));
         }
-        let demo = PathBuf::from("/usr/share/mio/demo");
+        let demo = PathBuf::from("/usr/share/miop/demo");
         if demo.is_dir() {
             out.push(Place::plain("Demo clips", demo));
         }
     }
-    if let Some(home) = home_dir().filter(|_| std::env::var_os("MIO_STICK").is_none()) {
+    if let Some(home) = home_dir().filter(|_| std::env::var_os("MIOP_STICK").is_none()) {
         #[cfg(windows)]
         {
             let videos = home.join("Videos");
@@ -139,13 +139,13 @@ pub enum UnlockError {
 }
 
 pub fn unlock(device: &Path, key: &str) -> Result<(), UnlockError> {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         let asked = crate::privileged::Unlock {
             device: device.to_path_buf(),
             key: key.to_owned(),
         };
         return remote(crate::privileged::UNLOCK, &asked).unwrap_or_else(|e| {
-            eprintln!("mio-sources: cannot unlock {}: {e:#}", device.display());
+            eprintln!("miop-sources: cannot unlock {}: {e:#}", device.display());
             Err(UnlockError::Unreadable)
         });
     }
@@ -165,7 +165,7 @@ pub fn unlock_here(device: &Path, key: &str) -> Result<(), UnlockError> {
 }
 
 pub fn lock(mount: &Path) -> Result<()> {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         return remote(crate::privileged::LOCK, &mount);
     }
     lock_here(mount)
@@ -183,9 +183,9 @@ pub fn lock_here(mount: &Path) -> Result<()> {
 }
 
 pub fn close_all() {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         if let Err(e) = remote::<()>(crate::privileged::CLOSE_ALL, &()) {
-            eprintln!("mio-sources: cannot close the BitLocker drives: {e:#}");
+            eprintln!("miop-sources: cannot close the BitLocker drives: {e:#}");
         }
         return;
     }
@@ -222,7 +222,7 @@ pub fn volume_id(device: &Path) -> Option<String> {
 }
 
 pub fn renamed_mounts() -> Vec<(PathBuf, PathBuf)> {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         return remote(crate::privileged::RENAMED, &()).unwrap_or_default();
     }
     renamed_here()
@@ -240,7 +240,7 @@ pub fn renamed_here() -> Vec<(PathBuf, PathBuf)> {
 }
 
 pub fn mount_host_drives_readonly() -> Result<Vec<Place>> {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         return remote(crate::privileged::MOUNT_DRIVES, &());
     }
     mount_here()
@@ -299,20 +299,20 @@ mod tests {
     const MOUNTINFO: &str = "\
 22 28 0:21 / /proc rw,nosuid,nodev,noexec,relatime shared:13 - proc proc rw
 28 1 0:25 / / rw,relatime shared:1 - tmpfs rootfs rw
-40 28 259:2 / /run/mio/mnt/My_Anime ro,nosuid,nodev,noexec,noatime shared:30 - ntfs3 /dev/sda2 ro,uid=0
-41 28 8:17 / /run/mio/mnt/Data ro,noatime - ext4 /dev/sdb1 ro
+40 28 259:2 / /run/miop/mnt/My_Anime ro,nosuid,nodev,noexec,noatime shared:30 - ntfs3 /dev/sda2 ro,uid=0
+41 28 8:17 / /run/miop/mnt/Data ro,noatime - ext4 /dev/sdb1 ro
 42 28 0:30 / /run/media/user/My\\040Stick rw,relatime shared:40 - exfat /dev/sdc1 rw
 43 28 0:31 / /mnt rw - tmpfs tmpfs rw
 44 28 0:32 / /mnt/share rw - cifs //srv/share rw
 45 28 0:33 / /media/tmp rw - tmpfs tmpfs rw
-46 28 0:34 / /run/mio/img ro - vfat /dev/sdd2 ro
-47 28 0:35 / /run/mio/mnt/Data ro - ext4 /dev/sdb1 ro
+46 28 0:34 / /run/miop/img ro - vfat /dev/sdd2 ro
+47 28 0:35 / /run/miop/mnt/Data ro - ext4 /dev/sdb1 ro
 bogus line
 ";
 
     #[test]
     fn places_from_mountinfo_filters_and_orders() {
-        let places = places_from_mounts(&mio_util::mountinfo::parse(MOUNTINFO));
+        let places = places_from_mounts(&miop_util::mountinfo::parse(MOUNTINFO));
         let summary: Vec<_> = places
             .iter()
             .map(|p| (p.name.as_str(), p.path.to_string_lossy().into_owned()))
@@ -320,8 +320,8 @@ bogus line
         assert_eq!(
             summary,
             [
-                ("My_Anime", "/run/mio/mnt/My_Anime".to_string()),
-                ("Data", "/run/mio/mnt/Data".to_string()),
+                ("My_Anime", "/run/miop/mnt/My_Anime".to_string()),
+                ("Data", "/run/miop/mnt/Data".to_string()),
                 ("My Stick", "/run/media/user/My Stick".to_string()),
                 ("share", "/mnt/share".to_string()),
             ]

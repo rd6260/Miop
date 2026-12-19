@@ -66,7 +66,7 @@ pub fn find<D: Read + Seek>(table: &Table, disk: &mut D) -> Result<Target, Strin
     let name = entry.name();
     if ["ESP", "root-a", "root-b", "data"].contains(&name.as_str()) {
         return Err(format!(
-            "the last partition ({name}) belongs to Mio, so it is not shrunk"
+            "the last partition ({name}) belongs to Miop, so it is not shrunk"
         ));
     }
     if !gpt::is_plain_data(entry) {

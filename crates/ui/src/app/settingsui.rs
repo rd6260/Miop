@@ -1,7 +1,7 @@
 use std::sync::atomic::Ordering;
 
-use mio_anilist::ArtKind;
-use mio_system::timezone;
+use miop_anilist::ArtKind;
+use miop_system::timezone;
 use slint::{ComponentHandle, Image, Model, ModelRc, TimerMode, VecModel};
 
 use super::picker::Pick;
@@ -17,12 +17,12 @@ use crate::{Settings, SettingsGroupData, SettingsPageKind, SettingsRowData};
 
 impl App {
     pub(super) fn prefs_changed(&mut self) {
-        let titles_changed = mio_anilist::title_language() != self.prefs.titles;
+        let titles_changed = miop_anilist::title_language() != self.prefs.titles;
         self.apply_prefs_to_player();
         self.apply_look();
         self.apply_night_light(true);
-        if let Err(e) = mio_system::set_natural_scroll(self.prefs.natural_scroll) {
-            eprintln!("mio: cannot apply touchpad natural scrolling: {e:#}");
+        if let Err(e) = miop_system::set_natural_scroll(self.prefs.natural_scroll) {
+            eprintln!("miop: cannot apply touchpad natural scrolling: {e:#}");
         }
         self.store.set_sharing(self.prefs.share_cache);
         self.save_prefs();
@@ -91,8 +91,8 @@ impl App {
         crate::settings::choose(item, index, &mut self.prefs);
         self.apply_prefs_to_player();
         self.apply_night_light(true);
-        if let Err(e) = mio_system::set_natural_scroll(self.prefs.natural_scroll) {
-            eprintln!("mio: cannot apply touchpad natural scrolling: {e:#}");
+        if let Err(e) = miop_system::set_natural_scroll(self.prefs.natural_scroll) {
+            eprintln!("miop: cannot apply touchpad natural scrolling: {e:#}");
         }
         self.save_prefs();
         if item == Item::HiddenShows {
@@ -108,9 +108,9 @@ impl App {
     }
 
     pub(super) fn apply_look(&mut self) {
-        mio_anilist::set_title_language(self.prefs.titles);
-        if mio_ui_state::fmt::clock_24h() != self.prefs.clock_24h {
-            mio_ui_state::fmt::set_clock_24h(self.prefs.clock_24h);
+        miop_anilist::set_title_language(self.prefs.titles);
+        if miop_ui_state::fmt::clock_24h() != self.prefs.clock_24h {
+            miop_ui_state::fmt::set_clock_24h(self.prefs.clock_24h);
             self.sync_status();
         }
         let Some(ui) = self.ui() else { return };
@@ -201,7 +201,7 @@ impl App {
             if let Some(previous) = previous {
                 previous.retire_cache();
             }
-            let cleared = mio_anilist::clear_cache(store.as_ref());
+            let cleared = miop_anilist::clear_cache(store.as_ref());
             let service = super::metaui::MetaUi::start_service(store, epoch);
             super::post(move |app| {
                 if app.meta.cache_epoch != epoch {
@@ -222,7 +222,7 @@ impl App {
                 app.schedule.clear_metadata();
                 app.system_info.0 = None;
                 if let Err(error) = cleared {
-                    eprintln!("mio: cannot clear the metadata cache: {error:#}");
+                    eprintln!("miop: cannot clear the metadata cache: {error:#}");
                     app.push_toast(crate::overlays::Toast::new(
                         crate::overlays::Kind::Warn,
                         "database",
@@ -377,7 +377,7 @@ impl App {
             self.net.list.note()
         };
         let folders = self.store.folders().map_or(0, |f| f.len());
-        let outputs: Vec<mio_system::audio::Output> =
+        let outputs: Vec<miop_system::audio::Output> =
             self.sound.visible().into_iter().cloned().collect();
         let output_extra: Vec<crate::settings::OutputExtra> = outputs
             .iter()
@@ -447,7 +447,7 @@ impl App {
             mal: self
                 .accounts
                 .list
-                .get(mio_accounts::Provider::Mal)
+                .get(miop_accounts::Provider::Mal)
                 .is_some(),
             profile: profile.as_ref().map(|(name, lock)| (name.as_str(), *lock)),
         };
@@ -513,8 +513,8 @@ impl App {
             Image::default()
         };
         settings.set_sub_look(sub_look(&self.prefs, still));
-        settings.set_anilist(self.account_data(mio_accounts::Provider::Anilist));
-        settings.set_mal(self.account_data(mio_accounts::Provider::Mal));
+        settings.set_anilist(self.account_data(miop_accounts::Provider::Anilist));
+        settings.set_mal(self.account_data(miop_accounts::Provider::Mal));
         self.load_system_info();
         if self.wifi_live() && !self.net.timer.running() {
             self.wifi_refresh();
@@ -560,8 +560,8 @@ fn read_system_info(
     data: Option<&std::path::Path>,
     stick: Option<&std::path::Path>,
 ) -> crate::settings::SystemInfo {
-    use mio_system::machine;
-    use mio_util::fmt::human_size;
+    use miop_system::machine;
+    use miop_util::fmt::human_size;
     let m = machine::machine();
     let space = stick.and_then(machine::space).filter(|s| s.total > 0);
     let saved = data.map(|d| machine::dir_size(d, ""));
@@ -640,9 +640,9 @@ fn sync_pad(settings: &Settings, diagram: Option<&crate::settings::PadDiagram>) 
         return;
     };
     let family = match d.family {
-        mio_system::pad::Family::Xbox => 0,
-        mio_system::pad::Family::PlayStation => 1,
-        mio_system::pad::Family::Nintendo => 2,
+        miop_system::pad::Family::Xbox => 0,
+        miop_system::pad::Family::PlayStation => 1,
+        miop_system::pad::Family::Nintendo => 2,
     };
     if settings.get_pad_family() != family {
         let art = crate::pad_art::art(d.family);

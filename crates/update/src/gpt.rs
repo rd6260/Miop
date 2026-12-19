@@ -2,7 +2,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 
 use anyhow::{Context, Result, bail};
-use mio_util::gpt::{
+use miop_util::gpt::{
     Header, NAME_AT, NAME_LEN, crc32, decode_name, guid_string, is_used, sign_header, u32_at,
     u64_at,
 };

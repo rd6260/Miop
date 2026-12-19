@@ -151,7 +151,7 @@ fn wrapping_key(lock: Lock, secret: &str, salt: &[u8], cost: Cost) -> Result<[u8
     let mut key = [0u8; 32];
     if lock == Lock::None {
         Hkdf::<Sha256>::new(Some(salt), b"no lock")
-            .expand(b"mio profile key", &mut key)
+            .expand(b"miop profile key", &mut key)
             .expect("32 bytes fit");
         return Ok(key);
     }
@@ -383,7 +383,7 @@ mod tests {
     #[test]
     fn changing_the_lock_keeps_the_data() {
         let (_dir, profiles) = profiles();
-        let (info, key) = profiles.create("Mio", Lock::Password, "hunter22").unwrap();
+        let (info, key) = profiles.create("Miop", Lock::Password, "hunter22").unwrap();
         let store = profiles.open(&key).unwrap();
         store.set_setting("audio_language", "ja").unwrap();
         store.flush().unwrap();

@@ -4,11 +4,11 @@
 Fast because it skips what a debug run does not need: the kernel is booted directly (no UEFI, no GRUB), the root runs
 from the stick instead of being copied to RAM first (unless --copy), and files changed since the last build are put on
 top of the root at boot instead of rebuilding the image. They go in a cpio appended to the initramfs, which the
-initramfs copies over the root (see scripts/mio). That covers everything under image/mkosi.extra except the
-initramfs itself, and with --app the freshly built player and mio-devd binaries.
+initramfs copies over the root (see scripts/miop). That covers everything under image/mkosi.extra except the
+initramfs itself, and with --app the freshly built player and miop-devd binaries.
 
     python3 image/vm-shell.py 'systemctl is-active getty@tty1' 'journalctl -b -u getty@tty1 | tail -3'
-    python3 image/vm-shell.py --entry player --wait-for PLAYER_RESULT --screenshot /tmp/shot.png 'cat /run/mio/selftest.log'
+    python3 image/vm-shell.py --entry player --wait-for PLAYER_RESULT --screenshot /tmp/shot.png 'cat /run/miop/selftest.log'
 """
 import argparse
 import json
@@ -25,9 +25,9 @@ from qemu_common import Qmp, cpu_budget, pick_accel, qmp
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXTRA = os.path.join(REPO, "image", "mkosi.extra")
 DEV_OVERLAY = os.path.join(REPO, "image", "dev-overlay")
-WORK = os.environ.get("WORK", "/var/tmp/mio-build")
-DEFAULT_IMAGE = f"{WORK}/out/mio-{os.environ.get('VERSION', '0.0.0')}-test.img"
-ENTRIES = {"console": "console only", "player": "player test", "prod": "Mio"}
+WORK = os.environ.get("WORK", "/var/tmp/miop-build")
+DEFAULT_IMAGE = f"{WORK}/out/miop-{os.environ.get('VERSION', '0.0.0')}-test.img"
+ENTRIES = {"console": "console only", "player": "player test", "prod": "Miop"}
 ANSI = re.compile(rb"\x1b\[[0-9;?]*[a-zA-Z]|\x1b[()][0-9A-Za-z]|\r")
 
 
@@ -42,10 +42,10 @@ def kernel_cmdline(grub_cfg, entry):
     text = open(grub_cfg).read()
     for m in re.finditer(r'menuentry "([^"]*)" \{(.*?)\n\}', text, re.S):
         title = m.group(1).lower()
-        if title == "mio" if entry == "prod" else ENTRIES[entry].lower() in title:
+        if title == "miop" if entry == "prod" else ENTRIES[entry].lower() in title:
             line = re.search(r"^\s*linux\s+\S+\s+(.*)$", m.group(2), re.M).group(1)
             line = line.replace("${slot_args}", "").replace("${root_arg}", "").replace("${slot}", "a")
-            return " ".join(a for a in line.split() if a != "mio.test=poweroff")
+            return " ".join(a for a in line.split() if a != "miop.test=poweroff")
     raise SystemExit(f"no '{ENTRIES[entry]}' entry in the image's grub.cfg")
 
 
@@ -62,14 +62,14 @@ def cpio(files):
         out.extend(b"\0" * (-len(out) % 4))
         ino += 1
 
-    dirs = {"mio-dev"}
+    dirs = {"miop-dev"}
     for path in files:
-        parts = ("mio-dev/" + path.strip("/")).split("/")[:-1]
+        parts = ("miop-dev/" + path.strip("/")).split("/")[:-1]
         dirs.update("/".join(parts[:i]) for i in range(1, len(parts) + 1))
     for d in sorted(dirs):
         add(d, 0o040755)
     for path, (data, mode) in sorted(files.items()):
-        add("mio-dev/" + path.strip("/"), 0o100000 | mode, data)
+        add("miop-dev/" + path.strip("/"), 0o100000 | mode, data)
     add("TRAILER!!!", 0)
     return bytes(out)
 
@@ -100,23 +100,23 @@ def changed_extra_files(since, everything):
     return files, skipped
 
 
-DEV_PORT = int(os.environ.get("MIO_DEV_PORT", "17878"))
+DEV_PORT = int(os.environ.get("MIOP_DEV_PORT", "17878"))
 DEV_UUID = "55630107-a83b-4036-87cf-8ae854b2c2e0"
 DEV_RUN = """#!/bin/sh
-if ! mountpoint -q /run/mio/stick; then
-    /usr/local/bin/mio-data || exit 1
+if ! mountpoint -q /run/miop/stick; then
+    /usr/local/bin/miop-data || exit 1
 fi
-if ! mountpoint -q /run/mio/stick || [ ! -s /run/mio/stick/mio/install-salt ]; then
+if ! mountpoint -q /run/miop/stick || [ ! -s /run/miop/stick/miop/install-salt ]; then
     echo "developer VM needs a mounted data partition"
     exit 1
 fi
 export XDG_RUNTIME_DIR=/run/user/0 LIBSEAT_BACKEND=builtin WLR_DRM_NO_ATOMIC=1
-mkdir -p /run/user/0 /run/mio && chmod 700 /run/user/0
-(while :; do if [ -e /root/onboarding ]; then unset MIO_SKIP_ONBOARDING; sed -i -E 's/"(onboarded|onboarding_step|stick_onboarded)":"[^"]*",?//g; s/,}/}/g' /root/d/machine/store.json /root/d/stick/store.json 2>/dev/null; rm -rf /root/d/profiles; else export MIO_SKIP_ONBOARDING=1; fi; /usr/bin/cage -d -s -- /usr/bin/mio --data /root/d >> /run/mio/player.log 2>&1; rc=$?; echo "MIO: PLAYER_EXIT rc=$rc" >> /run/mio/player.log; [ "$rc" = 0 ] && break; sleep 1; done) &
+mkdir -p /run/user/0 /run/miop && chmod 700 /run/user/0
+(while :; do if [ -e /root/onboarding ]; then unset MIOP_SKIP_ONBOARDING; sed -i -E 's/"(onboarded|onboarding_step|stick_onboarded)":"[^"]*",?//g; s/,}/}/g' /root/d/machine/store.json /root/d/stick/store.json 2>/dev/null; rm -rf /root/d/profiles; else export MIOP_SKIP_ONBOARDING=1; fi; /usr/bin/cage -d -s -- /usr/bin/miop --data /root/d >> /run/miop/player.log 2>&1; rc=$?; echo "MIOP: PLAYER_EXIT rc=$rc" >> /run/miop/player.log; [ "$rc" = 0 ] && break; sleep 1; done) &
 """
 def dev_files(onboarding):
     settings = {"developer_mode": "on"}
-    seed = os.environ.get("MIO_DEV_SEED")
+    seed = os.environ.get("MIOP_DEV_SEED")
     if seed:
         with open(seed) as f:
             settings.update(json.load(f))
@@ -130,13 +130,13 @@ def dev_files(onboarding):
 
 
 def build_app():
-    prebuilt = os.environ.get("MIO_APP_BIN")
+    prebuilt = os.environ.get("MIOP_APP_BIN")
     if prebuilt:
         folder = os.path.dirname(prebuilt)
-        return {"mio": open(prebuilt, "rb").read(), "mio-devd": open(os.path.join(folder, "mio-devd"), "rb").read()}
+        return {"miop": open(prebuilt, "rb").read(), "miop-devd": open(os.path.join(folder, "miop-devd"), "rb").read()}
     env = dict(os.environ, CARGO_TARGET_DIR=f"{WORK}/target", PATH=os.path.expanduser("~/.cargo/bin") + ":" + os.environ["PATH"])
-    subprocess.run([sys.executable, f"{REPO}/image/cargo-build.py", "--release", "--manifest-path", f"{REPO}/Cargo.toml", "-p", "mio-os", "-p", "mio-devd"], env=env, check=True)
-    return {name: open(f"{WORK}/target/release/{name}", "rb").read() for name in ("mio", "mio-devd")}
+    subprocess.run([sys.executable, f"{REPO}/image/cargo-build.py", "--release", "--manifest-path", f"{REPO}/Cargo.toml", "-p", "miop-os", "-p", "miop-devd"], env=env, check=True)
+    return {name: open(f"{WORK}/target/release/{name}", "rb").read() for name in ("miop", "miop-devd")}
 
 
 class Serial:
@@ -176,7 +176,7 @@ class Serial:
         body = self.buf[mark:end]
         rc = int(re.search(rb" (\d+)$", body).group(1))
         body = ANSI.sub(b"", body[: body.rfind(token.encode())]).decode(errors="replace")
-        return rc, re.sub(r"^root@mio[^\n]*# ?$\n?", "", body, flags=re.M).strip("\n")
+        return rc, re.sub(r"^root@miop[^\n]*# ?$\n?", "", body, flags=re.M).strip("\n")
 
 
 QCODES = {" ": "spc", "\n": "ret", "-": "minus", "=": "equal", ".": "dot", ",": "comma", "/": "slash", ";": "semicolon"}
@@ -269,14 +269,14 @@ def main():
     ap.add_argument("--append", default="", help="extra kernel command line arguments")
     ap.add_argument("--all-extra", action="store_true", help="put all of image/mkosi.extra on top, not only files changed since the build")
     ap.add_argument("--no-extra", action="store_true", help="boot the image as built")
-    ap.add_argument("--app", action="store_true", help="build the player and mio-devd (cargo, release) and use them as /usr/bin/mio and /usr/bin/mio-devd")
+    ap.add_argument("--app", action="store_true", help="build the player and miop-devd (cargo, release) and use them as /usr/bin/miop and /usr/bin/miop-devd")
     ap.add_argument("--file", action="append", default=[], metavar="LOCAL:REMOTE", help="also put this file on the root")
     ap.add_argument("--wait-for", metavar="REGEX", help="before the commands, wait until this appears on the serial console")
     ap.add_argument("--disk-mib", type=int, help="make the stick this big (MiB), so the first boot has room to create the data partition")
     ap.add_argument("--keep", metavar="FILE", help="keep the stick's changes in this qcow2 file between runs (made with --disk-mib on first use)")
     ap.add_argument("--script", metavar="STEPS", help="after boot, run steps separated by semicolons: sleep N; keys ret down shift-a; click X Y; type TEXT; shot FILE.png; sh COMMAND; host COMMAND (on this machine, in the background); wait-host; plug; unplug; disk-plug N; disk-unplug N (a --plug-disk drive); audio-plug; audio-unplug")
     ap.add_argument("--pull", action="store_true", help="unplug the USB stick before the commands (implies --copy)")
-    ap.add_argument("--copy", action="store_true", help="copy the root image to RAM as on a real boot (about 5 s); without it the root runs from the stick (mio.nocopy)")
+    ap.add_argument("--copy", action="store_true", help="copy the root image to RAM as on a real boot (about 5 s); without it the root runs from the stick (miop.nocopy)")
     ap.add_argument("--screenshot", metavar="PNG", help="save the screen after the commands")
     ap.add_argument("--boot-shot", action="append", default=[], metavar="SECONDS:PNG", help="save the screen this long after QEMU starts, during the boot (the splash); repeatable")
     ap.add_argument("--timeout", type=int, default=120, help="seconds for the boot, --wait-for and each command")
@@ -284,13 +284,13 @@ def main():
     ap.add_argument("--size", default="1920x1080", metavar="WxH")
     ap.add_argument("--boot-key", action="append", default=[], metavar="SECONDS:KEY", help="press this key this long after QEMU starts")
     ap.add_argument("--boot-unplug", type=float, metavar="SECONDS", help="unplug the USB stick this long after QEMU starts")
-    ap.add_argument("--dev", action="store_true", help=f"developer mode: start the app with developer mode on, a wired network and this machine's port {DEV_PORT} forwarded to devd (MIO_DEV_PORT changes it); drive it with `cargo x dev --host 127.0.0.1:{DEV_PORT}` from --script host steps")
+    ap.add_argument("--dev", action="store_true", help=f"developer mode: start the app with developer mode on, a wired network and this machine's port {DEV_PORT} forwarded to devd (MIOP_DEV_PORT changes it); drive it with `cargo x dev --host 127.0.0.1:{DEV_PORT}` from --script host steps")
     ap.add_argument("--onboarding", action="store_true", help="with --dev: start the app with onboarding from the welcome screen while /root/onboarding exists (touch or remove it, then restart)")
     ap.add_argument("--net", action="store_true", help="a wired network (QEMU user networking): the guest reaches this machine at 10.0.2.2")
     ap.add_argument("--forward", action="append", default=[], metavar="HOST:GUEST", help="with --net: forward this machine's TCP port HOST to the guest's port GUEST")
     ap.add_argument("--plug-disk", action="append", default=[], metavar="FILE", help="attach this raw image as a second USB disk, as the host's own drive")
     ap.add_argument("--cpus", type=int, help="VM CPUs (default: half of this machine's threads)")
-    ap.add_argument("-q", "--quiet", action="store_true", help="do not print the MIO boot lines")
+    ap.add_argument("-q", "--quiet", action="store_true", help="do not print the MIOP boot lines")
     ap.add_argument("--gtk", action="store_true", help="show the screen in a GTK window (needs a QEMU with GTK on this machine); closing the window stops the VM")
     ap.add_argument("--vnc", type=int, nargs="?", const=5900, metavar="PORT", help="show the screen over VNC on 127.0.0.1:PORT (default 5900) to watch and use the VM with a VNC viewer")
     ap.add_argument("--stay", action="store_true", help="keep the VM running after the commands until Ctrl+C (with --dev: drive it from this PC with `cargo x dev --host vm`)")
@@ -318,7 +318,7 @@ def main():
     if "forward_to_console" not in cmdline:
         cmdline += " systemd.journald.forward_to_console=1"
     if not (args.copy or args.pull):
-        cmdline += " mio.nocopy"
+        cmdline += " miop.nocopy"
     cmdline = f"{cmdline} {args.append}".strip()
 
     files = dev_overlay_files()
@@ -416,7 +416,7 @@ def main():
         if serial is None:
             raise SystemExit("no serial socket")
 
-        if serial.wait_for(rb"root@mio[^\n]*# ", args.timeout) is None:
+        if serial.wait_for(rb"root@miop[^\n]*# ", args.timeout) is None:
             print(ANSI.sub(b"", serial.buf[-3000:]).decode(errors="replace"))
             raise SystemExit(f"[vm] no root shell on the serial console after {args.timeout} s; log: {serial_log}")
         print(f"[vm] root shell after {time.time() - t0:.1f} s")
@@ -426,16 +426,16 @@ def main():
             rc = 1
         if not args.quiet:
             text = ANSI.sub(b"", serial.buf).decode(errors="replace")
-            for line in re.findall(r"(?:MIO|mio): .*", text):
-                print("   ", re.sub(r"^.*?(MIO|mio): ", r"\1: ", line))
+            for line in re.findall(r"(?:MIOP|miop): .*", text):
+                print("   ", re.sub(r"^.*?(MIOP|miop): ", r"\1: ", line))
         if args.pull:
             print("[vm] unplugging the USB stick:", qmp(qmp_sock, ("device_del", {"id": "stickdev"}))[0])
             time.sleep(1)
 
         if args.dev:
             code, out = serial.run(
-                "sh /root/run-app.sh && { for i in $(seq 120); do [ -S /run/mio/devd.sock ] && break; sleep 0.5; done;"
-                " [ -S /run/mio/devd.sock ]; }", args.timeout)
+                "sh /root/run-app.sh && { for i in $(seq 120); do [ -S /run/miop/devd.sock ] && break; sleep 0.5; done;"
+                " [ -S /run/miop/devd.sock ]; }", args.timeout)
             if code != 0:
                 print(out)
                 print(f"[vm] devd did not start; serial log: {serial_log}")

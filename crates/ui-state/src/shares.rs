@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::time::Duration;
 
-use mio_sources::net::{Auth, Failure, Protocol, Share};
-use mio_store::{Store, load_json, save_json};
+use miop_sources::net::{Auth, Failure, Protocol, Share};
+use miop_store::{Store, load_json, save_json};
 
 use crate::input::{Input, Key};
 
@@ -131,7 +131,7 @@ impl Shares {
                 if !failure.retryable() || entry.failures >= MAX_RETRIES {
                     return None;
                 }
-                let wait = mio_util::backoff::delay(FIRST_RETRY, LONGEST_RETRY, entry.failures);
+                let wait = miop_util::backoff::delay(FIRST_RETRY, LONGEST_RETRY, entry.failures);
                 entry.failures += 1;
                 Some(wait)
             }
@@ -436,7 +436,7 @@ impl ShareForm {
             Protocol::Sftp => {
                 !self.user.trim().is_empty() && (self.key.is_some() || !self.password.is_empty())
             }
-            Protocol::Smb => !mio_sources::net::smb::split(&self.folder).0.is_empty(),
+            Protocol::Smb => !miop_sources::net::smb::split(&self.folder).0.is_empty(),
             Protocol::Nfs | Protocol::Ftp | Protocol::Webdav => true,
         };
         self.step == Step::Form && !self.address.trim().is_empty() && self.port().is_some() && login
@@ -507,7 +507,7 @@ impl ShareForm {
 mod tests {
     use std::sync::Arc;
 
-    use mio_store::MemoryStore;
+    use miop_store::MemoryStore;
 
     use super::*;
 

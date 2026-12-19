@@ -145,7 +145,7 @@ pub(super) fn history(repo: &str) -> Result<Vec<String>, String> {
         pages.push(format!(
             "{tag}   {kind}   Workflow {status}\nRoot {}   Compressed {}\n{}\n\n{}",
             size("root.img"),
-            size(&format!("mio-{v}.img.xz")),
+            size(&format!("miop-{v}.img.xz")),
             release["html_url"].as_str().unwrap_or(""),
             release["body"].as_str().unwrap_or("")
         ));
@@ -278,8 +278,8 @@ mod tests {
                 && status.contains("Build")
         );
         assert_eq!(
-            repository("git@github.com:heyngra/Mio.git"),
-            Some("heyngra/Mio")
+            repository("git@github.com:rd6260/Miop.git"),
+            Some("rd6260/Miop")
         );
         assert_eq!(repository("https://elsewhere.com/a/b"), None);
     }

@@ -1,14 +1,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use mio_core::library::is_subtitle_file;
-use mio_core::media::MediaKey;
-use mio_core::resume::{Progress, ResumeState, classify};
-use mio_player::MediaInfo;
-use mio_sources::drives::Place;
-use mio_sources::local::{self, DirEntry, EntryKind};
-use mio_store::Store;
-use mio_util::fmt::human_size;
+use miop_core::library::is_subtitle_file;
+use miop_core::media::MediaKey;
+use miop_core::resume::{Progress, ResumeState, classify};
+use miop_player::MediaInfo;
+use miop_sources::drives::Place;
+use miop_sources::local::{self, DirEntry, EntryKind};
+use miop_store::Store;
+use miop_util::fmt::human_size;
 
 use crate::input::{Input, Key};
 use crate::nav::ListNav;
@@ -586,7 +586,7 @@ impl BrowserState {
                     }),
                     EntryKind::Other
                         if self.mode == BrowseMode::Play
-                            && mio_core::library::is_torrent_source(&entry.path) =>
+                            && miop_core::library::is_torrent_source(&entry.path) =>
                     {
                         Some(Action::PlayTorrent(entry.path))
                     }
@@ -714,9 +714,9 @@ pub fn folder_meta(entry: &DirEntry) -> String {
 
 pub fn video_meta(entry: &DirEntry, info: Option<&MediaInfo>) -> String {
     let mut parts = Vec::new();
-    parts.extend(crate::fmt::episode_label(&mio_core::parse::parse_filename(
-        &entry.name,
-    )));
+    parts.extend(crate::fmt::episode_label(
+        &miop_core::parse::parse_filename(&entry.name),
+    ));
     parts.extend(info.and_then(|i| i.duration).map(crate::fmt::time));
     if entry.size > 0 {
         parts.push(human_size(entry.size));
@@ -759,20 +759,20 @@ pub fn folder_location(places: &[Place], folder: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_store::MemoryStore;
+    use miop_store::MemoryStore;
 
     #[test]
     fn a_folder_location_names_its_drive_and_parent_folders() {
-        let places = vec![place("Windows (C:)", "/run/mio/mnt/nvme0n1p3")];
+        let places = vec![place("Windows (C:)", "/run/miop/mnt/nvme0n1p3")];
         assert_eq!(
             folder_location(
                 &places,
-                Path::new("/run/mio/mnt/nvme0n1p3/Users/Lenovo/Desktop/anime")
+                Path::new("/run/miop/mnt/nvme0n1p3/Users/Lenovo/Desktop/anime")
             ),
             "Windows (C:) \u{203a} Users \u{203a} Lenovo \u{203a} Desktop"
         );
         assert_eq!(
-            folder_location(&places, Path::new("/run/mio/mnt/nvme0n1p3/anime")),
+            folder_location(&places, Path::new("/run/miop/mnt/nvme0n1p3/anime")),
             "Windows (C:)"
         );
         assert_eq!(folder_location(&places, Path::new("/home/anime")), "");
@@ -816,7 +816,7 @@ mod tests {
         assert_eq!(state.row_count(), 3);
         state.enter_dir(PathBuf::from("/mnt/disk/anime"));
         state.list_now();
-        state.leave(Path::new("/run/mio/net/a1"));
+        state.leave(Path::new("/run/miop/net/a1"));
         assert_eq!(state.current_dir(), Some(Path::new("/mnt/disk/anime")));
         state.leave(Path::new("/mnt/disk"));
         assert_eq!(state.location, Location::Places);
@@ -1078,7 +1078,7 @@ mod tests {
 
     #[test]
     fn browsing_a_real_directory() {
-        let dir = std::env::temp_dir().join(format!("mio-ui-browser-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-ui-browser-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("[G] Show - 01.mkv"), b"x").unwrap();
         std::fs::write(dir.join("notes.txt"), b"x").unwrap();
@@ -1115,7 +1115,7 @@ mod tests {
 
     #[test]
     fn picking_a_folder_does_not_start_a_video() {
-        let dir = std::env::temp_dir().join(format!("mio-ui-pick-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-ui-pick-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("episode.mkv"), b"x").unwrap();
         let mut state = BrowserState::new(
@@ -1129,7 +1129,7 @@ mod tests {
 
     #[test]
     fn the_subtitle_picker_lists_only_folders_and_subtitles() {
-        let dir = std::env::temp_dir().join(format!("mio-ui-subs-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-ui-subs-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("Extras")).unwrap();
         std::fs::write(dir.join("episode.mkv"), b"x").unwrap();
         std::fs::write(dir.join("episode.ASS"), b"x").unwrap();
@@ -1218,7 +1218,7 @@ mod tests {
 
     #[test]
     fn a_folder_counts_what_is_inside() {
-        let dir = std::env::temp_dir().join(format!("mio-ui-count-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-ui-count-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("Extras/inner")).unwrap();
         std::fs::write(dir.join("Extras/a.mkv"), b"x").unwrap();
         std::fs::write(dir.join("Extras/.hidden"), b"x").unwrap();
@@ -1230,7 +1230,7 @@ mod tests {
 
     #[test]
     fn a_hidden_folder_is_counted_and_an_unreadable_one_is_not_empty() {
-        let dir = std::env::temp_dir().join(format!("mio-ui-count-hidden-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-ui-count-hidden-{}", std::process::id()));
         std::fs::create_dir_all(dir.join(".stash")).unwrap();
         std::fs::write(dir.join(".stash/a.mkv"), b"x").unwrap();
         std::fs::write(dir.join("Broken"), b"x").unwrap();
@@ -1245,13 +1245,13 @@ mod tests {
 
     #[test]
     fn a_started_file_says_how_much_is_left() {
-        let dir = std::env::temp_dir().join(format!("mio-ui-watch-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-ui-watch-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("episode.mkv");
         std::fs::write(&path, b"x").unwrap();
         let store = MemoryStore::new();
         store
-            .save_watch(&mio_store::WatchRecord {
+            .save_watch(&miop_store::WatchRecord {
                 key: MediaKey::from_path(&path),
                 title: "episode".into(),
                 position: 300.0,

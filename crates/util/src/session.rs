@@ -1,4 +1,4 @@
-pub const USER: &str = "mio";
+pub const USER: &str = "miop";
 
 #[cfg(target_os = "linux")]
 pub fn owner() -> Option<(u32, u32)> {

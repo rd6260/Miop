@@ -212,7 +212,7 @@ impl Ui {
             .map_err(|e| e.to_string())?;
         ratatui::restore();
         let exit = Command::new("sh")
-            .args(["-c", &format!("exec {editor} \"$1\""), "mio-editor"])
+            .args(["-c", &format!("exec {editor} \"$1\""), "miop-editor"])
             .arg(&path)
             .status();
         *terminal = ratatui::init();

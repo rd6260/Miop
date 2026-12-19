@@ -22,7 +22,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  WORK: /var/tmp/mio-build
+  WORK: /var/tmp/miop-build
 
 jobs:
   builder:
@@ -53,7 +53,7 @@ jobs:
       - id: build
         uses: ./.github/actions/build-image
         env:
-          MIO_BUILDER_IMAGE: ${{ needs.builder.outputs.image }}
+          MIOP_BUILDER_IMAGE: ${{ needs.builder.outputs.image }}
         with:
           version: ${{ steps.version.outputs.version }}
           build-args: --fast ${{ inputs.full && '--full' || '' }}
@@ -61,7 +61,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: mio-${{ steps.version.outputs.version }}
+          name: miop-${{ steps.version.outputs.version }}
           path: ${{ steps.build.outputs.image }}
           compression-level: 0
           retention-days: 7

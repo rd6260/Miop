@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use anyhow::{Context, Result};
 
 #[cfg(target_os = "linux")]
-pub const NATURAL_SCROLL_FILE: &str = "/run/mio/natural-scroll";
+pub const NATURAL_SCROLL_FILE: &str = "/run/miop/natural-scroll";
 
 #[cfg(target_os = "linux")]
 static APPLIED: AtomicU8 = AtomicU8::new(2);
@@ -57,7 +57,7 @@ mod tests {
 
     #[test]
     fn writes_natural_scroll_flag() {
-        let file = std::env::temp_dir().join(format!("mio-natural-scroll-{}", std::process::id()));
+        let file = std::env::temp_dir().join(format!("miop-natural-scroll-{}", std::process::id()));
         set_natural_scroll_at(&file, true).unwrap();
         assert_eq!(fs::read_to_string(&file).unwrap(), "1");
         set_natural_scroll_at(&file, false).unwrap();

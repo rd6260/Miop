@@ -35,7 +35,7 @@ impl Handle {
     pub fn start(on_change: OnChange) -> Option<Handle> {
         let (tx, rx) = pw::channel::channel::<Cmd>();
         std::thread::Builder::new()
-            .name("mio-audio".into())
+            .name("miop-audio".into())
             .spawn(move || run(rx, on_change))
             .ok()?;
         Some(Handle { tx })
@@ -99,7 +99,7 @@ fn run(rx: pw::channel::Receiver<Cmd>, on_change: OnChange) {
         match session(rx.take().expect("receiver"), on_change.clone()) {
             Ok(back) => rx = Some(back),
             Err(e) => {
-                eprintln!("mio: audio: {e}");
+                eprintln!("miop: audio: {e}");
                 return;
             }
         }
@@ -142,7 +142,7 @@ fn session(
         .add_listener_local()
         .error(move |id, _seq, _res, message| {
             if id == 0 {
-                eprintln!("mio: audio: core error: {message}");
+                eprintln!("miop: audio: core error: {message}");
                 if let Some(l) = lost.upgrade() {
                     l.quit();
                 }

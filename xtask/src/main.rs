@@ -14,7 +14,7 @@ mod setup;
 mod slint_fork;
 
 const VERSION: &str = "0.0.0";
-const BUILD_DIR: &str = "/var/tmp/mio-build/out";
+const BUILD_DIR: &str = "/var/tmp/miop-build/out";
 const BBB_MAGNET: &str = "magnet:?xt=urn:btih:dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c&dn=Big+Buck+Bunny&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337&tr=udp%3A%2F%2Fexplodie.org%3A6969";
 
 struct Task {
@@ -31,7 +31,7 @@ const TASKS: &[Task] = &[
     },
     Task {
         name: "image",
-        help: "Build the OS image -> dist/mio-<version>.img (flash this with Rufus). Reuses cage and the Debian tree when their inputs are unchanged; --full rebuilds them",
+        help: "Build the OS image -> dist/miop-<version>.img (flash this with Rufus). Reuses cage and the Debian tree when their inputs are unchanged; --full rebuilds them",
         run: image,
     },
     Task {
@@ -56,12 +56,12 @@ const TASKS: &[Task] = &[
     },
     Task {
         name: "flash",
-        help: "Write dist/mio-<version>.img to a USB stick, keeping its other partitions (such as the saved data). Asks for administrator rights (UAC). Args: [--disk N] [--image FILE] [--yes]",
+        help: "Write dist/miop-<version>.img to a USB stick, keeping its other partitions (such as the saved data). Asks for administrator rights (UAC). Args: [--disk N] [--image FILE] [--yes]",
         run: flash::run,
     },
     Task {
         name: "flasher",
-        help: "Build Mio Flasher into dist/: on Windows the .exe plus the Linux binary in WSL (Ubuntu-22.04 when present, for glibc 2.35), on Linux and macOS the native binary. Args: [--distro NAME] [--no-linux]",
+        help: "Build Miop Flasher into dist/: on Windows the .exe plus the Linux binary in WSL (Ubuntu-22.04 when present, for glibc 2.35), on Linux and macOS the native binary. Args: [--distro NAME] [--no-linux]",
         run: flasher::run_task,
     },
     Task {
@@ -86,7 +86,7 @@ const TASKS: &[Task] = &[
     },
     Task {
         name: "app",
-        help: "Run the app. Args are passed to mio, e.g. a FILE or --add-folder DIR (default: the Home screen)",
+        help: "Run the app. Args are passed to miop, e.g. a FILE or --add-folder DIR (default: the Home screen)",
         run: app,
     },
     Task {
@@ -121,7 +121,7 @@ const TASKS: &[Task] = &[
     },
     Task {
         name: "i18n",
-        help: "Extract the UI strings into crates/ui-view/i18n/mio.pot",
+        help: "Extract the UI strings into crates/ui-view/i18n/miop.pot",
         run: assets::i18n,
     },
     Task {
@@ -159,8 +159,8 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     };
-    if args.iter().any(|a| a == mio_flash::elevate::RELAUNCHED) {
-        mio_flash::elevate::wait_for_enter();
+    if args.iter().any(|a| a == miop_flash::elevate::RELAUNCHED) {
+        miop_flash::elevate::wait_for_enter();
     }
     code
 }
@@ -194,9 +194,9 @@ fn release_env_prefix() -> String {
 pub(crate) const RELEASE_PROFILE_ENV: &[(&str, &str)] = &[
     ("CARGO_INCREMENTAL", "0"),
     ("CARGO_PROFILE_RELEASE_STRIP", "symbols"),
-    ("CARGO_PROFILE_RELEASE_PACKAGE_MIO_UI_VIEW_OPT_LEVEL", "s"),
+    ("CARGO_PROFILE_RELEASE_PACKAGE_MIOP_UI_VIEW_OPT_LEVEL", "s"),
     (
-        "CARGO_PROFILE_RELEASE_PACKAGE_MIO_UI_VIEW_CODEGEN_UNITS",
+        "CARGO_PROFILE_RELEASE_PACKAGE_MIOP_UI_VIEW_CODEGEN_UNITS",
         "1",
     ),
 ];
@@ -210,19 +210,19 @@ fn image_test(_: &[String]) -> Result<(), String> {
         app_env()
     ))?;
     linux_root(&format!(
-        "test -f {BUILD_DIR}/mio-{VERSION}.img && \
+        "test -f {BUILD_DIR}/miop-{VERSION}.img && \
          for f in manifest.json vmlinuz initrd.img root.img root.chunks; do \
            test -f {BUILD_DIR}/update/$f || {{ echo \"missing release artifact: update/$f\" >&2; exit 1; }}; \
          done"
     ))?;
     load_kvm()?;
     linux_root(&format!(
-        "python3 image/test-data.py {BUILD_DIR}/mio-{VERSION}-test.img > /tmp/mio-test-data.log 2>&1 & data_pid=$!; \
-         rc=0; python3 image/test-boot.py {BUILD_DIR}/mio-{VERSION}-test.img --suite || rc=$?; \
-         wait $data_pid || rc=$?; cat /tmp/mio-test-data.log; \
-         python3 image/test-update.py {BUILD_DIR}/mio-{VERSION}-test.img --jobs 2 || rc=$?; \
-         python3 image/test-dev.py {BUILD_DIR}/mio-{VERSION}-test.img || rc=$?; \
-         python3 image/test-ventoy.py {BUILD_DIR}/mio-{VERSION}-test.img || rc=$?; exit $rc"
+        "python3 image/test-data.py {BUILD_DIR}/miop-{VERSION}-test.img > /tmp/miop-test-data.log 2>&1 & data_pid=$!; \
+         rc=0; python3 image/test-boot.py {BUILD_DIR}/miop-{VERSION}-test.img --suite || rc=$?; \
+         wait $data_pid || rc=$?; cat /tmp/miop-test-data.log; \
+         python3 image/test-update.py {BUILD_DIR}/miop-{VERSION}-test.img --jobs 2 || rc=$?; \
+         python3 image/test-dev.py {BUILD_DIR}/miop-{VERSION}-test.img || rc=$?; \
+         python3 image/test-ventoy.py {BUILD_DIR}/miop-{VERSION}-test.img || rc=$?; exit $rc"
     ))
 }
 
@@ -231,9 +231,9 @@ pub(crate) fn linux_release_tests() -> Result<(), String> {
     let env_prefix = release_env_prefix();
     linux_root(&format!(
         "PATH=\"$HOME/.cargo/bin:$PATH\" \
-         CARGO_TARGET_DIR=\"${{MIO_TARGET_DIR:-/var/tmp/mio-build/target}}\" \
+         CARGO_TARGET_DIR=\"${{MIOP_TARGET_DIR:-/var/tmp/miop-build/target}}\" \
          {env_prefix} \
-         cargo test --workspace --exclude mio-preview --lib --bins --tests --release --locked"
+         cargo test --workspace --exclude miop-preview --lib --bins --tests --release --locked"
     ))
 }
 
@@ -247,7 +247,7 @@ fn vm(args: &[String]) -> Result<(), String> {
     }
     load_kvm()?;
     let seed = if args.iter().any(|a| a == "--dev") {
-        format!("MIO_DEV_SEED={}", dev::vm_seed()?)
+        format!("MIOP_DEV_SEED={}", dev::vm_seed()?)
     } else {
         String::new()
     };
@@ -283,7 +283,7 @@ fn vm_on_host(args: &[String]) -> Result<(), String> {
         .args([
             "volume",
             "inspect",
-            "mio-build-cache",
+            "miop-build-cache",
             "--format",
             "{{.Mountpoint}}",
         ])
@@ -308,13 +308,13 @@ fn vm_on_host(args: &[String]) -> Result<(), String> {
         .env("WORK", &work);
     if args.iter().any(|a| a == "--app") {
         linux_root(
-            "PATH=\"$HOME/.cargo/bin:$PATH\" CARGO_TARGET_DIR=/var/tmp/mio-build/target \
-             python3 image/cargo-build.py --release --manifest-path /work/Cargo.toml -p mio-os -p mio-devd",
+            "PATH=\"$HOME/.cargo/bin:$PATH\" CARGO_TARGET_DIR=/var/tmp/miop-build/target \
+             python3 image/cargo-build.py --release --manifest-path /work/Cargo.toml -p miop-os -p miop-devd",
         )?;
-        cmd.env("MIO_APP_BIN", work.join("target/release/mio"));
+        cmd.env("MIOP_APP_BIN", work.join("target/release/miop"));
     }
     if args.iter().any(|a| a == "--dev") {
-        cmd.env("MIO_DEV_SEED", dev::vm_seed()?);
+        cmd.env("MIOP_DEV_SEED", dev::vm_seed()?);
     }
     run(&mut cmd)
 }
@@ -339,11 +339,11 @@ fn test_cage(args: &[String]) -> Result<(), String> {
 }
 
 fn cage(_: &[String]) -> Result<(), String> {
-    linux("bash cage-fork/build.sh /tmp/mio-cage-out")
+    linux("bash cage-fork/build.sh /tmp/miop-cage-out")
 }
 
 fn app(args: &[String]) -> Result<(), String> {
-    let mut cmd = cargo(&["run", "--release", "-p", "mio-os", "--"]);
+    let mut cmd = cargo(&["run", "--release", "-p", "miop-os", "--"]);
     cmd.args(args);
     with_libmpv(&mut cmd)?;
     run(&mut cmd)
@@ -355,12 +355,12 @@ fn test_video(args: &[String]) -> Result<(), String> {
     } else {
         args.to_vec()
     };
-    let data = env::temp_dir().join("mio-selftest");
+    let data = env::temp_dir().join("miop-selftest");
     let mut cmd = cargo(&[
         "run",
         "--release",
         "-p",
-        "mio-os",
+        "miop-os",
         "--",
         "--selftest",
         "--mute",
@@ -376,7 +376,7 @@ fn torrent(args: &[String]) -> Result<(), String> {
         "run",
         "--release",
         "-p",
-        "mio-torrent",
+        "miop-torrent",
         "--example",
         "stream",
         "--",
@@ -394,14 +394,21 @@ fn test_torrent(_: &[String]) -> Result<(), String> {
     run(&mut cargo(&[
         "test",
         "-p",
-        "mio-torrent",
+        "miop-torrent",
         "--",
         "--nocapture",
     ]))
 }
 
 fn ext_test(args: &[String]) -> Result<(), String> {
-    let mut cmd = cargo(&["run", "-p", "mio-extensions", "--example", "ext_test", "--"]);
+    let mut cmd = cargo(&[
+        "run",
+        "-p",
+        "miop-extensions",
+        "--example",
+        "ext_test",
+        "--",
+    ]);
     cmd.args(args);
     run(&mut cmd)
 }
@@ -424,11 +431,11 @@ fn host_app() -> Result<(), String> {
         "build",
         "--release",
         "-p",
-        "mio-os",
+        "miop-os",
         "-p",
-        "mio-devd",
+        "miop-devd",
         "-p",
-        "mio-update",
+        "miop-update",
     ]))
 }
 
@@ -436,16 +443,16 @@ fn app_env() -> String {
     if cfg!(windows) || setup::uses_container() {
         String::new()
     } else {
-        let bin = std::env::var_os("MIO_APP_BIN")
+        let bin = std::env::var_os("MIOP_APP_BIN")
             .map(PathBuf::from)
             .unwrap_or_else(|| {
                 std::env::var_os("CARGO_TARGET_DIR")
                     .map(PathBuf::from)
                     .unwrap_or_else(|| root().join("target"))
-                    .join("release/mio")
+                    .join("release/miop")
             });
         format!(
-            "MIO_APP_BIN={}",
+            "MIOP_APP_BIN={}",
             sh_quote(&[bin.to_string_lossy().into_owned()])
         )
     }
@@ -526,11 +533,11 @@ fn run_linux(script: &str, as_root: bool) -> Result<(), String> {
         } else {
             cmd.arg("-i");
         }
-        cmd.args(["-e", &format!("MIO_BUILDER_IMAGE={image}")])
+        cmd.args(["-e", &format!("MIOP_BUILDER_IMAGE={image}")])
             .arg("-v")
             .arg(format!("{}:/work", root().display()))
-            .args(["-v", "mio-build-cache:/var/tmp/mio-build"])
-            .args(["-v", "mio-cargo-cache:/usr/local/cargo/registry"])
+            .args(["-v", "miop-build-cache:/var/tmp/miop-build"])
+            .args(["-v", "miop-cargo-cache:/usr/local/cargo/registry"])
             .args(["-w", "/work"])
             .arg(&image)
             .args(["bash", "-c", &format!("set -e; {script}")]);
@@ -548,14 +555,14 @@ fn run_linux(script: &str, as_root: bool) -> Result<(), String> {
 
 fn publish_image() -> Result<(), String> {
     linux(&format!(
-        "mkdir -p dist && cp {BUILD_DIR}/mio-{VERSION}.img dist/ && rm -rf dist/update && cp -r {BUILD_DIR}/update dist/"
+        "mkdir -p dist && cp {BUILD_DIR}/miop-{VERSION}.img dist/ && rm -rf dist/update && cp -r {BUILD_DIR}/update dist/"
     ))?;
     print_published();
     Ok(())
 }
 
 fn print_published() {
-    let img = root().join("dist").join(format!("mio-{VERSION}.img"));
+    let img = root().join("dist").join(format!("miop-{VERSION}.img"));
     println!(
         "\nDone: {}\nFlash it with `cargo x flash`, which keeps the saved data on the stick. Rufus in 'DD Image' mode also works, \
          but it rewrites the whole stick and deletes saved data.",

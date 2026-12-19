@@ -3,8 +3,8 @@ use std::io::Read;
 use std::path::Path;
 
 use librqbit_core::magnet::Magnet;
-use mio_core::library::{is_video_file, torrent_source};
-use mio_core::media::FileEntry;
+use miop_core::library::{is_video_file, torrent_source};
+use miop_core::media::FileEntry;
 
 use crate::{FileMeta, Link};
 
@@ -325,7 +325,7 @@ mod tests {
 
     #[test]
     fn an_episode_resolves_back_to_its_file_or_link() {
-        let dir = std::env::temp_dir().join(format!("mio-lib-torrent-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-lib-torrent-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let torrent = dir.join("show.torrent");
         std::fs::write(

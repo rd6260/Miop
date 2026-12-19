@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Miop
+Description=The Miop logo on black with a thin progress bar. No text, no spinner.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/miop
+ScriptFile=/usr/share/plymouth/themes/miop/miop.script

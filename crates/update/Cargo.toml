@@ -1,5 +1,5 @@
 [package]
-name = "mio-update"
+name = "miop-update"
 version = "0.0.0"
 edition.workspace = true
 license.workspace = true
@@ -7,12 +7,12 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-mio-helper.workspace = true
-mio-http.workspace = true
-mio-util.workspace = true
+miop-helper.workspace = true
+miop-http.workspace = true
+miop-util.workspace = true
 pulldown-cmark.workspace = true
-mio-store.workspace = true
-mio-system.workspace = true
+miop-store.workspace = true
+miop-system.workspace = true
 ring.workspace = true
 semver = "1"
 serde = { workspace = true, features = ["derive"] }

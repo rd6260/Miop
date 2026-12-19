@@ -10,11 +10,11 @@ const MAL: &str = "https://api.myanimelist.net/v2";
 const VIEWER: &str = "{ Viewer { mediaListOptions { scoreFormat } options { displayAdultContent } statistics { anime { episodesWatched minutesWatched } } } }";
 
 pub(crate) fn anilist_url() -> String {
-    mio_http::anilist_url().into()
+    miop_http::anilist_url().into()
 }
 
 pub(crate) fn mal_url() -> String {
-    std::env::var("MIO_MAL_URL").unwrap_or_else(|_| MAL.into())
+    std::env::var("MIOP_MAL_URL").unwrap_or_else(|_| MAL.into())
 }
 
 #[derive(Deserialize)]

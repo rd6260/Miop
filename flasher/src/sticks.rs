@@ -1,9 +1,9 @@
 use std::io::{Read, Seek};
 use std::path::PathBuf;
 
-use mio_flash::gpt::{self, SECTOR, Table};
-use mio_flash::shrink::{self, Target};
-use mio_flash::usb::{self, Stick};
+use miop_flash::gpt::{self, SECTOR, Table};
+use miop_flash::shrink::{self, Target};
+use miop_flash::usb::{self, Stick};
 
 #[cfg(any(test, feature = "testing"))]
 const FILE_PREFIX: &str = "file:";
@@ -43,7 +43,7 @@ impl StickInfo {
         self.sectors * SECTOR
     }
 
-    pub fn has_mio(&self) -> bool {
+    pub fn has_miop(&self) -> bool {
         match &self.layout {
             Layout::Gpt(_, parts) => ["ESP", "root-a"]
                 .iter()
@@ -57,8 +57,8 @@ impl StickInfo {
     }
 
     pub fn contents(&self) -> Option<String> {
-        if self.has_mio() {
-            return Some("Mio".into());
+        if self.has_miop() {
+            return Some("Miop".into());
         }
         let parts = match &self.layout {
             Layout::Blank => return None,
@@ -79,7 +79,7 @@ pub fn display_name(part: &Part) -> String {
 
 #[cfg(any(test, feature = "testing"))]
 pub fn test_files() -> Vec<PathBuf> {
-    std::env::var_os("MIO_FLASHER_TARGET_FILE")
+    std::env::var_os("MIOP_FLASHER_TARGET_FILE")
         .map(|v| std::env::split_paths(&v).collect())
         .unwrap_or_default()
 }
@@ -114,7 +114,7 @@ pub fn scan() -> Result<Vec<StickInfo>, String> {
             Ok(stick) => stick,
             Err(e) => {
                 if !WARNED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                    eprintln!("MIO_FLASHER_TARGET_FILE: {e}");
+                    eprintln!("MIOP_FLASHER_TARGET_FILE: {e}");
                 }
                 continue;
             }

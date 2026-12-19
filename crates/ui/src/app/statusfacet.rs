@@ -1,4 +1,4 @@
-use mio_accounts::ListStatus;
+use miop_accounts::ListStatus;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::{App, ListFacet, SearchStatus, with_app};

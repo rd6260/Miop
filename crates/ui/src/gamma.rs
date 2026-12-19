@@ -7,7 +7,7 @@ pub struct Gamma;
 
 #[cfg(not(target_os = "linux"))]
 impl Gamma {
-    pub fn set(&mut self, _point: Option<mio_ui_state::nightlight::Whitepoint>) {}
+    pub fn set(&mut self, _point: Option<miop_ui_state::nightlight::Whitepoint>) {}
 }
 
 #[cfg(target_os = "linux")]
@@ -18,7 +18,7 @@ mod linux {
     use std::os::unix::net::UnixStream;
     use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 
-    use mio_ui_state::nightlight::{Whitepoint, ramp};
+    use miop_ui_state::nightlight::{Whitepoint, ramp};
     use wayland_client::backend::WaylandError;
     use wayland_client::globals::{GlobalListContents, registry_queue_init};
     use wayland_client::protocol::wl_output::WlOutput;
@@ -71,16 +71,16 @@ mod linux {
                 b.set_nonblocking(true)?;
                 Ok((a, b))
             })
-            .map_err(|e| eprintln!("mio: night light: {e}"))
+            .map_err(|e| eprintln!("miop: night light: {e}"))
             .ok()?;
         std::thread::Builder::new()
-            .name("mio-gamma".into())
+            .name("miop-gamma".into())
             .spawn(move || {
                 if let Err(e) = run(rx, woken) {
-                    eprintln!("mio: night light: {e}");
+                    eprintln!("miop: night light: {e}");
                 }
             })
-            .map_err(|e| eprintln!("mio: cannot start the night light: {e}"))
+            .map_err(|e| eprintln!("miop: cannot start the night light: {e}"))
             .ok()?;
         Some(Link { tx, wake })
     }
@@ -133,7 +133,7 @@ mod linux {
                 }
                 Some(control) if head.size > 0 => {
                     if let Err(e) = send_ramp(control, point, head.size) {
-                        eprintln!("mio: night light: cannot hand over the ramp: {e}");
+                        eprintln!("miop: night light: cannot hand over the ramp: {e}");
                     }
                 }
                 _ => {}
@@ -146,7 +146,7 @@ mod linux {
             .into_iter()
             .flat_map(u16::to_ne_bytes)
             .collect();
-        let fd = unsafe { libc::memfd_create(c"mio-gamma".as_ptr(), libc::MFD_CLOEXEC) };
+        let fd = unsafe { libc::memfd_create(c"miop-gamma".as_ptr(), libc::MFD_CLOEXEC) };
         if fd < 0 {
             return Err(io::Error::last_os_error());
         }
@@ -206,7 +206,7 @@ mod linux {
                     }
                     head.size = 0;
                     head.refused = true;
-                    eprintln!("mio: night light: the compositor refused a gamma ramp");
+                    eprintln!("miop: night light: the compositor refused a gamma ramp");
                 }
                 _ => {}
             }

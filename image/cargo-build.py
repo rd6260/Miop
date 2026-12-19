@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """cargo build ARGS in $CARGO_TARGET_DIR, then prune what no recent build needs.
 
-Each distinct set of ARGS records the units it used in TARGET/.mio-keep. After a
+Each distinct set of ARGS records the units it used in TARGET/.miop-keep. After a
 successful build, every hashed entry in deps/, build/, .fingerprint/ and examples/
 that no record from the last KEEP_DAYS names is removed, along with orphaned
-uplifted files and incremental/. Usage: cargo-build.py --release -p mio-os"""
+uplifted files and incremental/. Usage: cargo-build.py --release -p miop-os"""
 import fcntl
 import hashlib
 import json
@@ -171,7 +171,7 @@ def main():
         raise SystemExit("cargo-build: set CARGO_TARGET_DIR")
     target = os.path.abspath(target)
     args = sys.argv[1:]
-    keep_dir = os.path.join(target, ".mio-keep")
+    keep_dir = os.path.join(target, ".miop-keep")
     os.makedirs(keep_dir, exist_ok=True)
     with open(os.path.join(keep_dir, ".lock"), "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)

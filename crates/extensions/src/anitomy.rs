@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use mio_core::parse::{
+use miop_core::parse::{
     Kind, ParsedName, SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS, parse_filename, re,
 };
 use regex::Regex;

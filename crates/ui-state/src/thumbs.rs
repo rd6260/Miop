@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use mio_system::Battery;
+use miop_system::Battery;
 
 pub const LOW_BATTERY: u8 = 30;
 pub const NEAR_SECONDS: f64 = 15.0;

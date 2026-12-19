@@ -4,7 +4,7 @@ set -euo pipefail
 OUT="${1:?usage: make-bitlocker-disk.sh OUT.img [--eow]}"
 EOW="${2:-}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-WORK="${WORK:-/var/tmp/mio-build}"
+WORK="${WORK:-/var/tmp/miop-build}"
 DISLOCKER="$WORK/dislocker-root"
 IMAGES_URL="https://gitlab.com/cryptsetup/cryptsetup/-/raw/v2.8.8/tests/bitlk-images.tar.xz"
 IMAGES_SHA256="68bf5669f777668112d497234ebe2166b5feaf0e33b206b095b917f82937bd30"

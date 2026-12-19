@@ -1,9 +1,9 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use mio_system::stick::Stick;
-use mio_system::wifi::{self, Link, Network, Wifi};
-use mio_system::{Backlight, Cancel, LAYOUTS, current_layout, request_layout, routed, wired_up};
+use miop_system::stick::Stick;
+use miop_system::wifi::{self, Link, Network, Wifi};
+use miop_system::{Backlight, Cancel, LAYOUTS, current_layout, request_layout, routed, wired_up};
 use slint::TimerMode;
 
 use super::{App, post, with_app};
@@ -57,13 +57,13 @@ impl NetStatus {
 
 pub(super) struct NetUi {
     pub(super) list: crate::wifi_screen::WifiState,
-    pub(super) client: Option<mio_system::wifi::Wifi>,
+    pub(super) client: Option<miop_system::wifi::Wifi>,
     pub(super) refreshing: bool,
     pub(super) timer: slint::Timer,
     first: slint::Timer,
     background: Cancel,
     pub(super) wired: bool,
-    pub(super) password_for: Option<mio_system::wifi::Network>,
+    pub(super) password_for: Option<miop_system::wifi::Network>,
     pub(super) hidden: Option<HiddenJoin>,
     pub(super) link: Link,
     pub(super) status: NetStatus,
@@ -147,27 +147,27 @@ impl App {
                 self.developer_pending = true;
                 self.refresh_developer_row();
             } else {
-                self.developer_mode_is(mio_system::DeveloperMode::Off);
+                self.developer_mode_is(miop_system::DeveloperMode::Off);
             }
             return;
         }
         self.developer_busy = true;
         std::thread::spawn(move || {
-            let result = mio_system::try_developer_services(on);
+            let result = miop_system::try_developer_services(on);
             post(move |app| app.developer_mode_finished(result, true));
         });
     }
 
     fn developer_mode_finished(
         &mut self,
-        result: anyhow::Result<mio_system::DeveloperMode>,
+        result: anyhow::Result<miop_system::DeveloperMode>,
         notify: bool,
     ) {
         self.developer_busy = false;
         match result {
             Ok(mode) => self.developer_mode_is(mode),
             Err(error) => {
-                eprintln!("mio: developer mode: {error:#}");
+                eprintln!("miop: developer mode: {error:#}");
                 if notify {
                     self.push_toast(
                         Toast::new(
@@ -182,9 +182,9 @@ impl App {
         }
     }
 
-    pub(super) fn developer_mode_is(&mut self, mode: mio_system::DeveloperMode) {
-        let on = mode == mio_system::DeveloperMode::On;
-        self.developer_pending = mode == mio_system::DeveloperMode::Pending;
+    pub(super) fn developer_mode_is(&mut self, mode: miop_system::DeveloperMode) {
+        let on = mode == miop_system::DeveloperMode::On;
+        self.developer_pending = mode == miop_system::DeveloperMode::Pending;
         let wanted = on || self.developer_pending;
         if self.store.flag(DEVELOPER, false) != wanted {
             self.persisted("developer mode", self.store.set_flag(DEVELOPER, wanted));
@@ -211,7 +211,7 @@ impl App {
         if let (Some(light), Some(percent)) = (&self.energy.backlight, self.prefs.brightness)
             && let Err(e) = light.set_percent(percent)
         {
-            eprintln!("mio: cannot set the brightness: {e:#}");
+            eprintln!("miop: cannot set the brightness: {e:#}");
         }
         let saved = self.restore_wifi_profiles();
         self.auto_join(saved);
@@ -228,24 +228,24 @@ impl App {
         if cfg!(target_os = "linux") {
             self.developer_busy = true;
             std::thread::spawn(move || {
-                let result = mio_system::try_developer_at_start(wanted);
+                let result = miop_system::try_developer_at_start(wanted);
                 post(move |app| app.developer_mode_finished(result, false));
             });
         }
-        if let Err(e) = mio_system::keys::watch(
+        if let Err(e) = miop_system::keys::watch(
             |key, source| {
                 let source = source.clone();
                 post(move |app| app.media_key(key, &source))
             },
             |event| post(move |app| app.pad_event(event)),
         ) {
-            eprintln!("mio: media keys unavailable: {e:#}");
+            eprintln!("miop: media keys unavailable: {e:#}");
         }
         if self.data == DataState::Stick
             && let Some(stick) = self.stick.clone()
             && let Err(e) = stick.watch(|| post(App::stick_removed))
         {
-            eprintln!("mio: cannot watch the stick: {e:#}");
+            eprintln!("miop: cannot watch the stick: {e:#}");
         }
         if matches!(
             self.data,
@@ -253,18 +253,18 @@ impl App {
         ) && let Some(boot) = Stick::boot()
             && let Err(e) = boot.watch(|| post(App::boot_stick_removed))
         {
-            eprintln!("mio: cannot watch the boot stick: {e:#}");
+            eprintln!("miop: cannot watch the boot stick: {e:#}");
         }
         if let Err(e) = Stick::watch_drives(|| post(App::drives_changed)) {
-            eprintln!("mio: cannot watch for drives: {e:#}");
+            eprintln!("miop: cannot watch for drives: {e:#}");
         }
         let back = |back| post(move |app| app.stick_returned(back));
         let attached = self.stick_attached.clone();
         let watched = match &self.stick {
             Some(stick) => stick.watch_return(attached, back).map(Some),
             None if matches!(self.data, DataState::Removed | DataState::NoRoom) => {
-                mio_system::stick::watch_return_at(
-                    mio_system::stick::STICK_MOUNT.into(),
+                miop_system::stick::watch_return_at(
+                    miop_system::stick::STICK_MOUNT.into(),
                     Vec::new(),
                     attached,
                     back,
@@ -275,13 +275,13 @@ impl App {
         };
         match watched {
             Ok(watcher) => self.stick_return = watcher,
-            Err(e) => eprintln!("mio: cannot watch for the stick coming back: {e:#}"),
+            Err(e) => eprintln!("miop: cannot watch for the stick coming back: {e:#}"),
         }
-        if mio_system::stick::running_from_stick() {
-            let body = if mio_system::stick::ram_copy_failed() {
-                "Copying Mio into memory failed"
+        if miop_system::stick::running_from_stick() {
+            let body = if miop_system::stick::ram_copy_failed() {
+                "Copying Miop into memory failed"
             } else {
-                "Not enough RAM to copy Mio into memory"
+                "Not enough RAM to copy Miop into memory"
             };
             self.push_toast(
                 Toast::new(Kind::Warn, "usb", "Running from the stick")
@@ -298,7 +298,7 @@ impl App {
         }
         self.refresh_net_status();
         self.guess_timezone_once();
-        if std::env::var_os("MIO_SKIP_ONBOARDING").is_some() {
+        if std::env::var_os("MIOP_SKIP_ONBOARDING").is_some() {
             self.sign_in_default();
             return;
         }
@@ -354,7 +354,7 @@ impl App {
             );
             match wifi::save_profile(&ssid, &passphrase, hidden, true) {
                 Ok(()) => names.push(ssid),
-                Err(e) => eprintln!("mio: cannot restore the Wi-Fi profile for {ssid}: {e}"),
+                Err(e) => eprintln!("miop: cannot restore the Wi-Fi profile for {ssid}: {e}"),
             }
         }
         if let Ok(enterprise) = self.store.settings_with_prefix("wifi-8021x.") {
@@ -362,12 +362,13 @@ impl App {
                 let Some(ssid) = wifi::ssid_from_enterprise_setting(&name) else {
                     continue;
                 };
-                let Ok(profile) = serde_json::from_str::<mio_system::eap::Enterprise>(&text) else {
+                let Ok(profile) = serde_json::from_str::<miop_system::eap::Enterprise>(&text)
+                else {
                     continue;
                 };
                 match wifi::save_enterprise(&ssid, &profile, true) {
                     Ok(()) => names.push(ssid),
-                    Err(e) => eprintln!("mio: cannot restore the Wi-Fi sign-in for {ssid}: {e:#}"),
+                    Err(e) => eprintln!("miop: cannot restore the Wi-Fi sign-in for {ssid}: {e:#}"),
                 }
             }
         }
@@ -408,7 +409,7 @@ impl App {
                     let ssid = network.ssid.clone();
                     match connect_blocking(&client, &network, None, &cancel) {
                         Ok(()) => post(move |app| app.joined(ssid)),
-                        Err(e) => eprintln!("mio: cannot join {ssid} at start: {e}"),
+                        Err(e) => eprintln!("miop: cannot join {ssid} at start: {e}"),
                     }
                 }
                 None => {}
@@ -473,7 +474,7 @@ impl App {
         let cancel = self.net.background.clone();
         std::thread::spawn(move || {
             if let Err(e) = Wifi::set_powered(on) {
-                eprintln!("mio: cannot switch Wi-Fi: {e:#}");
+                eprintln!("miop: cannot switch Wi-Fi: {e:#}");
             }
             post(App::wifi_refresh);
             if !on {
@@ -519,7 +520,7 @@ impl App {
                     None => Wifi::open()?,
                 };
                 if let Err(e) = client.scan() {
-                    eprintln!("mio: wifi: {e:#}");
+                    eprintln!("miop: wifi: {e:#}");
                 }
                 let networks = client.networks()?;
                 Ok((client, networks))
@@ -966,14 +967,14 @@ impl App {
             return;
         }
         if old.id.is_none() || old.id != back.id {
-            eprintln!("mio: a different stick was plugged in, so it is not used");
+            eprintln!("miop: a different stick was plugged in, so it is not used");
             std::thread::spawn(move || {
                 let _ = back.eject();
             });
             return;
         }
         if let Err(e) = back.watch(|| post(App::stick_removed)) {
-            eprintln!("mio: cannot watch the stick: {e:#}");
+            eprintln!("miop: cannot watch the stick: {e:#}");
         }
         self.stick = Some(back);
         self.data = DataState::Stick;
@@ -992,8 +993,8 @@ impl App {
         if !self.stick_back_waiting || self.live.playing.is_some() {
             return;
         }
-        eprintln!("mio: the stick is back, so Mio starts again to use it");
-        mio_sources::drives::close_all();
+        eprintln!("miop: the stick is back, so Miop starts again to use it");
+        miop_sources::drives::close_all();
         std::process::exit(129);
     }
 
@@ -1036,7 +1037,7 @@ impl App {
             let result = store.flush_and_detach().and_then(|()| {
                 if let Err(e) = stick.eject() {
                     if stick.is_present()
-                        && mio_system::stick::Stick::find(&stick.mount)
+                        && miop_system::stick::Stick::find(&stick.mount)
                             .is_some_and(|mounted| mounted.partition == stick.partition)
                     {
                         store.reattach();
@@ -1096,7 +1097,7 @@ impl App {
                     for ssid in &ssids {
                         wifi::forget_profile(ssid);
                     }
-                    mio_sources::drives::close_all();
+                    miop_sources::drives::close_all();
                     std::process::exit(129);
                 }
                 Err(e) => {
@@ -1124,9 +1125,13 @@ impl App {
         }
     }
 
-    fn media_key(&mut self, key: mio_system::keys::MediaKey, source: &mio_system::keys::KeySource) {
+    fn media_key(
+        &mut self,
+        key: miop_system::keys::MediaKey,
+        source: &miop_system::keys::KeySource,
+    ) {
         use crate::buttons::Button;
-        use mio_system::keys::MediaKey::*;
+        use miop_system::keys::MediaKey::*;
         match key {
             BrightnessUp => self.step_brightness(5),
             BrightnessDown => self.step_brightness(-5),
@@ -1169,7 +1174,7 @@ impl App {
 
     pub(super) fn select_layout(&mut self, code: &'static str) {
         if let Err(e) = self.store.set_setting("kb_layout", code) {
-            eprintln!("mio: cannot save the keyboard layout: {e:#}");
+            eprintln!("miop: cannot save the keyboard layout: {e:#}");
         }
         let during_onboarding = self.onboarding == Some(Step::Layout);
         let unchanged = code == self.current_layout_code();
@@ -1259,6 +1264,7 @@ impl App {
             }
             Step::Accounts => {
                 self.accounts.nav = crate::nav::ListNav::new(2);
+                self.settle_account_focus();
                 self.screen = Screen::SignInStep;
                 self.show_screen();
             }
@@ -1320,7 +1326,7 @@ impl App {
             Action::ListMove => self.list_move(),
             Action::ListUndo => self.list_undo(),
             Action::SignIn(i) => {
-                if let Some(provider) = mio_accounts::Provider::from_index(i) {
+                if let Some(provider) = miop_accounts::Provider::from_index(i) {
                     self.start_sign_in(provider);
                 }
             }
@@ -1387,7 +1393,7 @@ fn watch_routes() {
         };
         loop {
             #[cfg(target_os = "linux")]
-            if let Ok(watcher) = mio_system::RouteWatcher::open() {
+            if let Ok(watcher) = miop_system::RouteWatcher::open() {
                 check();
                 while watcher.wait().is_ok() {
                     check();
@@ -1398,23 +1404,23 @@ fn watch_routes() {
         }
     });
     if let Err(e) = started {
-        eprintln!("mio: cannot watch the network: {e}");
+        eprintln!("miop: cannot watch the network: {e}");
     }
 }
 
 fn save_wifi_connection(
-    store: &dyn mio_store::Store,
+    store: &dyn miop_store::Store,
     network: &Network,
     passphrase: Option<&str>,
     hidden: bool,
 ) {
     if hidden && let Err(e) = store.set_setting(&wifi::hidden_setting_name(&network.ssid), "1") {
-        eprintln!("mio: cannot save the hidden network: {e:#}");
+        eprintln!("miop: cannot save the hidden network: {e:#}");
     }
     if let Some(password) = passphrase.or_else(|| (!network.secured).then_some(""))
         && let Err(e) = store.set_setting(&wifi::setting_name(&network.ssid), password)
     {
-        eprintln!("mio: cannot save the Wi-Fi password: {e:#}");
+        eprintln!("miop: cannot save the Wi-Fi password: {e:#}");
     }
 }
 

@@ -57,7 +57,7 @@ fn stick_salt() -> std::sync::MutexGuard<'static, Option<Vec<u8>>> {
 }
 
 pub fn remember_stick_salt() {
-    if let Ok(salt) = std::fs::read(Path::new(STICK_MOUNT).join("mio/install-salt")) {
+    if let Ok(salt) = std::fs::read(Path::new(STICK_MOUNT).join("miop/install-salt")) {
         *stick_salt() = Some(salt);
     }
 }
@@ -102,66 +102,66 @@ pub(crate) fn bluetooth_keys(saved: Vec<(String, String)>) -> Vec<(String, Strin
         .collect()
 }
 
-pub fn serve(op: &str, args: Value, ctx: &mut mio_helper::Ctx) -> Option<Result<Value>> {
+pub fn serve(op: &str, args: Value, ctx: &mut miop_helper::Ctx) -> Option<Result<Value>> {
     Some(match op {
-        POWER => mio_helper::args(args)
+        POWER => miop_helper::args(args)
             .and_then(|action: Power| power::power_here(action))
-            .and_then(mio_helper::reply),
-        INHIBIT => mio_helper::args(args).and_then(|kind: Inhibit| {
+            .and_then(miop_helper::reply),
+        INHIBIT => miop_helper::args(args).and_then(|kind: Inhibit| {
             let _held = power::inhibit_here(kind)?;
             ctx.event("held");
             ctx.wait_closed();
-            mio_helper::reply(())
+            miop_helper::reply(())
         }),
-        DEVELOPER => mio_helper::args(args)
+        DEVELOPER => miop_helper::args(args)
             .and_then(crate::developer_request_here)
-            .and_then(mio_helper::reply),
-        DEVELOPER_MODE => mio_helper::reply(mio_store::devmode::mode_here()),
-        WIFI_SAVE => mio_helper::args(args).and_then(|p: WifiProfile| {
+            .and_then(miop_helper::reply),
+        DEVELOPER_MODE => miop_helper::reply(miop_store::devmode::mode_here()),
+        WIFI_SAVE => miop_helper::args(args).and_then(|p: WifiProfile| {
             valid_profile(&p)?;
             wifi::save_profile_here(&p.ssid, &p.passphrase, p.hidden, p.only_missing)?;
-            mio_helper::reply(())
+            miop_helper::reply(())
         }),
-        WIFI_SAVE_EAP => mio_helper::args(args).and_then(|p: EnterpriseProfile| {
+        WIFI_SAVE_EAP => miop_helper::args(args).and_then(|p: EnterpriseProfile| {
             valid_ssid(&p.ssid)?;
             wifi::save_enterprise_here(&p.ssid, &p.enterprise, p.only_missing)?;
-            mio_helper::reply(())
+            miop_helper::reply(())
         }),
-        WIFI_FORGET => mio_helper::args(args).and_then(|ssid: String| {
+        WIFI_FORGET => miop_helper::args(args).and_then(|ssid: String| {
             valid_ssid(&ssid)?;
             wifi::forget_profile_here(&ssid);
-            mio_helper::reply(())
+            miop_helper::reply(())
         }),
-        PPPOE_CONNECT => mio_helper::args(args)
+        PPPOE_CONNECT => miop_helper::args(args)
             .and_then(|cfg: pppoe::Config| pppoe::connect_here(&cfg))
-            .and_then(mio_helper::reply),
-        PPPOE_DISCONNECT => pppoe::disconnect_here().and_then(mio_helper::reply),
-        PPPOE_STATUS => mio_helper::reply(pppoe::status_here()),
-        BT_READ => mio_helper::args(args).and_then(|(adapter, devices): (String, Vec<String>)| {
+            .and_then(miop_helper::reply),
+        PPPOE_DISCONNECT => pppoe::disconnect_here().and_then(miop_helper::reply),
+        PPPOE_STATUS => miop_helper::reply(pppoe::status_here()),
+        BT_READ => miop_helper::args(args).and_then(|(adapter, devices): (String, Vec<String>)| {
             if !address(&adapter) || !devices.iter().all(|d| address(d)) {
                 bail!("not a Bluetooth address");
             }
-            mio_helper::reply(bluetooth::read_keys_here(&adapter, devices))
+            miop_helper::reply(bluetooth::read_keys_here(&adapter, devices))
         }),
-        BT_RESTORE => mio_helper::args(args)
+        BT_RESTORE => miop_helper::args(args)
             .map(|saved| bluetooth::restore_keys_here(bluetooth_keys(saved)))
-            .and_then(mio_helper::reply),
-        STICK_EJECT => mio_helper::args(args).and_then(|s: Stick| {
+            .and_then(miop_helper::reply),
+        STICK_EJECT => miop_helper::args(args).and_then(|s: Stick| {
             the_stick(&s.mount)?;
             s.eject_here()?;
-            mio_helper::reply(())
+            miop_helper::reply(())
         }),
-        STICK_CLEANUP => mio_helper::args(args).and_then(|s: Stick| {
+        STICK_CLEANUP => miop_helper::args(args).and_then(|s: Stick| {
             the_stick(&s.mount)?;
             s.cleanup_here();
-            mio_helper::reply(())
+            miop_helper::reply(())
         }),
-        STICK_REMOUNT => mio_helper::args(args).and_then(|r: Remount| {
+        STICK_REMOUNT => miop_helper::args(args).and_then(|r: Remount| {
             the_stick(&r.mount)?;
             let salt = stick_salt().clone().unwrap_or(r.salt);
             let stick = stick::remount_here(&r.name, &r.mount, &salt)?;
             remember_stick_salt();
-            mio_helper::reply(stick)
+            miop_helper::reply(stick)
         }),
         _ => return None,
     })
@@ -175,7 +175,7 @@ mod tests {
     fn only_the_stick_mount_is_handled() {
         assert!(the_stick(Path::new(STICK_MOUNT)).is_ok());
         assert!(the_stick(Path::new("/")).is_err());
-        assert!(the_stick(Path::new("/run/mio/stick/../..")).is_err());
+        assert!(the_stick(Path::new("/run/miop/stick/../..")).is_err());
     }
 
     #[test]

@@ -15,14 +15,14 @@ pub struct Panel {
 #[cfg(target_os = "linux")]
 pub fn watch_wayland(on_outputs: impl Fn(Vec<OutputMode>) + Send + 'static) {
     let spawned = std::thread::Builder::new()
-        .name("mio-outputs".into())
+        .name("miop-outputs".into())
         .spawn(move || {
             if let Err(e) = linux::run(on_outputs) {
-                eprintln!("mio: cannot read the display refresh rate: {e}");
+                eprintln!("miop: cannot read the display refresh rate: {e}");
             }
         });
     if let Err(e) = spawned {
-        eprintln!("mio: cannot start the output watcher: {e}");
+        eprintln!("miop: cannot start the output watcher: {e}");
     }
 }
 

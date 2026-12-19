@@ -45,10 +45,10 @@ mod tests {
     use crate::input::Key;
     use crate::screen::Action;
     use crate::theme::Theme;
-    use mio_extensions::RepositoryInfo;
-    use mio_store::MemoryStore;
-    use mio_store::Store;
-    use mio_system::wifi::Network;
+    use miop_extensions::RepositoryInfo;
+    use miop_store::MemoryStore;
+    use miop_store::Store;
+    use miop_system::wifi::Network;
     use std::path::PathBuf;
 
     fn network(ssid: &str) -> Network {
@@ -104,7 +104,7 @@ mod tests {
             scale: 1.25,
             scale_cap: 0.0,
             networks,
-            link: mio_system::wifi::Link::default(),
+            link: miop_system::wifi::Link::default(),
             wired: false,
             timezone: "UTC",
             extensions: &[],
@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn a_gamepad_opens_its_button_page_and_goes_back_to_its_row() {
         use crate::padmap::{BUTTONS, PadMap};
-        use mio_system::pad::{Family, PadButton};
+        use miop_system::pad::{Family, PadButton};
         let prefs = Prefs::default();
         let mut state = SettingsState::new(false, false);
         let input = Category::ALL
@@ -385,7 +385,7 @@ mod tests {
         let header = page.update.unwrap();
         assert_eq!((header.main, header.notes), (Some(0), Some(1)));
         let rows = &page.groups[0].rows;
-        assert_eq!(rows[0].title, "Mio version");
+        assert_eq!(rows[0].title, "Miop version");
         assert_eq!(rows[0].value, "0.4.2");
         assert_eq!(rows[0].button, "Check now");
         assert_eq!(rows[3].title, "Update channel");
@@ -698,7 +698,7 @@ mod tests {
             default_speed: 0,
             auto_skip: false,
             autoplay_next: true,
-            titles: mio_anilist::TitleLanguage::Native,
+            titles: miop_anilist::TitleLanguage::Native,
             dim_idle: true,
             open_episode: crate::prefs::OpenEpisode::Ask,
             smoothing: crate::prefs::Smoothing::Resample,
@@ -721,7 +721,7 @@ mod tests {
             guess_chapters: true,
             update_check: false,
             update_download: false,
-            update_channel: mio_update::feed::Channel::Candidate,
+            update_channel: miop_update::feed::Channel::Candidate,
             night: crate::nightlight::NightLight {
                 on: true,
                 warmth: 70,
@@ -753,7 +753,7 @@ mod tests {
         let prefs = Prefs::load(&store);
         assert_eq!(prefs.countdown, Prefs::default().countdown);
         assert_eq!(prefs.open_episode, crate::prefs::OpenEpisode::Resume);
-        assert_eq!(prefs.update_channel, mio_update::feed::Channel::Stable);
+        assert_eq!(prefs.update_channel, miop_update::feed::Channel::Stable);
     }
 
     #[test]

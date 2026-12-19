@@ -102,7 +102,7 @@ pub(crate) fn run(
                     known.0.insert(mal, (Instant::now(), aired));
                 }
                 Err(e) => {
-                    eprintln!("mio: Jikan air dates for {mal}: {e:#}");
+                    eprintln!("miop: Jikan air dates for {mal}: {e:#}");
                     if crate::jikan::gives_up(&e) {
                         break;
                     }

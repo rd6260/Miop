@@ -1,5 +1,5 @@
-use mio_dev::http::{Client, Reply};
-use mio_dev::pin::Pin;
+use miop_dev::http::{Client, Reply};
+use miop_dev::pin::Pin;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
@@ -207,7 +207,7 @@ pub(crate) fn dispatch(ctx: &Ctx, words: &[&str]) -> Result<(), String> {
         ["revert-files", path] => send_json(
             host,
             "DELETE",
-            &format!("/files?path={}", mio_dev::http::encode(path)),
+            &format!("/files?path={}", miop_dev::http::encode(path)),
             "",
             60,
         ),
@@ -239,7 +239,7 @@ pub(crate) fn dispatch(ctx: &Ctx, words: &[&str]) -> Result<(), String> {
 fn pair(host: Option<String>, code: Option<String>) -> Result<(), String> {
     let host = host
         .or_else(|| Some(default_host(&load())).filter(|h| !h.is_empty()))
-        .unwrap_or_else(|| "mio.local".into());
+        .unwrap_or_else(|| "miop.local".into());
     let client = Client {
         addr: resolve(&host)?,
         pin: Pin::any(),
@@ -252,10 +252,10 @@ fn pair(host: Option<String>, code: Option<String>) -> Result<(), String> {
         .or_else(|_| fs::read_to_string("/etc/hostname").map(|h| h.trim().to_owned()))
         .unwrap_or_else(|_| "PC".into());
     let (tls, fp) = client.connect().map_err(|e| io_error(&host, e))?;
-    let nonce = mio_util::random::random_hex(16)?;
+    let nonce = miop_util::random::random_hex(16)?;
     let (reply, fp) = match code {
         Some(code) => {
-            let proof = mio_dev::pair_proof(&boot_code(&code)?, &fp, &nonce);
+            let proof = miop_dev::pair_proof(&boot_code(&code)?, &fp, &nonce);
             let body = serde_json::json!({ "name": name, "nonce": nonce, "proof": proof });
             let reply = client
                 .request(tls, &fp, "POST", "/pair", body.to_string().as_bytes())
@@ -265,7 +265,7 @@ fn pair(host: Option<String>, code: Option<String>) -> Result<(), String> {
         None => {
             println!(
                 "dev: if the machine asks to confirm, the code is {}",
-                mio_dev::pair_code(&fp, &nonce)
+                miop_dev::pair_code(&fp, &nonce)
             );
             let body = serde_json::json!({ "name": name, "nonce": nonce }).to_string();
             let reply = client
@@ -282,8 +282,8 @@ fn pair(host: Option<String>, code: Option<String>) -> Result<(), String> {
                     .map_err(|e| e.to_string())?;
                 let code = boot_code(&line)?;
                 let (tls, fp) = client.connect().map_err(|e| io_error(&host, e))?;
-                let nonce = mio_util::random::random_hex(16)?;
-                let proof = mio_dev::pair_proof(&code, &fp, &nonce);
+                let nonce = miop_util::random::random_hex(16)?;
+                let proof = miop_dev::pair_proof(&code, &fp, &nonce);
                 let body = serde_json::json!({ "name": name, "nonce": nonce, "proof": proof });
                 let reply = client
                     .request(tls, &fp, "POST", "/pair", body.to_string().as_bytes())
@@ -333,8 +333,8 @@ mod tests {
     fn undoes_git_bash_path_conversion() {
         let root = "C:/Program Files/Git";
         assert_eq!(
-            unmangle("C:/Program Files/Git/usr/share/mio/a.mkv", root),
-            "/usr/share/mio/a.mkv"
+            unmangle("C:/Program Files/Git/usr/share/miop/a.mkv", root),
+            "/usr/share/miop/a.mkv"
         );
         assert_eq!(unmangle("c:/program files/git/etc", root), "/etc");
         assert_eq!(unmangle("C:/Program Files/Git/", root), "/");

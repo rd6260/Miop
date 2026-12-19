@@ -2,7 +2,7 @@ use slint::Color;
 
 use crate::Palette;
 
-pub use mio_ui_state::theme::*;
+pub use miop_ui_state::theme::*;
 
 pub fn palette(theme: Theme) -> Palette {
     let p = theme.tokens();

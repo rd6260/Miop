@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
 use librqbit::AddTorrent;
-use mio_torrent::engine::{Config, Core as Engine, Stream};
+use miop_torrent::engine::{Config, Core as Engine, Stream};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::time::{sleep, timeout};

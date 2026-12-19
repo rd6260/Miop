@@ -96,7 +96,7 @@ pub fn run_task(args: &[String]) -> Result<(), String> {
     fs::create_dir_all(&dist).map_err(|e| format!("cannot create {}: {e}", dist.display()))?;
     let mut built = Vec::new();
     if cfg!(windows) {
-        let exe = native(&dist, None, "mio-flasher-windows-x86_64.exe")?;
+        let exe = native(&dist, None, "miop-flasher-windows-x86_64.exe")?;
         if opts.check {
             size_ok(&exe)?;
         }
@@ -111,7 +111,7 @@ pub fn run_task(args: &[String]) -> Result<(), String> {
     } else if cfg!(target_os = "macos") {
         built.push(mac_universal(&dist, opts.check)?);
     } else {
-        let name = format!("mio-flasher-linux-{}", env::consts::ARCH);
+        let name = format!("miop-flasher-linux-{}", env::consts::ARCH);
         let bin = native(&dist, None, &name)?;
         if opts.check {
             size_ok(&bin)?;
@@ -151,7 +151,7 @@ fn build(target: Option<&str>) -> Result<PathBuf, String> {
         out.push(target);
     }
     out.push("release");
-    out.push(format!("mio-flasher{}", env::consts::EXE_SUFFIX));
+    out.push(format!("miop-flasher{}", env::consts::EXE_SUFFIX));
     Ok(out)
 }
 
@@ -180,7 +180,7 @@ fn mac_universal(dist: &Path, check: bool) -> Result<PathBuf, String> {
             size_ok(slice)?;
         }
     }
-    let out = dist.join("mio-flasher-macos-universal");
+    let out = dist.join("miop-flasher-macos-universal");
     run(Command::new("lipo")
         .arg("-create")
         .arg("-output")
@@ -234,12 +234,12 @@ fn wsl_linux(dist: &Path, wanted: Option<String>, check: bool) -> Result<PathBuf
     };
     let flasher = wsl_path(&distro, &flasher_dir())?;
     let dist_wsl = wsl_path(&distro, dist)?;
-    let name = "mio-flasher-linux-x86_64";
+    let name = "miop-flasher-linux-x86_64";
     let extra_check = if check {
         format!(
             "; {}",
             check_linux_binary_script(
-                "$CARGO_TARGET_DIR/release/mio-flasher",
+                "$CARGO_TARGET_DIR/release/miop-flasher",
                 distro == GLIBC_DISTRO
             )
         )
@@ -249,9 +249,9 @@ fn wsl_linux(dist: &Path, wanted: Option<String>, check: bool) -> Result<PathBuf
     let script = format!(
         "set -e; [ -f \"$HOME/.cargo/env\" ] && . \"$HOME/.cargo/env\"; \
          command -v cargo > /dev/null || {{ echo 'Rust is not installed in this distro: curl https://sh.rustup.rs -sSf | sh' >&2; exit 1; }}; \
-         export CARGO_TARGET_DIR=\"$HOME/.cache/mio-flasher-target\" CARGO_INCREMENTAL=0; \
+         export CARGO_TARGET_DIR=\"$HOME/.cache/miop-flasher-target\" CARGO_INCREMENTAL=0; \
          cd '{flasher}'; cargo build --release --locked{extra_check}; \
-         cp \"$CARGO_TARGET_DIR/release/mio-flasher\" '{dist_wsl}/{name}'"
+         cp \"$CARGO_TARGET_DIR/release/miop-flasher\" '{dist_wsl}/{name}'"
     );
     run(Command::new("wsl").args(["-d", &distro, "--exec", "bash", "-c", &script]))?;
     Ok(dist.join(name))

@@ -111,7 +111,7 @@ impl App {
         let dir = self.store.data_dir();
         let snapshots = match (&self.stick, &dir) {
             (Some(stick), _) if self.data == crate::settings::DataState::Stick => {
-                Some(stick.mount.join("mio").join("dev-snapshots"))
+                Some(stick.mount.join("miop").join("dev-snapshots"))
             }
             (_, Some(dir)) => dir.parent().map(|p| p.join("dev-snapshots")),
             _ => None,

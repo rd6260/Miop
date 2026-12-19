@@ -12,10 +12,10 @@ pub fn save_json<T: Serialize>(store: &dyn Store, name: &str, value: &T) {
     match serde_json::to_vec(value) {
         Ok(bytes) => {
             if let Err(e) = store.set_blob(name, &bytes) {
-                eprintln!("mio: cannot cache {name}: {e:#}");
+                eprintln!("miop: cannot cache {name}: {e:#}");
             }
         }
-        Err(e) => eprintln!("mio: cannot cache {name}: {e}"),
+        Err(e) => eprintln!("miop: cannot cache {name}: {e}"),
     }
 }
 

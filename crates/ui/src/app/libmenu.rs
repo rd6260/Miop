@@ -1,4 +1,4 @@
-use mio_store::torrent_history;
+use miop_store::torrent_history;
 use slint::ComponentHandle;
 
 use super::listui::ListTarget;
@@ -326,7 +326,7 @@ impl App {
             }
             Ok(None) => self.reload_streamed(),
             Err(e) => {
-                eprintln!("mio: cannot delete the streamed show: {e:#}");
+                eprintln!("miop: cannot delete the streamed show: {e:#}");
                 self.push_toast(Toast::new(
                     Kind::Warn,
                     "trash-2",
@@ -341,7 +341,7 @@ impl App {
             return;
         };
         if let Err(e) = torrent_history::restore_show(&*self.store, removed) {
-            eprintln!("mio: cannot restore the streamed show: {e:#}");
+            eprintln!("miop: cannot restore the streamed show: {e:#}");
             return;
         }
         self.reload_streamed();

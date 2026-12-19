@@ -3,10 +3,10 @@ use std::hash::{BuildHasher, RandomState};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
-use mio_accounts::{Entry, ListStatus, Provider, Target, Writer};
-use mio_anilist::Show;
-use mio_anilist::pace::Priority;
-use mio_store::WatchRecord;
+use miop_accounts::{Entry, ListStatus, Provider, Target, Writer};
+use miop_anilist::Show;
+use miop_anilist::pace::Priority;
+use miop_store::WatchRecord;
 
 use super::App;
 use super::accountsui::Paced;
@@ -21,8 +21,8 @@ pub(crate) fn keep_alt_titles(entry: &mut Entry, old: &Entry) {
 }
 
 pub(crate) fn list_title(e: &Entry) -> String {
-    use mio_anilist::TitleLanguage;
-    let order = match mio_anilist::title_language() {
+    use miop_anilist::TitleLanguage;
+    let order = match miop_anilist::title_language() {
         TitleLanguage::Romaji => [&e.title, &e.title_english, &e.title_native],
         TitleLanguage::Native => [&e.title_native, &e.title_english, &e.title],
         TitleLanguage::English => [&e.title_english, &e.title, &e.title_native],
@@ -55,7 +55,7 @@ fn active(status: ListStatus) -> bool {
 const JAPAN_DAY_END: i64 = 15 * 3600;
 
 fn episode_date(aired: &str) -> Option<i64> {
-    let at = mio_ui_state::find::parse_date(aired)?;
+    let at = miop_ui_state::find::parse_date(aired)?;
     Some(if aired.contains(['T', ' ']) {
         at
     } else {
@@ -143,7 +143,7 @@ impl App {
                 .list_entry(show)
                 .is_some_and(|e| active(e.status) && episode <= e.progress)
             {
-                record.duration = mio_core::resume::watched_duration(record.duration);
+                record.duration = miop_core::resume::watched_duration(record.duration);
                 record.position = record.duration;
             }
         }
@@ -304,7 +304,7 @@ impl App {
     }
 
     pub(super) fn new_episodes_shelf(&self) -> Option<Shelf> {
-        let now = mio_util::time::unix_now();
+        let now = miop_util::time::unix_now();
         let offset = crate::calendar::local_offset();
         let mut rows: Vec<(i64, i64, Card)> = Vec::new();
         for entry in self
@@ -683,7 +683,7 @@ mod tests {
         let mut show = airing(86_400, None);
         show.episode_info.insert(
             7,
-            mio_anilist::EpisodeInfo {
+            miop_anilist::EpisodeInfo {
                 aired: "1970-04-01".into(),
                 ..Default::default()
             },
@@ -696,7 +696,7 @@ mod tests {
         let mut show = airing(3 * 86_400, Some((7, NOW - 86_400)));
         show.episode_info.insert(
             6,
-            mio_anilist::EpisodeInfo {
+            miop_anilist::EpisodeInfo {
                 aired: "1970-04-01T15:30:00".into(),
                 ..Default::default()
             },

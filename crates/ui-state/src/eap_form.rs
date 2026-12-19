@@ -1,4 +1,4 @@
-use mio_system::eap::{self, Blob, Enterprise, Inner, Method, Slot};
+use miop_system::eap::{self, Blob, Enterprise, Inner, Method, Slot};
 
 use crate::input::{Input, Key};
 

@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
-pub const FEED: &str = "https://api.github.com/repos/heyngra/Mio";
+pub const FEED: &str = "https://api.github.com/repos/rd6260/Miop";
 pub const FEED_SETTING: &str = "update_feed";
 pub const CHANNEL_SETTING: &str = "update_channel";
 pub const NOTE_LINES: usize = 3;
@@ -256,7 +256,7 @@ pub fn reason(error: &anyhow::Error) -> String {
     let offline = error.chain().any(|cause| {
         cause
             .downcast_ref::<ureq::Error>()
-            .is_some_and(|e| mio_http::reach(e) != mio_http::Reach::Other)
+            .is_some_and(|e| miop_http::reach(e) != miop_http::Reach::Other)
     });
     if offline {
         return "No connection".into();

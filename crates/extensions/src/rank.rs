@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use mio_core::parse::{parse_filename, re};
+use miop_core::parse::{parse_filename, re};
 use regex::Regex;
 use serde::Serialize;
 use serde_json::Value;

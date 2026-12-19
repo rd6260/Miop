@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use mio_store::Store;
-use mio_system::audio::{self, Audio, Keeper, Kind, Level, Output, Reaction, Step};
+use miop_store::Store;
+use miop_system::audio::{self, Audio, Keeper, Kind, Level, Output, Reaction, Step};
 
 use super::bluetooth::address_of_output;
 use super::{App, post};
@@ -195,7 +195,7 @@ impl App {
                 )
             })
             .collect();
-        eprintln!("mio: audio outputs: {}", summary.join(", "));
+        eprintln!("miop: audio outputs: {}", summary.join(", "));
         let was_sink_mode = self.sound.sink_mode;
         let started = *self.sound.since.get_or_insert_with(Instant::now);
         let settling = started.elapsed() < SETTLE;
@@ -383,7 +383,7 @@ impl App {
             Step::Keep => {}
             Step::Send(want) => {
                 eprintln!(
-                    "mio: audio: {id} is at {}%{}, applying {}%{}",
+                    "miop: audio: {id} is at {}%{}, applying {}%{}",
                     seen.volume,
                     if seen.mute { " muted" } else { "" },
                     want.volume,
@@ -458,7 +458,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_store::MemoryStore;
+    use miop_store::MemoryStore;
 
     #[test]
     fn a_device_keeps_one_delay_and_volume_until_its_output_appears() {

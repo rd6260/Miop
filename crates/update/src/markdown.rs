@@ -590,12 +590,12 @@ mod tests {
 
     #[test]
     fn parses_headings_paragraphs_and_lists() {
-        let md = "# Mio 0.5.0\n\nIntro with **bold**, *italic*, ~~old~~, and `code`.\n\n## What's new\n- First item\n- Second item\n  - Nested item\n\n1. Step one\n2. Step two\n";
+        let md = "# Miop 0.5.0\n\nIntro with **bold**, *italic*, ~~old~~, and `code`.\n\n## What's new\n- First item\n- Second item\n  - Nested item\n\n1. Step one\n2. Step two\n";
         let blocks = parse(md);
 
         assert_eq!(blocks.len(), 8);
         assert_eq!(blocks[0].kind, BlockKind::Heading1);
-        assert_eq!(blocks[0].plain, "Mio 0.5.0");
+        assert_eq!(blocks[0].plain, "Miop 0.5.0");
         assert!(!blocks[0].spaced);
 
         assert_eq!(blocks[1].kind, BlockKind::Paragraph);

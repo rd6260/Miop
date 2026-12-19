@@ -3,9 +3,9 @@ use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use mio_flash::gpt::{self, SECTOR, Table};
-use mio_flash::usb::{Resize, Stick};
-use mio_flash::{TrackedWrite, WriteError, disarm, read_back, write_partitions, write_table};
+use miop_flash::gpt::{self, SECTOR, Table};
+use miop_flash::usb::{Resize, Stick};
+use miop_flash::{TrackedWrite, WriteError, disarm, read_back, write_partitions, write_table};
 use sha2::{Digest, Sha256};
 
 use crate::layout::{self, Choice};
@@ -381,7 +381,7 @@ fn commit(
     stick: &mut Stick,
     plan: &gpt::Plan,
     writes: &[(u64, Vec<u8>)],
-    digests: &[mio_flash::Digest],
+    digests: &[miop_flash::Digest],
     send: &mut dyn FnMut(Event),
 ) -> Result<(), Failure> {
     send(Event::Stage(Stage::Table));
@@ -427,8 +427,8 @@ mod tests {
     use std::io::Write;
 
     use lzma_rust2::{XzOptions, XzWriter};
-    use mio_flash::gpt::{encode, write_sectors};
-    use mio_flash::usb;
+    use miop_flash::gpt::{encode, write_sectors};
+    use miop_flash::usb;
 
     use super::*;
     use crate::trust::Trust;
@@ -464,7 +464,7 @@ mod tests {
 
     fn setup(name: &str, trust: Trust, compressed: &[u8]) -> (tempdir::Dir, Job) {
         let dir = tempdir::Dir::new(name);
-        let img = dir.path.join("mio-test.img.xz");
+        let img = dir.path.join("miop-test.img.xz");
         fs::write(&img, compressed).unwrap();
         let stick_path = dir.path.join("stick.bin");
         File::create(&stick_path)
@@ -473,7 +473,7 @@ mod tests {
             .unwrap();
         let image = Image {
             origin: Origin::File(img.clone()),
-            title: "mio-test.img.xz".into(),
+            title: "miop-test.img.xz".into(),
             bytes: compressed.len() as u64,
             xz: true,
             trust,
@@ -661,7 +661,7 @@ mod tests {
     #[test]
     fn an_unreadable_local_image_reports_a_file_failure() {
         let (dir, job) = setup("missing", Trust::Unknown, compressed_image());
-        fs::remove_file(dir.path.join("mio-test.img.xz")).unwrap();
+        fs::remove_file(dir.path.join("miop-test.img.xz")).unwrap();
         assert!(matches!(
             drive(job).last(),
             Some(Event::Failed(Failure::LocalImage(_)))
@@ -697,7 +697,7 @@ mod tests {
         impl Dir {
             pub fn new(name: &str) -> Self {
                 let path = std::env::temp_dir()
-                    .join(format!("mio-flasher-test-{name}-{}", std::process::id()));
+                    .join(format!("miop-flasher-test-{name}-{}", std::process::id()));
                 let _ = std::fs::remove_dir_all(&path);
                 std::fs::create_dir_all(&path).unwrap();
                 Self { path }

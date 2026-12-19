@@ -1,4 +1,4 @@
-use mio_store::Store;
+use miop_store::Store;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Theme {

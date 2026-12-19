@@ -1,4 +1,4 @@
-use mio_store::{Store, load_json, save_json};
+use miop_store::{Store, load_json, save_json};
 use serde::{Deserialize, Serialize};
 
 use crate::conf::{Conf, ConfError};
@@ -130,7 +130,7 @@ impl Profiles {
 mod tests {
     use std::sync::Arc;
 
-    use mio_store::MemoryStore;
+    use miop_store::MemoryStore;
 
     use super::*;
 

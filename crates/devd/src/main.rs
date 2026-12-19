@@ -1,6 +1,6 @@
 #[cfg(unix)]
 fn boot_step(step: &str) -> std::process::ExitCode {
-    use mio_store::devmode::{self, Mode};
+    use miop_store::devmode::{self, Mode};
     use std::process::ExitCode;
     let done = match step {
         "mode" => {
@@ -12,7 +12,7 @@ fn boot_step(step: &str) -> std::process::ExitCode {
             println!("{mode}");
             return ExitCode::SUCCESS;
         }
-        "code" => mio_util::random::random_hex(4)
+        "code" => miop_util::random::random_hex(4)
             .map_err(anyhow::Error::msg)
             .and_then(|hex| {
                 let n = u32::from_str_radix(&hex, 16).unwrap_or_default() % 1_000_000;
@@ -22,7 +22,7 @@ fn boot_step(step: &str) -> std::process::ExitCode {
                 Ok(())
             }),
         "key" => {
-            if let Some(name) = mio_devd::ask::ask(std::time::Duration::from_secs(60)) {
+            if let Some(name) = miop_devd::ask::ask(std::time::Duration::from_secs(60)) {
                 println!("{name}");
             }
             return ExitCode::SUCCESS;
@@ -48,7 +48,7 @@ fn main() -> std::process::ExitCode {
     if let Some(step) = std::env::args().nth(1) {
         return boot_step(&step);
     }
-    let daemon = match mio_devd::Daemon::start(mio_devd::Config::default()) {
+    let daemon = match miop_devd::Daemon::start(miop_devd::Config::default()) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("devd: {e:#}");
@@ -139,5 +139,5 @@ fn announce() {
 
 #[cfg(not(unix))]
 fn main() {
-    eprintln!("mio-devd runs on Linux only");
+    eprintln!("miop-devd runs on Linux only");
 }

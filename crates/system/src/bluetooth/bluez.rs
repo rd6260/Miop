@@ -17,7 +17,7 @@ const SERVICE: &str = "org.bluez";
 const ADAPTER: &str = "org.bluez.Adapter1";
 const DEVICE: &str = "org.bluez.Device1";
 const BATTERY: &str = "org.bluez.Battery1";
-const AGENT_PATH: &str = "/mio/agent";
+const AGENT_PATH: &str = "/miop/agent";
 
 static PAIRING: Mutex<Option<String>> = Mutex::new(None);
 static ANSWER: Mutex<Answer> = Mutex::new(Answer::Idle);
@@ -319,7 +319,7 @@ fn connect_device(h: &Handle, d: &Proxy<'_>, address: String) {
             Err(e) => {
                 let text = e.to_string();
                 eprintln!(
-                    "mio: bluetooth: connecting {address} (try {}) failed: {text}",
+                    "miop: bluetooth: connecting {address} (try {}) failed: {text}",
                     attempt + 1
                 );
                 if text.contains("AlreadyConnected") || connected(d) {
@@ -353,7 +353,7 @@ fn register_agent(conn: &Connection, cancel: &Cancel) {
             || match manager.call::<_, _, ()>("RegisterAgent", &(&path, "KeyboardDisplay")) {
                 Ok(()) => {
                     let _: zbus::Result<()> = manager.call("RequestDefaultAgent", &(&path,));
-                    eprintln!("mio: bluetooth: agent registered");
+                    eprintln!("miop: bluetooth: agent registered");
                     Some(())
                 }
                 Err(e) if e.to_string().contains("AlreadyExists") => {
@@ -361,7 +361,7 @@ fn register_agent(conn: &Connection, cancel: &Cancel) {
                     Some(())
                 }
                 Err(e) => {
-                    eprintln!("mio: bluetooth: cannot register the agent yet: {e}");
+                    eprintln!("miop: bluetooth: cannot register the agent yet: {e}");
                     None
                 }
             },
@@ -386,7 +386,7 @@ fn watch(
             let on_event = on_event.clone();
             let latest = latest.clone();
             std::thread::Builder::new()
-                .name("mio-bt-state".into())
+                .name("miop-bt-state".into())
                 .spawn(move || publish(conn, dirty_rx, on_event, latest))
                 .ok()
         };
@@ -474,7 +474,7 @@ impl Handle {
             let on_event = on_event.clone();
             let cancel = cancel.clone();
             std::thread::Builder::new()
-                .name("mio-bt".into())
+                .name("miop-bt".into())
                 .spawn(move || {
                     register_agent(&conn, &cancel);
                     watch(conn, on_event, latest, cancel)
@@ -519,7 +519,7 @@ impl Handle {
             if let Some(a) = h.adapter()
                 && let Err(e) = a.set_property("Powered", on)
             {
-                eprintln!("mio: bluetooth: cannot set the radio: {e}");
+                eprintln!("miop: bluetooth: cannot set the radio: {e}");
             }
         });
     }
@@ -576,7 +576,7 @@ impl Handle {
             }
             pairing_with(None);
             if let Err(e) = paired {
-                eprintln!("mio: bluetooth: pairing {address} failed: {e}");
+                eprintln!("miop: bluetooth: pairing {address} failed: {e}");
                 (h.on_event)(Event::PairFailed(address));
                 return;
             }
@@ -622,7 +622,7 @@ impl Handle {
                     continue;
                 }
                 if let Err(e) = d.call::<_, _, ()>("Connect", &()) {
-                    eprintln!("mio: bluetooth: reconnecting {address} failed: {e}");
+                    eprintln!("miop: bluetooth: reconnecting {address} failed: {e}");
                 }
             }
         });
@@ -642,7 +642,7 @@ impl Handle {
                 return;
             };
             if let Err(e) = a.call::<_, _, ()>("RemoveDevice", &(&path,)) {
-                eprintln!("mio: bluetooth: cannot forget {address}: {e}");
+                eprintln!("miop: bluetooth: cannot forget {address}: {e}");
             }
         });
     }

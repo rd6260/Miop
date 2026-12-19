@@ -7,7 +7,7 @@ use crate::fmt;
 use crate::gesture::{self, Context, Level, Outcome, Preview, TapEffect, ToggleEffect, Update};
 use crate::icons::icon;
 use crate::status::volume_icon;
-use mio_core::chapters::chapter_at;
+use miop_core::chapters::chapter_at;
 use slint::{ComponentHandle, SharedString, TimerMode};
 use std::time::Instant;
 
@@ -306,7 +306,7 @@ impl App {
         }
     }
 
-    pub(crate) fn thumb_ready(&mut self, frame: mio_player::Frame) {
+    pub(crate) fn thumb_ready(&mut self, frame: miop_player::Frame) {
         let buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(
             &frame.rgb,
             frame.width,

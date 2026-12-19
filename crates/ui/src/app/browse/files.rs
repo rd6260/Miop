@@ -4,11 +4,11 @@ use crate::icons::icon;
 use crate::input::{Input, Key};
 use crate::screen::{Action, Screen};
 use crate::{Browse, DriveData, FileData, FilesData};
-use mio_core::library::is_torrent_source;
-use mio_player::{MediaInfo, ProbeRequest, Prober};
-use mio_sources::drives::{self, Place};
-use mio_sources::local::{DirEntry, EntryKind};
-use mio_util::fmt::human_size;
+use miop_core::library::is_torrent_source;
+use miop_player::{MediaInfo, ProbeRequest, Prober};
+use miop_sources::drives::{self, Place};
+use miop_sources::local::{DirEntry, EntryKind};
+use miop_util::fmt::human_size;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::cell::{Cell, LazyCell, RefCell};
 use std::collections::{HashMap, VecDeque};
@@ -54,7 +54,7 @@ impl FilesUi {
 
     pub(in crate::app) fn places_begin(&mut self) {
         if self.places_scanning {
-            eprintln!("mio: the last drive scan did not finish within a minute, starting another");
+            eprintln!("miop: the last drive scan did not finish within a minute, starting another");
         }
         self.places_scanning = true;
         self.places_since = std::time::Instant::now();
@@ -82,7 +82,7 @@ impl FilesUi {
                 Prober::new(|request, info| {
                     super::super::post(move |app| app.file_details_ready(request, info))
                 })
-                .map_err(|e| eprintln!("mio: no file details: {e:#}"))
+                .map_err(|e| eprintln!("miop: no file details: {e:#}"))
                 .ok()
             }),
         }
@@ -444,7 +444,7 @@ impl App {
         let (free, share) = self.files.stick_usage.unwrap_or((0, None));
         let saving = self.data.saving();
         Some(DriveData {
-            name: "Mio stick".into(),
+            name: "Miop stick".into(),
             subtitle: if share.is_some() {
                 format!("{} free", human_size(free)).into()
             } else {
@@ -850,7 +850,7 @@ impl App {
                 continue;
             }
             let mut place = Place::plain(crate::fmt::file_name(&folder), folder);
-            place.detail = mio_ui_state::browser::folder_location(&places, &place.path);
+            place.detail = miop_ui_state::browser::folder_location(&places, &place.path);
             places.push(place);
         }
         places

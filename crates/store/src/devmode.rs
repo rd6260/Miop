@@ -6,10 +6,10 @@ use serde::{Deserialize, Serialize};
 use crate::crypt::{self, SALT_LEN, Salt};
 use crate::machine_id::{HardwareIds, machine_id, read_hardware_ids_here};
 
-pub const STICK: &str = "/run/mio/stick";
-pub const DIR: &str = "mio-dev";
-pub const CODE: &str = "/run/mio/devd-code";
-pub const PIN: &str = "/run/mio/devd-pin";
+pub const STICK: &str = "/run/miop/stick";
+pub const DIR: &str = "miop-dev";
+pub const CODE: &str = "/run/miop/devd-code";
+pub const PIN: &str = "/run/miop/devd-pin";
 pub const PIN_FOR_SECS: u64 = 600;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,7 +36,7 @@ pub struct DevStore {
 }
 
 fn salt(stick: &Path) -> Option<Salt> {
-    let bytes = std::fs::read(stick.join("mio").join("install-salt")).ok()?;
+    let bytes = std::fs::read(stick.join("miop").join("install-salt")).ok()?;
     (bytes.len() == SALT_LEN).then(|| bytes.try_into().ok())?
 }
 
@@ -203,8 +203,12 @@ mod tests {
 
     fn stick() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(dir.path().join("mio")).unwrap();
-        std::fs::write(dir.path().join("mio").join("install-salt"), [7u8; SALT_LEN]).unwrap();
+        std::fs::create_dir_all(dir.path().join("miop")).unwrap();
+        std::fs::write(
+            dir.path().join("miop").join("install-salt"),
+            [7u8; SALT_LEN],
+        )
+        .unwrap();
         dir
     }
 

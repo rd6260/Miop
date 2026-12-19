@@ -1,6 +1,6 @@
-use mio_anilist::TitleLanguage;
-use mio_sources::drives;
-use mio_system::{local_hm, timezone};
+use miop_anilist::TitleLanguage;
+use miop_sources::drives;
+use miop_system::{local_hm, timezone};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::settingsui::{choice, close, to_row};
@@ -158,7 +158,7 @@ impl App {
                         .iter()
                         .enumerate()
                         .map(|(row, &i)| {
-                            let l = &mio_system::LAYOUTS[i];
+                            let l = &miop_system::LAYOUTS[i];
                             choice(row, "keyboard", l.name, l.code, l.code == current, false)
                         })
                         .collect(),
@@ -215,7 +215,7 @@ impl App {
             }
             Step::Theme => 2,
             Step::Accounts => {
-                selected = self.accounts.nav.index() as i32;
+                selected = self.focused_account().map_or(-1, |i| i as i32);
                 4
             }
             Step::Time => 6,
@@ -425,6 +425,7 @@ impl App {
                 return true;
             }
             (Some(_), Key::Left | Key::Right) => onboarding::move_focus(&row, at, input.key, &[]),
+            (Some(_), Key::Up) if step == Step::Accounts && self.accounts.nav.is_empty() => at,
             (Some(_), Key::Up) if end => None,
             (Some(_), Key::Down) if end => at,
             (Some(_), Key::Escape) => return false,
@@ -507,7 +508,7 @@ impl App {
         match step {
             Step::Time => {
                 let (h, m) = local_hm();
-                let time = mio_ui_state::fmt::clock(u32::from(h), u32::from(m));
+                let time = miop_ui_state::fmt::clock(u32::from(h), u32::from(m));
                 g.set_zone(format!("{}, {time}", timezone::current()).into());
                 g.set_clock_24h(self.prefs.clock_24h);
                 let titles = TitleLanguage::ALL
@@ -798,7 +799,7 @@ impl App {
         self.setup.scanning = true;
         std::thread::spawn(|| {
             if let Err(e) = drives::mount_host_drives_readonly() {
-                eprintln!("mio: mounting drives failed: {e:#}");
+                eprintln!("miop: mounting drives failed: {e:#}");
             }
             let found: Vec<Drive> = drives::places()
                 .into_iter()
@@ -981,10 +982,7 @@ pub(super) fn wire(ui: &crate::AppWindow) {
         });
     });
     g.on_account_tapped(|i| {
-        with_app(move |a| {
-            a.accounts.nav.select(i as usize);
-            a.account_action(i as usize);
-        });
+        with_app(move |a| a.account_tapped(i as usize));
     });
     g.on_start(|| {
         with_app(move |a| a.setup_activate(Stop::Start));

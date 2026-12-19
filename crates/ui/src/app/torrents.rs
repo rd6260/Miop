@@ -2,11 +2,11 @@ use std::cell::OnceCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-use mio_core::batch::{BatchFile, Wanted};
-use mio_core::media::MediaKey;
-use mio_core::subs::SubMatch;
-use mio_store::torrent_history::Entry as HistoryEntry;
-use mio_torrent::{Budget, Engine, FileMeta, Link, Meta, OpenHandle, Stats};
+use miop_core::batch::{BatchFile, Wanted};
+use miop_core::media::MediaKey;
+use miop_core::subs::SubMatch;
+use miop_store::torrent_history::Entry as HistoryEntry;
+use miop_torrent::{Budget, Engine, FileMeta, Link, Meta, OpenHandle, Stats};
 
 use slint::VecModel;
 
@@ -104,7 +104,7 @@ struct SubsDue {
 impl Torrents {
     pub(super) fn new(prefs: crate::torrent_prefs::TorrentPrefs) -> Self {
         let mut automatic = Budget::detect();
-        if let Some(mb) = std::env::var("MIO_TORRENT_BUDGET_MB")
+        if let Some(mb) = std::env::var("MIOP_TORRENT_BUDGET_MB")
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
         {
@@ -257,8 +257,8 @@ mod tests {
         );
     }
 
-    use mio_core::library::build_library;
-    use mio_store::MemoryStore;
+    use miop_core::library::build_library;
+    use miop_store::MemoryStore;
 
     use super::add::{CANCEL, FILE, PLAY, file_key, key_moves, move_focus, next_target};
     use super::screen::{ago, chart_paths, ram_text};
@@ -266,8 +266,8 @@ mod tests {
     use super::*;
     use crate::app::App;
     use crate::input::Key;
-    use mio_core::media::FileEntry;
-    use mio_store::Store;
+    use miop_core::media::FileEntry;
+    use miop_store::Store;
     use std::path::PathBuf;
 
     #[test]
@@ -324,8 +324,8 @@ mod tests {
         assert!(!toast && wanted.is_none());
     }
 
-    fn shown(id: i64, title: &str) -> std::sync::Arc<mio_anilist::Show> {
-        std::sync::Arc::new(mio_anilist::Show {
+    fn shown(id: i64, title: &str) -> std::sync::Arc<miop_anilist::Show> {
+        std::sync::Arc::new(miop_anilist::Show {
             id,
             romaji: title.into(),
             ..Default::default()
@@ -345,7 +345,7 @@ mod tests {
 
     #[test]
     fn a_torrent_waits_for_its_show_until_every_season_is_answered() {
-        use mio_anilist::Event;
+        use miop_anilist::Event;
         let mut meta = hand_added(&["[G] Show S01E03.mkv", "[G] Show S02E03.mkv"]);
         assert!(meta.waiting_for("show"));
         meta.apply(Event::Matched(vec![(
@@ -360,7 +360,7 @@ mod tests {
 
     #[test]
     fn a_hand_added_season_two_file_is_never_keyed_as_season_one() {
-        use mio_anilist::Event;
+        use miop_anilist::Event;
         let mut meta = hand_added(&["[G] Show S01E03.mkv", "[G] Show S02E03.mkv"]);
         meta.apply(Event::Matched(vec![(
             "show#1".into(),

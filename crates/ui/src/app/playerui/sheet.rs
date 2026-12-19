@@ -11,9 +11,9 @@ use crate::series::SeriesState;
 use crate::tracks::Menu;
 use crate::tune::{ASPECTS, SUB_POSITIONS, delay_text};
 use crate::{OptionData, Player, StepData, SwitchData};
-use mio_core::media::MediaKey;
-use mio_core::resume::{Progress, ResumeState, classify};
-use mio_sources::local::EntryKind;
+use miop_core::media::MediaKey;
+use miop_core::resume::{Progress, ResumeState, classify};
+use miop_sources::local::EntryKind;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 impl App {
@@ -46,7 +46,7 @@ impl App {
             data.thumb = self
                 .meta
                 .data
-                .image(&row.still, mio_anilist::ArtKind::Still);
+                .image(&row.still, miop_anilist::ArtKind::Still);
             if row.marker != Marker::None {
                 data.badge = data.icon.clone();
             }
@@ -55,7 +55,7 @@ impl App {
         model
     }
 
-    pub(crate) fn stream_show(&self) -> Option<(i64, u32, &mio_anilist::Show)> {
+    pub(crate) fn stream_show(&self) -> Option<(i64, u32, &miop_anilist::Show)> {
         let playing = self.live.playing.as_ref().filter(|p| p.stream)?;
         let (id, episode) = playing.key.parse_al()?;
         let show = self.meta.data.by_id(id)?;
@@ -208,7 +208,7 @@ impl App {
         self.subtitle_files_moved();
     }
 
-    pub(in crate::app) fn subtitle_places(&mut self, places: Vec<mio_sources::drives::Place>) {
+    pub(in crate::app) fn subtitle_places(&mut self, places: Vec<miop_sources::drives::Place>) {
         let Some(browser) = &mut self.view.sub_files else {
             return;
         };
@@ -308,8 +308,8 @@ impl App {
                         self.list_entry(show).is_some_and(|e| {
                             matches!(
                                 e.status,
-                                mio_accounts::ListStatus::Watching
-                                    | mio_accounts::ListStatus::Rewatching
+                                miop_accounts::ListStatus::Watching
+                                    | miop_accounts::ListStatus::Rewatching
                             )
                         })
                     },

@@ -60,7 +60,7 @@ pub fn check(sums: Option<&[u8]>, sig: Option<&[u8]>, name: &str) -> Trust {
 
 fn keys() -> Vec<Vec<u8>> {
     KEYS.iter()
-        .filter_map(|hex| mio_util::hex::from_hex(hex.trim()))
+        .filter_map(|hex| miop_util::hex::from_hex(hex.trim()))
         .filter(|key| key.len() == 32)
         .collect()
 }
@@ -81,7 +81,7 @@ fn listed(sums: &[u8], name: &str) -> Option<[u8; 32]> {
         if file != name {
             return None;
         }
-        mio_util::hex::from_hex(hash)?.try_into().ok()
+        miop_util::hex::from_hex(hash)?.try_into().ok()
     })
 }
 
@@ -95,16 +95,16 @@ mod tests {
     const HASH: &str = "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4";
 
     fn sums() -> Vec<u8> {
-        format!("{HASH}  mio-0.4.0.img.xz\n0000000000000000000000000000000000000000000000000000000000000000  manifest.json\n").into_bytes()
+        format!("{HASH}  miop-0.4.0.img.xz\n0000000000000000000000000000000000000000000000000000000000000000  manifest.json\n").into_bytes()
     }
 
     #[test]
     fn listed_finds_the_file() {
-        let want: [u8; 32] = mio_util::hex::from_hex(HASH).unwrap().try_into().unwrap();
-        assert_eq!(listed(&sums(), "mio-0.4.0.img.xz"), Some(want));
-        assert_eq!(listed(&sums(), "mio-0.4.0.img"), None);
+        let want: [u8; 32] = miop_util::hex::from_hex(HASH).unwrap().try_into().unwrap();
+        assert_eq!(listed(&sums(), "miop-0.4.0.img.xz"), Some(want));
+        assert_eq!(listed(&sums(), "miop-0.4.0.img"), None);
         assert_eq!(
-            check(Some(&sums()), None, "mio-0.4.0.img.xz"),
+            check(Some(&sums()), None, "miop-0.4.0.img.xz"),
             Trust::Listed(want)
         );
         assert_eq!(check(None, None, "x"), Trust::Unknown);
@@ -117,7 +117,7 @@ mod tests {
         let pair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
         let sig = pair.sign(&sums());
         assert_eq!(
-            check(Some(&sums()), Some(sig.as_ref()), "mio-0.4.0.img.xz"),
+            check(Some(&sums()), Some(sig.as_ref()), "miop-0.4.0.img.xz"),
             Trust::Bad
         );
         let key = pair.public_key().as_ref().to_vec();

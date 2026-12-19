@@ -1,11 +1,11 @@
 use std::time::Duration;
 
-use mio_accounts::{
+use miop_accounts::{
     Change, Decision, Entry, Job, Kind, ListStatus, Outcome, Provider, Queue, Writer, decide, now,
     run, step_back,
 };
-use mio_anilist::Show;
-use mio_anilist::pace::Priority;
+use miop_anilist::Show;
+use miop_anilist::pace::Priority;
 
 use super::accountsui::Paced;
 use super::{App, with_app};
@@ -35,7 +35,7 @@ pub(super) struct Undo {
     episode: u32,
     title: String,
     before: Vec<UndoEntry>,
-    played: Vec<mio_core::media::MediaKey>,
+    played: Vec<miop_core::media::MediaKey>,
     shown: bool,
 }
 
@@ -57,7 +57,7 @@ pub(super) struct Played {
 }
 
 pub(super) fn today() -> String {
-    let day = crate::calendar::day_of(mio_util::time::unix_now(), crate::calendar::local_offset());
+    let day = crate::calendar::day_of(miop_util::time::unix_now(), crate::calendar::local_offset());
     let (y, m, d) = crate::calendar::civil(day);
     format!("{y:04}-{m:02}-{d:02}")
 }
@@ -152,8 +152,8 @@ pub(super) fn map_episode<'a>(
 
 pub(super) fn list_key(
     meta: &crate::meta::Meta,
-    series: &mio_core::library::Series,
-    episode: &mio_core::library::Episode,
+    series: &miop_core::library::Series,
+    episode: &miop_core::library::Episode,
 ) -> Option<(i64, u32)> {
     let (show, number) = meta.episode_key(series, episode)?.parse_al()?;
     map_episode(|id| meta.full(id), show, number, episode.parsed.season)
@@ -162,7 +162,7 @@ pub(super) fn list_key(
 impl App {
     pub(super) fn key_on_list(
         &self,
-        key: &mio_core::media::MediaKey,
+        key: &miop_core::media::MediaKey,
         series: Option<usize>,
     ) -> Option<(i64, u32)> {
         if let Some(found) = key.parse_al() {
@@ -175,7 +175,7 @@ impl App {
 
     pub(super) fn key_for_write(
         &self,
-        key: &mio_core::media::MediaKey,
+        key: &miop_core::media::MediaKey,
         series: Option<usize>,
     ) -> Option<(i64, u32)> {
         let found = self.key_on_list(key, series);
@@ -431,19 +431,19 @@ impl App {
         self.lists_touched();
     }
 
-    fn unmark_played(&mut self, keys: &[mio_core::media::MediaKey]) {
+    fn unmark_played(&mut self, keys: &[miop_core::media::MediaKey]) {
         for key in keys {
             let Ok(Some(mut record)) = self.store.watch(key) else {
                 continue;
             };
             if record.duration <= 0.0
-                || record.position < mio_core::resume::watched_from(record.duration)
+                || record.position < miop_core::resume::watched_from(record.duration)
             {
                 continue;
             }
             record.position =
-                mio_core::resume::saved_position(record.duration, record.duration, false);
-            record.updated_at = mio_util::time::unix_now();
+                miop_core::resume::saved_position(record.duration, record.duration, false);
+            record.updated_at = miop_util::time::unix_now();
             self.persisted("progress", self.store.save_watch(&record));
         }
         if !keys.is_empty() {
@@ -659,7 +659,7 @@ impl App {
             .has_toast("list-undo")
             .then(|| self.accounts.undo.as_ref().map(|u| u.show))
             .flatten();
-        let due: Vec<(Job, mio_accounts::Account)> = self
+        let due: Vec<(Job, miop_accounts::Account)> = self
             .accounts
             .queue
             .due(at)
@@ -678,10 +678,10 @@ impl App {
             .name("account-writes".into())
             .spawn(move || {
                 let gate = Paced(Priority::Account);
-                let client = mio_accounts::SignIn::new();
-                let mut fresh: std::collections::HashMap<Provider, mio_accounts::Account> =
+                let client = miop_accounts::SignIn::new();
+                let mut fresh: std::collections::HashMap<Provider, miop_accounts::Account> =
                     std::collections::HashMap::new();
-                let refresh = |account: &mio_accounts::Account| {
+                let refresh = |account: &miop_accounts::Account| {
                     let renewed = client.refresh(account).ok()?;
                     let saved = renewed.clone();
                     let original = account.clone();
@@ -829,7 +829,7 @@ impl App {
             .unwrap_or_default()
     }
 
-    fn list_entry_landed(&mut self, provider: Provider, mut entry: mio_accounts::Entry) {
+    fn list_entry_landed(&mut self, provider: Provider, mut entry: miop_accounts::Entry) {
         if let Some(list) = self.accounts.lists.get_mut(&provider) {
             match list.entries.iter_mut().find(|e| e.media == entry.media) {
                 Some(slot) => {
@@ -912,7 +912,7 @@ fn outcome_name(outcome: &Outcome) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use mio_anilist::{EpisodeInfo, Related};
+    use miop_anilist::{EpisodeInfo, Related};
 
     use super::*;
 

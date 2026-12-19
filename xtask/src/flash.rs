@@ -4,19 +4,19 @@ use std::io::{self, BufRead, IsTerminal, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
-use mio_flash::gpt::{self, Plan, Table};
-use mio_flash::usb::{self, Stick};
-use mio_flash::{
+use miop_flash::gpt::{self, Plan, Table};
+use miop_flash::usb::{self, Stick};
+use miop_flash::{
     TrackedWrite, disarm, elevate, random_guid, shrink, verify, write_partitions, write_table,
 };
 
 use crate::{VERSION, root};
 
-type Image = mio_flash::Image<File>;
+type Image = miop_flash::Image<File>;
 
 const USAGE: &str = "usage: cargo x flash [--disk ID] [--image FILE] [--yes]\n  \
     --disk ID       the USB stick, as listed (a number on Windows, sdb on Linux, disk4 on macOS) (default: pick from the list)\n  \
-    --image FILE    the image (default: dist/mio-<version>.img)\n  \
+    --image FILE    the image (default: dist/miop-<version>.img)\n  \
     --yes           write without asking\n  \
     --wipe          erase every partition on the stick instead of keeping them
   \n    --shrink        when the stick is full, shrink its last NTFS/ext4 partition to make room, without asking\n  \
@@ -37,7 +37,7 @@ struct Options {
 impl Options {
     fn parse(args: &[String]) -> Result<Self, String> {
         let mut opts = Self {
-            image: root().join("dist").join(format!("mio-{VERSION}.img")),
+            image: root().join("dist").join(format!("miop-{VERSION}.img")),
             disk: None,
             file: None,
             yes: false,
@@ -400,7 +400,7 @@ fn confirm(stick: &Stick, yes: bool) -> Result<(), String> {
     }
 }
 
-fn announce(progress: mio_flash::Progress) {
+fn announce(progress: miop_flash::Progress) {
     if progress.sectors_done != 0 {
         return;
     }

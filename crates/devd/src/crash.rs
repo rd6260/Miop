@@ -3,7 +3,7 @@ use std::io;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use mio_dev::http::{respond_error, respond_json};
+use miop_dev::http::{respond_error, respond_json};
 use serde_json::{Value, json};
 
 use crate::logindex::monotonic;
@@ -48,7 +48,7 @@ pub fn reason(log: &[String], rc: Option<i64>) -> (String, String) {
             let why = log
                 .iter()
                 .rev()
-                .find_map(|l| l.split("mio: exiting: ").nth(1));
+                .find_map(|l| l.split("miop: exiting: ").nth(1));
             let summary = match why {
                 Some(why) => format!("exited with rc={rc}: {}", why.trim()),
                 None => format!("exited with rc={rc}"),
@@ -92,7 +92,7 @@ impl Daemon {
             .map(|(_, l)| l)
             .collect();
         let journal = self.journal_since(now - WINDOW);
-        let wanted = ["mio", "cage", "oom", "segfault", "killed", "player_exit"];
+        let wanted = ["miop", "cage", "oom", "segfault", "killed", "player_exit"];
         let journal: Vec<&str> = journal
             .lines()
             .filter(|l| {
@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn reads_the_exit_code() {
-        assert_eq!(exit_code("x\nMIO: PLAYER_EXIT rc=139\n"), Some(139));
+        assert_eq!(exit_code("x\nMIOP: PLAYER_EXIT rc=139\n"), Some(139));
         assert_eq!(exit_code("nothing"), None);
     }
 
@@ -227,8 +227,8 @@ mod tests {
         assert_eq!(reason(&[], Some(139)).1, "killed by SIGSEGV (rc=139)");
         assert_eq!(reason(&[], None).0, "unknown");
         let log = vec![
-            "[  40.1] app: mio: press at 10,10 on Home".to_owned(),
-            "[  45.9] app: mio: exiting: the window event loop failed: Error running winit event loop: Exit Failure: 1".to_owned(),
+            "[  40.1] app: miop: press at 10,10 on Home".to_owned(),
+            "[  45.9] app: miop: exiting: the window event loop failed: Error running winit event loop: Exit Failure: 1".to_owned(),
         ];
         assert_eq!(
             reason(&log, Some(1)).1,

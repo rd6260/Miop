@@ -1,5 +1,5 @@
 use super::github;
-use mio_update::{Manifest, chunks, trusted_keys, verify_by_any};
+use miop_update::{Manifest, chunks, trusted_keys, verify_by_any};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{collections::HashSet, fs, io, path::Path, process::Command};
@@ -32,7 +32,7 @@ fn signed(dir: &Path, file: &str, signature: &str, dev: bool) -> Result<Vec<u8>,
 
 pub(super) fn bundle(dir: &Path, version: &str, dev: bool) -> Result<Manifest, String> {
     let bytes = signed(dir, "manifest.json", "manifest.sig", dev)?;
-    let m = mio_update::parse_manifest(&bytes).map_err(|e| e.to_string())?;
+    let m = miop_update::parse_manifest(&bytes).map_err(|e| e.to_string())?;
     if m.version != version {
         return Err(format!(
             "expected {version}, signed manifest is for {}",
@@ -53,7 +53,7 @@ pub(super) fn bundle(dir: &Path, version: &str, dev: bool) -> Result<Manifest, S
             return Err(format!("{name} does not match signed manifest"));
         }
     }
-    println!("Verified Mio {version} manifest signature, sizes and bundle hashes");
+    println!("Verified Miop {version} manifest signature, sizes and bundle hashes");
     Ok(m)
 }
 
@@ -88,7 +88,7 @@ pub(super) fn verify(repo: &str, tag: &str) -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let dir = dir.path();
     let version = &tag[1..];
-    let image = format!("mio-{version}.img.xz");
+    let image = format!("miop-{version}.img.xz");
     let signed_files = [
         "manifest.json",
         "root.img",
@@ -102,9 +102,9 @@ pub(super) fn verify(repo: &str, tag: &str) -> Result<(), String> {
         "manifest.sig",
         "SHA256SUMS",
         "SHA256SUMS.sig",
-        "mio-flasher-windows-x86_64.exe",
-        "mio-flasher-macos-universal.zip",
-        "mio-flasher-linux-x86_64",
+        "miop-flasher-windows-x86_64.exe",
+        "miop-flasher-macos-universal.zip",
+        "miop-flasher-linux-x86_64",
     ]);
     for name in &files {
         asset(&release, name)?;
@@ -168,7 +168,7 @@ pub(super) fn report(repo: &str, dir: &Path, m: &Manifest, compressed: u64) -> R
     difference("System image", old("root.img")?, m.root.size);
     difference(
         "Compressed USB image",
-        old(&format!("mio-{version}.img.xz"))?,
+        old(&format!("miop-{version}.img.xz"))?,
         compressed,
     );
     let temp = tempfile::tempdir().map_err(|e| e.to_string())?;

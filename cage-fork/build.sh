@@ -5,7 +5,7 @@ CAGE_TAG="${CAGE_TAG:-v0.2.0}"
 CAGE_COMMIT="e128a9f2511644529fa47701a7147d65d9920488"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DESTDIR="${1:-$HERE/out}"
-WORK="${WORK:-${TMPDIR:-/tmp}/mio-cage-build}"
+WORK="${WORK:-${TMPDIR:-/tmp}/miop-cage-build}"
 
 rm -rf "$WORK"
 mkdir -p "$WORK"

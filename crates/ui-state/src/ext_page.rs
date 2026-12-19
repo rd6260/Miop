@@ -1,4 +1,4 @@
-use mio_extensions::{
+use miop_extensions::{
     HostInfo, HostState, RepositoryInfo, Setting, SettingKind, SourceInfo, Status, repository,
 };
 use serde_json::Value;
@@ -314,7 +314,7 @@ pub fn short_address(link: &str) -> String {
     }
 }
 
-fn label_of(options: &[mio_extensions::SettingOption], value: &str) -> String {
+fn label_of(options: &[miop_extensions::SettingOption], value: &str) -> String {
     options
         .iter()
         .find(|o| o.value == value)
@@ -341,7 +341,7 @@ fn capitalise(text: &str) -> String {
 pub mod tests {
     use std::collections::BTreeMap;
 
-    use mio_extensions::SettingOption;
+    use miop_extensions::SettingOption;
     use serde_json::json;
 
     use super::*;

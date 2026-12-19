@@ -1,6 +1,6 @@
 use anyhow::Result;
-use mio_core::batch::Wanted;
-use mio_core::media::MediaKey;
+use miop_core::batch::Wanted;
+use miop_core::media::MediaKey;
 use serde::{Deserialize, Serialize};
 
 use crate::Store;

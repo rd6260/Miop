@@ -6,7 +6,7 @@ use crate::icons::icon;
 use crate::input::{Input, Key};
 use crate::screen::{Action, Screen};
 use crate::{Browse, HeroData, ShelfData};
-use mio_anilist::{ArtKind, Show};
+use miop_anilist::{ArtKind, Show};
 use slint::{ComponentHandle, Image};
 
 pub(super) const HERO_TURN: std::time::Duration = std::time::Duration::from_secs(8);

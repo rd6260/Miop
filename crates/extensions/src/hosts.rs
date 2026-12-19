@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::net::IpAddr;
 use std::sync::{LazyLock, Mutex, PoisonError, RwLock};
 
-use mio_http::guard::{self, Gate};
+use miop_http::guard::{self, Gate};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

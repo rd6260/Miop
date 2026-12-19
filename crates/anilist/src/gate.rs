@@ -1,5 +1,5 @@
 use super::*;
-use mio_util::backoff::Backoff;
+use miop_util::backoff::Backoff;
 use std::sync::LazyLock;
 
 const FIRST_REST: Duration = Duration::from_secs(30);
@@ -7,7 +7,7 @@ const LONGEST_REST: Duration = Duration::from_secs(10 * 60);
 const JIKAN_REST: Duration = Duration::from_secs(5 * 60);
 
 static JIKAN_ONLY: LazyLock<bool> =
-    LazyLock::new(|| std::env::var("MIO_METADATA").is_ok_and(|v| v == "jikan"));
+    LazyLock::new(|| std::env::var("MIOP_METADATA").is_ok_and(|v| v == "jikan"));
 
 #[derive(Default)]
 pub(crate) struct Gate(pub(crate) Mutex<GateState>);

@@ -4,10 +4,10 @@ use std::net::{IpAddr, SocketAddr};
 use crate::conf::{Conf, Net};
 use crate::profiles::Scope;
 
-pub const IFACE: &str = "mio-wg";
+pub const IFACE: &str = "miop-wg";
 pub const TABLE: u32 = 51820;
 pub const FWMARK: u32 = 51820;
-pub const NFT_TABLE: &str = "mio_vpn";
+pub const NFT_TABLE: &str = "miop_vpn";
 pub const PRIO_SUPPRESS: u32 = 5180;
 pub const PRIO_MARK: u32 = 5181;
 pub const PRIO_OIF: u32 = 5182;
@@ -291,16 +291,16 @@ mod tests {
             Scope::Torrents,
             true,
         ));
-        assert!(lines[1].starts_with("wg setconf mio-wg /dev/stdin <"));
+        assert!(lines[1].starts_with("wg setconf miop-wg /dev/stdin <"));
         lines.remove(1);
         assert_eq!(
             lines,
             [
-                "ip link add mio-wg type wireguard",
-                "ip address add 10.64.0.2/32 dev mio-wg",
-                "ip link set dev mio-wg mtu 1420 up",
-                "ip -4 route replace 0.0.0.0/0 dev mio-wg table 51820",
-                "ip -4 rule add oif mio-wg lookup 51820 priority 5182",
+                "ip link add miop-wg type wireguard",
+                "ip address add 10.64.0.2/32 dev miop-wg",
+                "ip link set dev miop-wg mtu 1420 up",
+                "ip -4 route replace 0.0.0.0/0 dev miop-wg table 51820",
+                "ip -4 rule add oif miop-wg lookup 51820 priority 5182",
                 "ip -4 rule add from 10.64.0.2 lookup 51820 priority 5183",
             ]
         );
@@ -318,13 +318,13 @@ mod tests {
         assert!(lines[0].starts_with("nft -f -"));
         assert!(cmds[2].stdin.as_ref().unwrap().contains("FwMark = 51820"));
         for line in [
-            "ip -6 route replace ::/0 dev mio-wg table 51820",
+            "ip -6 route replace ::/0 dev miop-wg table 51820",
             "ip -4 rule add lookup main suppress_prefixlength 0 priority 5180",
             "ip -4 rule add not fwmark 51820 lookup 51820 priority 5181",
             "ip -6 rule add not fwmark 51820 lookup 51820 priority 5181",
-            "resolvectl dns mio-wg 10.64.0.1",
-            "resolvectl domain mio-wg ~.",
-            "resolvectl default-route mio-wg yes",
+            "resolvectl dns miop-wg 10.64.0.1",
+            "resolvectl domain miop-wg ~.",
+            "resolvectl default-route miop-wg yes",
         ] {
             assert!(lines.iter().any(|l| l == line), "{line}");
         }
@@ -353,10 +353,10 @@ mod tests {
             "203.0.113.7:51820".parse().unwrap(),
             "[2001:db8::1]:443".parse().unwrap(),
         ]);
-        assert!(rules.starts_with("table inet mio_vpn\ndelete table inet mio_vpn\n"));
+        assert!(rules.starts_with("table inet miop_vpn\ndelete table inet miop_vpn\n"));
         for part in [
             "policy drop;",
-            "oifname \"mio-wg\" accept",
+            "oifname \"miop-wg\" accept",
             "meta mark 51820 accept",
             "ip daddr 203.0.113.7 udp dport 51820 accept",
             "ip6 daddr 2001:db8::1 udp dport 443 accept",

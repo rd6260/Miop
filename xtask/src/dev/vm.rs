@@ -25,13 +25,13 @@ fn keys() -> Result<VmKeys, String> {
     {
         return Ok(k);
     }
-    let c = rcgen::generate_simple_self_signed(vec!["mio.local".into()])
+    let c = rcgen::generate_simple_self_signed(vec!["miop.local".into()])
         .map_err(|e| format!("cannot make the VM certificate: {e}"))?;
     let k = VmKeys {
-        cert: mio_dev::to_hex(c.cert.der()),
-        key: mio_dev::to_hex(&c.signing_key.serialize_der()),
-        fingerprint: mio_dev::pin::fingerprint(c.cert.der()),
-        token: mio_util::random::random_hex(32)?,
+        cert: miop_dev::to_hex(c.cert.der()),
+        key: miop_dev::to_hex(&c.signing_key.serialize_der()),
+        fingerprint: miop_dev::pin::fingerprint(c.cert.der()),
+        token: miop_util::random::random_hex(32)?,
     };
     fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
     super::write_private(
@@ -43,10 +43,10 @@ fn keys() -> Result<VmKeys, String> {
 
 pub fn seed() -> Result<&'static str, String> {
     let k = keys()?;
-    let paired = serde_json::to_string(&[mio_dev::wire::Pairing {
+    let paired = serde_json::to_string(&[miop_dev::wire::Pairing {
         id: "vm".into(),
         name: "this PC".into(),
-        hash: mio_dev::token_hash(&k.token),
+        hash: miop_dev::token_hash(&k.token),
         added: 0,
     }])
     .map_err(|e| e.to_string())?;

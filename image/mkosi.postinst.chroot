@@ -2,27 +2,27 @@
 set -eu
 
 getent group netdev >/dev/null || groupadd --system netdev
-if ! getent passwd mio >/dev/null; then
+if ! getent passwd miop >/dev/null; then
 	fixed=
 	getent passwd 900 >/dev/null || getent group 900 >/dev/null || fixed="--uid 900 --gid 900"
-	[ -n "$fixed" ] && groupadd --system --gid 900 mio
-	useradd --system $fixed --home-dir /var/lib/mio --create-home --shell /usr/sbin/nologin mio
+	[ -n "$fixed" ] && groupadd --system --gid 900 miop
+	useradd --system $fixed --home-dir /var/lib/miop --create-home --shell /usr/sbin/nologin miop
 fi
 for g in video render input audio netdev bluetooth; do
-	getent group "$g" >/dev/null && usermod -aG "$g" mio
+	getent group "$g" >/dev/null && usermod -aG "$g" miop
 done
 passwd -l root
 
-chmod 755 /usr/local/bin/mio-boot-check /usr/local/bin/mio-player /usr/local/bin/mio-report /usr/local/bin/mio-crashed /usr/local/bin/mio-data /usr/local/bin/mio-logs
-chmod 755 /etc/ppp/ip-up.d/90-mio-resolved /etc/ppp/ip-down.d/90-mio-resolved
+chmod 755 /usr/local/bin/miop-boot-check /usr/local/bin/miop-player /usr/local/bin/miop-report /usr/local/bin/miop-crashed /usr/local/bin/miop-data /usr/local/bin/miop-logs
+chmod 755 /etc/ppp/ip-up.d/90-miop-resolved /etc/ppp/ip-down.d/90-miop-resolved
 
 update-initramfs -c -k all
 
-rm -f /etc/systemd/system/*.wants/mio-logs.service /etc/systemd/system/*.wants/mio-devd.service
-systemctl enable mio-boot-check.service
-systemctl enable mio-player.service
-systemctl enable mio-helper.service
-systemctl enable mio-trial-watchdog.service
+rm -f /etc/systemd/system/*.wants/miop-logs.service /etc/systemd/system/*.wants/miop-devd.service
+systemctl enable miop-boot-check.service
+systemctl enable miop-player.service
+systemctl enable miop-helper.service
+systemctl enable miop-trial-watchdog.service
 systemctl enable seatd.service 2>/dev/null || true
 systemctl enable bluetooth.service 2>/dev/null || true
 systemctl enable iwd.service systemd-networkd.service systemd-resolved.service systemd-timesyncd.service 2>/dev/null || true

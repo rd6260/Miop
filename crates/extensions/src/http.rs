@@ -3,9 +3,9 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
-use mio_http::guard;
-use mio_http::tunnel::{self, Via};
-use mio_http::{Timeouts, read_body, ureq};
+use miop_http::guard;
+use miop_http::tunnel::{self, Via};
+use miop_http::{Timeouts, read_body, ureq};
 
 use crate::hosts::{ExtensionGate, Policies};
 
@@ -135,7 +135,7 @@ impl Default for Http {
 
 impl Http {
     pub fn new(timeout: Duration) -> Self {
-        let agent = AGENT.get_or_init(|| mio_http::agent(TIMEOUTS)).clone();
+        let agent = AGENT.get_or_init(|| miop_http::agent(TIMEOUTS)).clone();
         Self { agent, timeout }
     }
 

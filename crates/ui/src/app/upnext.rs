@@ -1,14 +1,14 @@
 use std::time::Duration;
 
-use mio_core::batch::{Wanted, pick_episode};
-use mio_extensions::{Release, SearchOutcome};
-use mio_torrent::Link;
+use miop_core::batch::{Wanted, pick_episode};
+use miop_extensions::{Release, SearchOutcome};
+use miop_torrent::Link;
 
 use super::torrents::{Target, batch_files};
 use super::{App, Next, post};
 use crate::screen::Screen;
 use crate::stream::{Step, has_next_episode, next_step, prebuffer_status, release_label};
-use mio_util::fmt::human_size;
+use miop_util::fmt::human_size;
 
 const HELD_RECHECK: f64 = 2.0;
 const LOOK_AGAIN: Duration = Duration::from_secs(20);
@@ -129,7 +129,7 @@ impl App {
         }
     }
 
-    pub(super) fn stream_next_find(&self, key: &mio_core::media::MediaKey) -> Option<Next> {
+    pub(super) fn stream_next_find(&self, key: &miop_core::media::MediaKey) -> Option<Next> {
         let (show, episode) = key.parse_al()?;
         if !self.has_sources() {
             return None;
@@ -258,7 +258,7 @@ impl App {
 
     pub(super) fn sequel_next(
         &self,
-        key: &mio_core::media::MediaKey,
+        key: &miop_core::media::MediaKey,
         series: Option<usize>,
     ) -> Option<Next> {
         let (show, episode) = self.key_on_list(key, series)?;
@@ -411,7 +411,7 @@ impl App {
 
     fn upnext_prebuffer(&mut self, next: Option<Next>) {
         let token = self.upnext.token.current();
-        let done = move |result: Result<mio_torrent::Prebuffered, String>| {
+        let done = move |result: Result<miop_torrent::Prebuffered, String>| {
             post(move |app| app.upnext_prebuffered(token, result.map(|_| ())));
         };
         match next {
@@ -447,7 +447,7 @@ impl App {
         match result {
             Ok(()) => self.upnext.pre = Pre::Held,
             Err(e) => {
-                eprintln!("mio: cannot pre-buffer the next episode: {e}");
+                eprintln!("miop: cannot pre-buffer the next episode: {e}");
                 self.upnext.pre = Pre::Failed;
             }
         }
@@ -568,7 +568,7 @@ mod tests {
                 downloads: 0,
                 size: 1 << 30,
                 date: String::new(),
-                accuracy: mio_extensions::Accuracy::High,
+                accuracy: miop_extensions::Accuracy::High,
                 kind: None,
                 sources: Vec::new(),
                 group: Some("SubsPlease".into()),

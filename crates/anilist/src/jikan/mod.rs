@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Result, anyhow};
-use mio_http::{Reach, reach, read_body};
+use miop_http::{Reach, reach, read_body};
 use serde::de::DeserializeOwned;
 
 use crate::api::{Airing, Filter};
@@ -66,18 +66,18 @@ const JIKAN_RETRY: Duration = Duration::from_secs(2);
 const JIKAN_RETRY_LONGEST: Duration = Duration::from_secs(10);
 
 pub struct Jikan {
-    agent: mio_http::ureq::Agent,
+    agent: miop_http::ureq::Agent,
     gate: Arc<Gate>,
     base: String,
     pub priority: Priority,
 }
 
 impl Jikan {
-    pub(crate) fn new(agent: mio_http::ureq::Agent, gate: Arc<Gate>) -> Self {
+    pub(crate) fn new(agent: miop_http::ureq::Agent, gate: Arc<Gate>) -> Self {
         Self {
             agent,
             gate,
-            base: std::env::var("MIO_JIKAN_URL").unwrap_or_else(|_| JIKAN.into()),
+            base: std::env::var("MIOP_JIKAN_URL").unwrap_or_else(|_| JIKAN.into()),
             priority: Priority::default(),
         }
     }
@@ -105,7 +105,7 @@ impl Jikan {
                 .build();
             let mut response = match request.call() {
                 Ok(response) => response,
-                Err(mio_http::ureq::Error::Timeout(_)) => return Err(self.silent()),
+                Err(miop_http::ureq::Error::Timeout(_)) => return Err(self.silent()),
                 Err(e) if reach(&e) == Reach::Offline => {
                     return Err(anyhow!(e).context(Offline));
                 }
@@ -115,7 +115,7 @@ impl Jikan {
                 200 => {
                     let bytes = match read_body(&mut response, MAX_JSON) {
                         Ok(bytes) => bytes,
-                        Err(mio_http::ureq::Error::Timeout(_)) => return Err(self.silent()),
+                        Err(miop_http::ureq::Error::Timeout(_)) => return Err(self.silent()),
                         Err(e) => return Err(anyhow!("Jikan: {e}")),
                     };
                     return serde_json::from_slice(&bytes)
@@ -124,7 +124,7 @@ impl Jikan {
                 }
                 404 => return Ok(None),
                 429 => std::thread::sleep(
-                    mio_http::retry_after(&response)
+                    miop_http::retry_after(&response)
                         .unwrap_or(JIKAN_RETRY)
                         .clamp(JIKAN_RETRY, JIKAN_RETRY_LONGEST),
                 ),
@@ -146,7 +146,7 @@ impl Jikan {
         for title in titles {
             let (list, _) = self.list(&format!(
                 "/anime?q={}&limit=8&sfw=true",
-                mio_util::percent::encode(title.trim())
+                miop_util::percent::encode(title.trim())
             ))?;
             out.push(list.iter().map(candidate).collect());
         }
@@ -220,7 +220,7 @@ impl Jikan {
             {
                 Ok(tail) => aired.extend(tail.iter().flat_map(|t| aired_days(&t.data))),
                 Err(e) if gives_up(&e) => return Err(e),
-                Err(e) => eprintln!("mio: Jikan air dates for {mal_id}, last page: {e:#}"),
+                Err(e) => eprintln!("miop: Jikan air dates for {mal_id}, last page: {e:#}"),
             }
         }
         Ok(aired)
@@ -354,7 +354,7 @@ mod tests {
 
     fn client(url: String) -> Jikan {
         Jikan {
-            agent: mio_http::agent(mio_http::Timeouts::new(2, 2, 10)),
+            agent: miop_http::agent(miop_http::Timeouts::new(2, 2, 10)),
             gate: Arc::default(),
             base: url,
             priority: Priority::Page,

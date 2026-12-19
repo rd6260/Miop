@@ -1,0 +1,14 @@
+[Unit]
+Description=Miop: restart a trial boot of an update that was not kept
+ConditionKernelCommandLine=miop.slot=b
+ConditionKernelCommandLine=miop.mode=player
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/miop update --watchdog
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

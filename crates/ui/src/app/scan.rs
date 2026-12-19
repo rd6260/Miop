@@ -2,9 +2,9 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 
-use mio_core::library::{is_torrent_source, is_video_file};
-use mio_core::media::FileEntry;
-use mio_sources::{local, net::NET_ROOT};
+use miop_core::library::{is_torrent_source, is_video_file};
+use miop_core::media::FileEntry;
+use miop_sources::{local, net::NET_ROOT};
 
 use super::{App, SCAN_DEPTH, post};
 
@@ -41,7 +41,7 @@ pub(super) struct Pool {
 impl Pool {
     pub(super) fn new() -> Self {
         let shared = Arc::new(Shared::default());
-        for (name, remote) in [("mio-scan-local", false), ("mio-scan-remote", true)] {
+        for (name, remote) in [("miop-scan-local", false), ("miop-scan-remote", true)] {
             for _ in 0..2 {
                 let shared = shared.clone();
                 let spawned = std::thread::Builder::new()
@@ -53,7 +53,7 @@ impl Pool {
                         }
                     });
                 if let Err(error) = spawned {
-                    eprintln!("mio: cannot start {name}: {error}");
+                    eprintln!("miop: cannot start {name}: {error}");
                 }
             }
         }
@@ -116,7 +116,7 @@ fn scan(root: &Path) -> std::io::Result<Vec<FileEntry>> {
         .into_iter()
         .flat_map(|file| {
             if is_torrent_source(&file.path) {
-                mio_torrent::library::scan_entries(&file)
+                miop_torrent::library::scan_entries(&file)
             } else {
                 vec![file]
             }

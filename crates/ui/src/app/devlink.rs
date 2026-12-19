@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use mio_dev::wire::{Pairing, ToApp, ToDevd};
-use mio_system::Cancel;
+use miop_dev::wire::{Pairing, ToApp, ToDevd};
+use miop_system::Cancel;
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use super::{App, post, with_app};
@@ -87,7 +87,7 @@ impl App {
             return;
         }
         let setting = |name| self.store.setting(name).ok().flatten();
-        let hello = mio_dev::wire::line(&ToDevd::Hello {
+        let hello = miop_dev::wire::line(&ToDevd::Hello {
             cert: setting(CERT),
             key: setting(KEY),
             paired: self.devlink.paired.clone(),
@@ -99,7 +99,7 @@ impl App {
         std::thread::spawn(move || {
             let mut stream = None;
             for _ in 0..40 {
-                if let Ok(s) = UnixStream::connect(mio_dev::SOCKET) {
+                if let Ok(s) = UnixStream::connect(miop_dev::SOCKET) {
                     stream = Some(s);
                     break;
                 }
@@ -108,7 +108,7 @@ impl App {
                 }
             }
             let Some(mut stream) = stream else {
-                eprintln!("mio: cannot reach mio-devd");
+                eprintln!("miop: cannot reach miop-devd");
                 super::post(App::dev_lost);
                 return;
             };
@@ -124,7 +124,7 @@ impl App {
                 let Ok(text) = text else { break };
                 match serde_json::from_str::<ToApp>(&text) {
                     Ok(m) => super::post(move |app| app.dev_message(m)),
-                    Err(e) => eprintln!("mio: bad message from mio-devd: {e}"),
+                    Err(e) => eprintln!("miop: bad message from miop-devd: {e}"),
                 }
             }
             super::post(App::dev_lost);
@@ -157,7 +157,7 @@ impl App {
         {
             use std::io::Write;
             if let Some(w) = &mut self.devlink.writer
-                && w.write_all(mio_dev::wire::line(message).as_bytes())
+                && w.write_all(miop_dev::wire::line(message).as_bytes())
                     .is_err()
             {
                 self.devlink.writer = None;

@@ -1,26 +1,26 @@
 [workspace]
 
 [package]
-name = "mio-flasher"
+name = "miop-flasher"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-only"
 publish = false
-description = "Writes Mio to a USB stick"
+description = "Writes Miop to a USB stick"
 
 [[bin]]
-name = "mio-flasher"
+name = "miop-flasher"
 path = "src/main.rs"
 test = false
 
 [features]
 shots = ["dep:png"]
-testing = ["mio-flash/testing"]
+testing = ["miop-flash/testing"]
 
 [dependencies]
 lzma-rust2 = { version = "0.25", default-features = false, features = ["std", "xz", "optimization"] }
-mio-flash = { path = "../crates/flash" }
-mio-util = { path = "../crates/util" }
+miop-flash = { path = "../crates/flash" }
+miop-util = { path = "../crates/util" }
 png = { version = "0.18", optional = true }
 ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
@@ -41,7 +41,7 @@ windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_UI_Con
 
 [dev-dependencies]
 lzma-rust2 = { version = "0.25", default-features = false, features = ["std", "xz", "encoder"] }
-mio-flash = { path = "../crates/flash", features = ["testing"] }
+miop-flash = { path = "../crates/flash", features = ["testing"] }
 
 [build-dependencies]
 slint-build = "=1.18.1"

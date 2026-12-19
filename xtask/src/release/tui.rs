@@ -2,7 +2,7 @@ use super::{Channel, NOTE_LINES, Options, Repo, Version, notes::Notes, release_s
 use crossterm::event::{
     self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEventKind, KeyModifiers,
 };
-use mio_update::markdown::{self, BlockKind};
+use miop_update::markdown::{self, BlockKind};
 use ratatui::{
     prelude::*,
     widgets::{Block, Paragraph, Wrap},
@@ -103,7 +103,7 @@ impl Ui {
             Constraint::Length(1),
         ])
         .areas(area.inner(Margin::new(1, 0)));
-        let mut tabs = vec![Span::styled(" Mio   ", Style::new().bold().fg(ACCENT))];
+        let mut tabs = vec![Span::styled(" Miop   ", Style::new().bold().fg(ACCENT))];
         for (i, name) in [" Release ", " Changelog ", " Review "].iter().enumerate() {
             tabs.push(Span::styled(
                 *name,
@@ -271,7 +271,7 @@ impl Ui {
                 let row = |label: &'static str, value: String| {
                     Line::from(vec![format!(" {label:<12}").fg(DIM), value.fg(TEXT)])
                 };
-                let heading = format!(" Release plan · Mio {tag} ");
+                let heading = format!(" Release plan · Miop {tag} ");
                 f.render_widget(
                     Paragraph::new(vec![
                         row("Destination", destination),
@@ -337,7 +337,7 @@ impl Ui {
                 |v| format!("Type v{v} to confirm   {}▏", self.confirm),
             )
         } else {
-            target.map_or_else(|e| e, |v| format!("Mio {v}"))
+            target.map_or_else(|e| e, |v| format!("Miop {v}"))
         };
         f.render_widget(
             Line::from(status).fg(if self.message.is_empty() && !blocked {
@@ -587,7 +587,7 @@ mod tests {
     use super::*;
     fn repo() -> Repo {
         Repo {
-            branch: "master".into(),
+            branch: "main".into(),
             head: "abc1234567".into(),
             dirty: false,
             merged: vec![],

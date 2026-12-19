@@ -24,11 +24,11 @@ jobs:
       matrix:
         include:
           - os: windows-2022
-            name: mio-flasher-windows-x86_64.exe
+            name: miop-flasher-windows-x86_64.exe
           - os: ubuntu-22.04
-            name: mio-flasher-linux-x86_64
+            name: miop-flasher-linux-x86_64
           - os: macos-15
-            name: mio-flasher-macos-universal.zip
+            name: miop-flasher-macos-universal.zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     permissions:
@@ -52,7 +52,7 @@ jobs:
         with:
           workspaces: flasher
           shared-key: flasher-${{ runner.os }}
-          save-if: ${{ github.ref == 'refs/heads/master' || inputs.tag != '' }}
+          save-if: ${{ github.ref == 'refs/heads/main' || inputs.tag != '' }}
 
       - run: cargo fmt --check
 
@@ -76,49 +76,49 @@ jobs:
           case "$RUNNER_OS" in
             Windows)
               cargo build --release --locked
-              size_ok target/release/mio-flasher.exe
-              cp target/release/mio-flasher.exe "out/$NAME"
+              size_ok target/release/miop-flasher.exe
+              cp target/release/miop-flasher.exe "out/$NAME"
               ;;
             Linux)
               cargo build --release --locked
-              size_ok target/release/mio-flasher
-              glibc=$(objdump -T target/release/mio-flasher | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -1)
+              size_ok target/release/miop-flasher
+              glibc=$(objdump -T target/release/miop-flasher | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -1)
               echo "highest glibc symbol: $glibc"
               if [ "$(printf '%s\n2.35\n' "$glibc" | sort -V | tail -1)" != "2.35" ]; then
                 echo "::error::the binary needs glibc $glibc, newer than 2.35"
                 exit 1
               fi
-              if ldd target/release/mio-flasher | grep -Ev 'linux-vdso|ld-linux|libc\.so|libm\.so|libgcc_s\.so'; then
+              if ldd target/release/miop-flasher | grep -Ev 'linux-vdso|ld-linux|libc\.so|libm\.so|libgcc_s\.so'; then
                 echo "::error::the binary links a library beyond libc, libm and libgcc_s"
                 exit 1
               fi
-              cp target/release/mio-flasher "out/$NAME"
+              cp target/release/miop-flasher "out/$NAME"
               ;;
             macOS)
               for target in aarch64-apple-darwin x86_64-apple-darwin; do
                 cargo build --release --locked --target "$target"
-                size_ok "target/$target/release/mio-flasher"
+                size_ok "target/$target/release/miop-flasher"
               done
-              app="out/Mio Flasher.app"
+              app="out/Miop Flasher.app"
               mkdir -p "$app/Contents/MacOS"
-              lipo -create -output "$app/Contents/MacOS/mio-flasher" \
-                target/aarch64-apple-darwin/release/mio-flasher \
-                target/x86_64-apple-darwin/release/mio-flasher
+              lipo -create -output "$app/Contents/MacOS/miop-flasher" \
+                target/aarch64-apple-darwin/release/miop-flasher \
+                target/x86_64-apple-darwin/release/miop-flasher
               version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
               cat > "$app/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
-            <key>CFBundleName</key><string>Mio Flasher</string>
-            <key>CFBundleIdentifier</key><string>app.mio.flasher</string>
-            <key>CFBundleExecutable</key><string>mio-flasher</string>
+            <key>CFBundleName</key><string>Miop Flasher</string>
+            <key>CFBundleIdentifier</key><string>app.miop.flasher</string>
+            <key>CFBundleExecutable</key><string>miop-flasher</string>
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleShortVersionString</key><string>$version</string>
             <key>LSMinimumSystemVersion</key><string>11.0</string>
             <key>NSHighResolutionCapable</key><true/>
           </dict></plist>
           PLIST
-              (cd out && ditto -c -k --keepParent "Mio Flasher.app" "$NAME")
+              (cd out && ditto -c -k --keepParent "Miop Flasher.app" "$NAME")
               ;;
           esac
           ls -l out

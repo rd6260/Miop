@@ -14,7 +14,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  WORK: /var/tmp/mio-build
+  WORK: /var/tmp/miop-build
 
 jobs:
   builder:
@@ -29,8 +29,8 @@ jobs:
     timeout-minutes: 120
     env:
       CARGO_PROFILE_RELEASE_STRIP: symbols
-      CARGO_PROFILE_RELEASE_PACKAGE_MIO_UI_VIEW_OPT_LEVEL: s
-      CARGO_PROFILE_RELEASE_PACKAGE_MIO_UI_VIEW_CODEGEN_UNITS: "1"
+      CARGO_PROFILE_RELEASE_PACKAGE_MIOP_UI_VIEW_OPT_LEVEL: s
+      CARGO_PROFILE_RELEASE_PACKAGE_MIOP_UI_VIEW_CODEGEN_UNITS: "1"
     permissions:
       contents: write
       packages: read
@@ -58,7 +58,7 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           tag="refs/tags/$GITHUB_REF_NAME"
-          if [ "$(git for-each-ref --format='%(objecttype) %(contents:subject)' "$tag")" = "tag Mio $GITHUB_REF_NAME" ]; then
+          if [ "$(git for-each-ref --format='%(objecttype) %(contents:subject)' "$tag")" = "tag Miop $GITHUB_REF_NAME" ]; then
             test "$(git rev-parse "$tag^{commit}")" = "$(git rev-parse HEAD)"
             git for-each-ref --format='%(contents:body)' "$tag" > release-notes.md
             if grep -q '[^[:space:]]' release-notes.md; then
@@ -69,12 +69,12 @@ jobs:
       - id: build
         uses: ./.github/actions/build-image
         env:
-          MIO_BUILDER_IMAGE: ${{ needs.builder.outputs.image }}
+          MIOP_BUILDER_IMAGE: ${{ needs.builder.outputs.image }}
         with:
           version: ${{ steps.version.outputs.version }}
 
       - name: Rust tests
-        run: cargo test --workspace --exclude mio-preview --lib --bins --tests --release --locked
+        run: cargo test --workspace --exclude miop-preview --lib --bins --tests --release --locked
 
       - name: Compress and checksum
         id: files
@@ -142,12 +142,12 @@ jobs:
       - name: Sign the manifest and SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}
-          KEY: ${{ secrets.MIO_SIGNING_KEY }}
+          KEY: ${{ secrets.MIOP_SIGNING_KEY }}
           MANIFEST: ${{ needs.release.outputs.manifest }}
           SUMS: ${{ needs.release.outputs.sums }}
         run: |
           if [ -z "$KEY" ]; then
-            echo "::error::the release environment has no MIO_SIGNING_KEY"
+            echo "::error::the release environment has no MIOP_SIGNING_KEY"
             exit 1
           fi
           umask 077
@@ -156,12 +156,12 @@ jobs:
           printf '%s' "$KEY" | base64 -d > "$key"
           public=$(openssl pkey -inform DER -in "$key" -pubout -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n')
           if [ "$public" != "$(tr -d ' \n' < crates/update/keys/ci-release.hex)" ]; then
-            echo "::error::MIO_SIGNING_KEY is not the key in crates/update/keys/ci-release.hex"
+            echo "::error::MIOP_SIGNING_KEY is not the key in crates/update/keys/ci-release.hex"
             exit 1
           fi
           if [ -n "${ACT:-}" ]; then
             echo '{"version":"act"}' > manifest.json
-            echo "0000  mio-act.img.xz" > SHA256SUMS
+            echo "0000  miop-act.img.xz" > SHA256SUMS
           else
             gh release download "$GITHUB_REF_NAME" --pattern manifest.json --pattern SHA256SUMS --dir .
           fi

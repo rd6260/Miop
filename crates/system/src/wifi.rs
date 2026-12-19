@@ -197,13 +197,13 @@ pub fn save_enterprise(
     enterprise: &crate::eap::Enterprise,
     only_missing: bool,
 ) -> anyhow::Result<()> {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         let asked = crate::privileged::EnterpriseProfile {
             ssid: ssid.to_owned(),
             enterprise: enterprise.clone(),
             only_missing,
         };
-        return mio_helper::call(crate::privileged::WIFI_SAVE_EAP, &asked);
+        return miop_helper::call(crate::privileged::WIFI_SAVE_EAP, &asked);
     }
     save_enterprise_here(ssid, enterprise, only_missing)
 }
@@ -226,14 +226,14 @@ pub fn save_profile(
     hidden: bool,
     only_missing: bool,
 ) -> anyhow::Result<()> {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         let profile = crate::privileged::WifiProfile {
             ssid: ssid.to_owned(),
             passphrase: passphrase.to_owned(),
             hidden,
             only_missing,
         };
-        return mio_helper::call(crate::privileged::WIFI_SAVE, &profile);
+        return miop_helper::call(crate::privileged::WIFI_SAVE, &profile);
     }
     save_profile_here(ssid, passphrase, hidden, only_missing)
 }
@@ -253,9 +253,9 @@ pub fn save_profile_here(
 }
 
 pub fn forget_profile(ssid: &str) {
-    if mio_helper::remote() {
-        if let Err(e) = mio_helper::call::<_, ()>(crate::privileged::WIFI_FORGET, &ssid) {
-            eprintln!("mio: cannot forget the Wi-Fi profile for {ssid}: {e:#}");
+    if miop_helper::remote() {
+        if let Err(e) = miop_helper::call::<_, ()>(crate::privileged::WIFI_FORGET, &ssid) {
+            eprintln!("miop: cannot forget the Wi-Fi profile for {ssid}: {e:#}");
         }
         return;
     }
@@ -532,7 +532,7 @@ mod other {
         }
 
         pub fn open() -> Result<Self> {
-            bail!("Wi-Fi is only available on the Mio image")
+            bail!("Wi-Fi is only available on the Miop image")
         }
 
         pub fn open_until(_cancel: &crate::Cancel) -> Result<Self> {
@@ -548,11 +548,11 @@ mod other {
         }
 
         pub fn connect(&self, _network: &Network) -> Result<()> {
-            bail!("Wi-Fi is only available on the Mio image")
+            bail!("Wi-Fi is only available on the Miop image")
         }
 
         pub fn connect_hidden(&self, _ssid: &str) -> Result<()> {
-            bail!("Wi-Fi is only available on the Mio image")
+            bail!("Wi-Fi is only available on the Miop image")
         }
 
         pub fn link(&self) -> Result<Link> {
@@ -579,7 +579,7 @@ mod tests {
 
     #[test]
     fn an_enterprise_profile_is_replaced_in_one_step() {
-        let dir = std::env::temp_dir().join(format!("mio-eap-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-eap-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let enterprise = crate::eap::Enterprise {
             method: crate::eap::Method::Ttls,
@@ -656,7 +656,7 @@ mod tests {
 
     #[test]
     fn profiles_are_written_and_removed() {
-        let dir = std::env::temp_dir().join(format!("mio-iwd-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-iwd-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         write_profile(&dir, "Home", "hunter2hunter2", false).unwrap();
         let text = std::fs::read_to_string(dir.join("Home.psk")).unwrap();

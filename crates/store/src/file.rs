@@ -7,7 +7,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result, bail};
-use mio_core::media::MediaKey;
+use miop_core::media::MediaKey;
 use serde::{Deserialize, Serialize};
 
 use crate::crypt::{self, DeviceKeys};
@@ -187,7 +187,7 @@ impl FileStore {
                         .map_or(0, |d| d.as_secs());
                     let bad = quarantine(&file, dir, lock.file_name(), now)?;
                     eprintln!(
-                        "mio: {}: {e:#}; starting empty and keeping the old file as {bad}",
+                        "miop: {}: {e:#}; starting empty and keeping the old file as {bad}",
                         file.display()
                     );
                     keep_newest_bad(dir, lock.file_name());
@@ -514,14 +514,14 @@ impl Shared {
                 }
             }
             Some(e) if out_of_space(e) => {
-                eprintln!("mio: cannot save to the stick, it is full: {e:#}");
+                eprintln!("miop: cannot save to the stick, it is full: {e:#}");
                 self.set_last_error(Some(format!("{e:#}")));
                 if !self.full.swap(true, Ordering::AcqRel) {
                     self.notify();
                 }
             }
             Some(e) => {
-                eprintln!("mio: cannot save to the stick: {e:#}");
+                eprintln!("miop: cannot save to the stick: {e:#}");
                 self.set_last_error(Some(format!("{e:#}")));
                 if store_error.is_some() {
                     if matches!(self.lock, Lock::Plain) {
@@ -673,7 +673,7 @@ pub fn rekey(from: &Path, old: &DeviceKeys, to: &Path, new: &DeviceKeys) -> Resu
             .unwrap_or(Path::new("."));
         if let Err(e) = fs::File::open(parent).and_then(|f| f.sync_all()) {
             eprintln!(
-                "mio: keeping the old profile blobs because the new directory could not be synced: {e}"
+                "miop: keeping the old profile blobs because the new directory could not be synced: {e}"
             );
             return Ok(());
         }
@@ -1025,7 +1025,7 @@ mod tests {
     impl TempDir {
         fn new(name: &str) -> Self {
             let dir =
-                std::env::temp_dir().join(format!("mio-filestore-{name}-{}", std::process::id()));
+                std::env::temp_dir().join(format!("miop-filestore-{name}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
             Self(dir)

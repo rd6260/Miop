@@ -2,8 +2,8 @@ pub(super) mod entry;
 
 use std::collections::HashMap;
 
-use mio_system::bluetooth::{self, Bluetooth, Device, DeviceKind, Event, Scan, Snapshot};
-use mio_system::keys::KeySource;
+use miop_system::bluetooth::{self, Bluetooth, Device, DeviceKind, Event, Scan, Snapshot};
+use miop_system::keys::KeySource;
 
 use super::picker::Pick;
 use super::{App, post};
@@ -98,7 +98,7 @@ impl App {
         std::thread::spawn(move || {
             if bluetooth::restore_keys(saved) {
                 bluetooth::wait_ready(
-                    &mio_system::Cancel::new(),
+                    &miop_system::Cancel::new(),
                     std::time::Duration::from_millis(800),
                 );
             }
@@ -128,13 +128,13 @@ impl App {
                     })
                     .collect();
                 eprintln!(
-                    "mio: bluetooth: powered={} discovering={} [{}]",
+                    "miop: bluetooth: powered={} discovering={} [{}]",
                     s.powered,
                     s.discovering,
                     devices.join(", ")
                 );
             }
-            other => eprintln!("mio: bluetooth: {other:?}"),
+            other => eprintln!("miop: bluetooth: {other:?}"),
         }
         if let Event::Changed(snap) = &event {
             self.btstate.snap = snap.clone();
@@ -604,7 +604,7 @@ impl App {
             .map(|d| self.device_buttons(&d.address));
         let action = buttons::action_for(device.as_ref(), button);
         eprintln!(
-            "mio: media button {button:?} from {:?} ({}): {action:?}",
+            "miop: media button {button:?} from {:?} ({}): {action:?}",
             source.name,
             source.address.as_deref().unwrap_or("no address")
         );

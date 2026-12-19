@@ -55,7 +55,7 @@ function ob2(step, body, { raised = false, width = 760 } = {}) {
 SCREENS["night-welcome"] = () => `<div style="position:absolute;inset:0;background:var(--bg);overflow:hidden">
   <div class="col" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-54%);align-items:center;text-align:center;width:640px">
     ${bootLogo(120)}
-    <div style="font-size:44px;font-weight:700;margin-top:36px">Welcome to Mio</div>
+    <div style="font-size:44px;font-weight:700;margin-top:36px">Welcome to Miop</div>
     <div class="btn primary focus-ring" style="margin-top:40px;height:60px;padding:0 44px;font-size:20px;border-radius:12px">Get started${ic("chevron-right", "i20")}</div>
     <div class="row gap8 dim" style="margin-top:22px;font-weight:600;font-size:16px">${ic("keyboard", "i16")}English (US)<span style="color:var(--accent)">Change</span></div>
   </div></div>`;
@@ -156,13 +156,13 @@ const notes = () => `<div style="margin-top:20px;line-height:1.7" class="dim">
   <div class="row gap8" style="color:var(--accent);font-weight:600;margin-top:4px">All changes${ic("chevron-right", "i16")}</div></div>`;
 const relCard = (state) => `<div class="panel" style="padding:26px">
   <div class="row gap20"><div style="color:var(--accent);display:grid;place-items:center">${ic("download", "i28")}</div>
-    <div class="grow"><h2 style="font-size:24px">Mio 0.5.0</h2><div class="dim" style="margin-top:2px">412 MB, released 12 Nov 2026</div></div>
+    <div class="grow"><h2 style="font-size:24px">Miop 0.5.0</h2><div class="dim" style="margin-top:2px">412 MB, released 12 Nov 2026</div></div>
     ${state === "found" ? `<div class="btn primary">${ic("download", "i20")}Download</div>` : state === "loading" ? `<div class="btn">${ic("pause", "i20")}Pause</div>` : `<div class="btn primary">${ic("rotate-cw", "i20")}Restart to update</div>`}</div>
   ${state === "found" ? "" : `<div class="bar" style="margin-top:22px;height:10px"><div style="width:${state === "loading" ? 41 : 100}%;${state === "ready" ? "background:var(--ok)" : ""}"></div></div>
   <div class="row" style="margin-top:8px;font-size:14px;font-weight:600">${state === "loading" ? `<span class="dim">169 of 412 MB, 6.1 MB/s, 40 s left</span>` : `<span style="color:var(--ok)" class="row gap8">${ic("circle-check", "i16")}Ready</span>`}<div class="grow"></div></div>`}
   ${notes()}</div>`;
 const stickRows = (o = {}) => `
-  ${listRow("info", "Mio version", o.checked || "Checked 5 minutes ago", `<span class="dim" style="font-weight:600">0.4.2</span><div class="btn sm">${ic("refresh-cw", "i20")}Check now</div>`)}
+  ${listRow("info", "Miop version", o.checked || "Checked 5 minutes ago", `<span class="dim" style="font-weight:600">0.4.2</span><div class="btn sm">${ic("refresh-cw", "i20")}Check now</div>`)}
   ${listRow("refresh-cw", "Check automatically", "", toggle(true))}
   ${listRow("download", "Download automatically", "", toggle(true))}
   ${listRow("history", "Previous version", "0.4.1, installed 2 Nov", `<div class="btn sm">Roll back</div>`)}`;
@@ -170,7 +170,7 @@ SCREENS["night-updates-downloading"] = () => updatesPage(relCard("loading"), sti
 SCREENS["night-updates-ready"] = () => updatesPage(relCard("ready"), stickRows());
 SCREENS["night-updates-none"] = () => settings("Updates", `
   <div class="panel row gap20" style="padding:26px"><div style="color:var(--ok);display:grid;place-items:center">${ic("circle-check", "i28")}</div>
-    <div class="grow"><h2 style="font-size:24px">Mio is up to date</h2><div class="dim" style="margin-top:2px">0.5.0, released 12 Nov 2026</div></div><div class="btn">What's new</div></div>
+    <div class="grow"><h2 style="font-size:24px">Miop is up to date</h2><div class="dim" style="margin-top:2px">0.5.0, released 12 Nov 2026</div></div><div class="btn">What's new</div></div>
   ${group("This stick", stickRows({ checked: "Checked just now" }).replace("0.4.2", "0.5.0").replace("0.4.1, installed 2 Nov", "0.4.2, kept for 14 days"))}`)
   .replace(`<span class="tag solid" style="margin-left:auto">1</span>`, "");
 

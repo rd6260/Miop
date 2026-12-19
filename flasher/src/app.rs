@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use mio_flash::gpt::{SECTOR, Table};
+use miop_flash::gpt::{SECTOR, Table};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
 
 use crate::elevate::Elevation;
@@ -111,7 +111,7 @@ pub fn main() {
 
 pub fn build() -> AppWindow {
     let ui = AppWindow::new().unwrap_or_else(|e| {
-        eprintln!("Mio Flasher cannot open its window: {e}");
+        eprintln!("Miop Flasher cannot open its window: {e}");
         if cfg!(target_os = "linux") {
             eprintln!(
                 "Start it without sudo from your desktop session; it asks for the password itself."
@@ -120,7 +120,7 @@ pub fn build() -> AppWindow {
         std::process::exit(1);
     });
     let app: Shared = Rc::new(RefCell::new(App {
-        guid: mio_flash::random_guid().unwrap_or([0x4d; 16]),
+        guid: miop_flash::random_guid().unwrap_or([0x4d; 16]),
         ..App::default()
     }));
     STATE.with(|s| *s.borrow_mut() = Some((ui.as_weak(), app.clone())));
@@ -273,7 +273,7 @@ fn wire(ui: &AppWindow, app: &Shared) {
         let Some(ui) = ui_handle() else { return };
         if ui.get_result_kind() == 0 {
             let mut app = a.borrow_mut();
-            if let Ok(guid) = mio_flash::random_guid() {
+            if let Ok(guid) = miop_flash::random_guid() {
                 app.guid = guid;
             }
             ui.set_page(1);
@@ -404,7 +404,7 @@ fn selected_image(ui: &AppWindow, app: &App) -> Option<Image> {
                 .flatten()
                 .unwrap_or(Image {
                     origin: source::Origin::Release(r.image.clone()),
-                    title: format!("Mio {}", r.version),
+                    title: format!("Miop {}", r.version),
                     bytes: r.image.size,
                     xz: true,
                     trust: Trust::Unknown,
@@ -503,7 +503,7 @@ fn refresh_sources(ui: &AppWindow, app: &App) {
                 ("", 0)
             };
             Row {
-                title: format!("Mio {}", r.version).into(),
+                title: format!("Miop {}", r.version).into(),
                 sub: [text::binary(r.image.size), r.date.clone()]
                     .iter()
                     .filter(|s| !s.is_empty())
@@ -951,7 +951,7 @@ mod tests {
     #[test]
     fn identical_filenames_do_not_reuse_different_release_assets() {
         let body = r#"[{"tag_name":"v1", "assets":[
-            {"name":"mio.img.xz","size":30,"url":"https://api/1","browser_download_url":"https://dl/1"}
+            {"name":"miop.img.xz","size":30,"url":"https://api/1","browser_download_url":"https://dl/1"}
         ]}]"#;
         let first = Image::from_release(&github::parse(body)[0]);
         let second = Image::from_release(&github::parse(&body.replace("api/1", "api/2"))[0]);

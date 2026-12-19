@@ -2,8 +2,8 @@ use std::fmt;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use mio_http::{Reach, Timeouts, reach, read_body, retry_after};
-use mio_util::percent;
+use miop_http::{Reach, Timeouts, reach, read_body, retry_after};
+use miop_util::percent;
 use serde::de::DeserializeOwned;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,18 +76,18 @@ fn invalid_token(body: &[u8]) -> bool {
             .is_ok_and(|e| e.errors.iter().any(|m| m.message == "Invalid token"))
 }
 
-static AGENT: OnceLock<mio_http::ureq::Agent> = OnceLock::new();
+static AGENT: OnceLock<miop_http::ureq::Agent> = OnceLock::new();
 
 #[derive(Clone)]
 pub(crate) struct Http {
-    agent: mio_http::ureq::Agent,
+    agent: miop_http::ureq::Agent,
     global: Duration,
 }
 
 impl Http {
     pub fn new(global: Duration) -> Self {
         let agent = AGENT
-            .get_or_init(|| mio_http::agent(Timeouts::new(4, 5, 60)))
+            .get_or_init(|| miop_http::agent(Timeouts::new(4, 5, 60)))
             .clone();
         Self { agent, global }
     }
@@ -161,12 +161,12 @@ impl Http {
         Self::finish(request.call())
     }
 
-    fn finish(result: Result<mio_http::Response, mio_http::ureq::Error>) -> Result<Reply, Error> {
+    fn finish(result: Result<miop_http::Response, miop_http::ureq::Error>) -> Result<Reply, Error> {
         let mut response = result.map_err(|e| match (&e, reach(&e)) {
             (
-                mio_http::ureq::Error::Tls(_)
-                | mio_http::ureq::Error::Rustls(_)
-                | mio_http::ureq::Error::Protocol(_),
+                miop_http::ureq::Error::Tls(_)
+                | miop_http::ureq::Error::Rustls(_)
+                | miop_http::ureq::Error::Protocol(_),
                 _,
             ) => Error::Unreachable,
             (_, Reach::Other) => Error::Unexpected(e.to_string()),

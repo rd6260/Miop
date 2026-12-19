@@ -22,8 +22,8 @@ pub const INSTALL: &str = "update.install";
 pub const BACKUP: &str = "update.backup";
 pub const DROP_BACKUP: &str = "update.drop_backup";
 
-const STICK: &str = "/run/mio/stick";
-const REMEMBERED: &str = "mio-staged.json";
+const STICK: &str = "/run/miop/stick";
+const REMEMBERED: &str = "miop-staged.json";
 
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Source {
@@ -59,7 +59,7 @@ pub(crate) fn follow<A: Serialize, R: DeserializeOwned>(
     progress: &mut dyn FnMut(Progress),
     saved: &mut dyn FnMut(u64),
 ) -> Result<R> {
-    mio_helper::stream(
+    miop_helper::stream(
         op,
         args,
         stop,
@@ -72,7 +72,7 @@ pub(crate) fn follow<A: Serialize, R: DeserializeOwned>(
 }
 
 pub(crate) fn backup_remote(mount: &Path) -> Result<()> {
-    match mio_helper::call::<_, Result<(), (bool, String)>>(BACKUP, &mount)? {
+    match miop_helper::call::<_, Result<(), (bool, String)>>(BACKUP, &mount)? {
         Ok(()) => Ok(()),
         Err((true, why)) => Err(std::io::Error::new(std::io::ErrorKind::StorageFull, why).into()),
         Err((false, why)) => bail!("{why}"),
@@ -88,10 +88,10 @@ fn the_stick(mount: &Path) -> Result<()> {
 
 fn remembered_path() -> PathBuf {
     let stick = Path::new(STICK);
-    if stick.join("mio").is_dir() {
+    if stick.join("miop").is_dir() {
         stick.join(REMEMBERED)
     } else {
-        Path::new("/run/mio").join(REMEMBERED)
+        Path::new("/run/miop").join(REMEMBERED)
     }
 }
 
@@ -112,13 +112,13 @@ fn remembered() -> Option<Manifest> {
 }
 
 fn developer_mode_on() -> bool {
-    mio_store::devmode::mode_here() == mio_store::devmode::Mode::On
+    miop_store::devmode::mode_here() == miop_store::devmode::Mode::On
 }
 
 fn pin_allowed(pin: &str, peer: u32) -> bool {
     developer_mode_on()
         && (peer == 0
-            || mio_store::devmode::pinned_by_devd(pin, mio_util::time::unix_now().max(0) as u64))
+            || miop_store::devmode::pinned_by_devd(pin, miop_util::time::unix_now().max(0) as u64))
 }
 
 fn fetched(source: &Source, peer: u32) -> Result<Manifest> {
@@ -140,7 +140,7 @@ fn newer(source: &Source) -> Result<()> {
     let running = crate::feed::running_version();
     if source.pin.is_none() && !crate::feed::is_newer(&source.manifest.version, &running) {
         bail!(
-            "Mio {} is not newer than the running {running}",
+            "Miop {} is not newer than the running {running}",
             source.manifest.version
         );
     }
@@ -169,13 +169,13 @@ fn backup_here(mount: &Path) -> Result<(), (bool, String)> {
                 return crate::backup_data_here(mount)
                     .map_err(|e| (crate::is_out_of_space(&e), format!("{e:#}")));
             }
-            Err(why) => eprintln!("mio: cannot use unused USB space for the backup: {why:#}"),
+            Err(why) => eprintln!("miop: cannot use unused USB space for the backup: {why:#}"),
         }
     }
     initial.map_err(|e| (crate::is_out_of_space(&e), format!("{e:#}")))
 }
 
-pub fn serve(op: &str, args: Value, ctx: &mut mio_helper::Ctx) -> Option<Result<Value>> {
+pub fn serve(op: &str, args: Value, ctx: &mut miop_helper::Ctx) -> Option<Result<Value>> {
     let peer = ctx.peer;
     let ctx = std::cell::RefCell::new(ctx);
     let stop = ctx.borrow().stop();
@@ -186,14 +186,14 @@ pub fn serve(op: &str, args: Value, ctx: &mut mio_helper::Ctx) -> Option<Result<
         ctx.borrow_mut().event(Note::Saved(at));
     };
     Some(match op {
-        CHECK_BOOT => crate::check_boot_here().and_then(mio_helper::reply),
-        MARK_GOOD => crate::mark_good_here().and_then(mio_helper::reply),
-        TRIAL_NOW => crate::trial_now_here().and_then(mio_helper::reply),
-        REJECT_TRIAL => crate::reject_trial_here().and_then(mio_helper::reply),
-        FORGET_FAILED => crate::forget_failed_trial_here().and_then(mio_helper::reply),
-        SLOTS => crate::slots_here().and_then(mio_helper::reply),
-        ROLL_BACK => crate::roll_back_here().and_then(mio_helper::reply),
-        STAGE => mio_helper::args::<Stage>(args).and_then(|s| {
+        CHECK_BOOT => crate::check_boot_here().and_then(miop_helper::reply),
+        MARK_GOOD => crate::mark_good_here().and_then(miop_helper::reply),
+        TRIAL_NOW => crate::trial_now_here().and_then(miop_helper::reply),
+        REJECT_TRIAL => crate::reject_trial_here().and_then(miop_helper::reply),
+        FORGET_FAILED => crate::forget_failed_trial_here().and_then(miop_helper::reply),
+        SLOTS => crate::slots_here().and_then(miop_helper::reply),
+        ROLL_BACK => crate::roll_back_here().and_then(miop_helper::reply),
+        STAGE => miop_helper::args::<Stage>(args).and_then(|s| {
             if s.source.pin.is_some() {
                 bail!("a staged update comes from a release");
             }
@@ -215,11 +215,11 @@ pub fn serve(op: &str, args: Value, ctx: &mut mio_helper::Ctx) -> Option<Result<
             if staged == Staged::Done
                 && let Err(e) = remember(&remembered_path(), &s.source.manifest)
             {
-                eprintln!("mio-helper: cannot remember the staged update: {e}");
+                eprintln!("miop-helper: cannot remember the staged update: {e}");
             }
-            mio_helper::reply(staged)
+            miop_helper::reply(staged)
         }),
-        ARM => mio_helper::args::<Source>(args).and_then(|s| {
+        ARM => miop_helper::args::<Source>(args).and_then(|s| {
             newer(&s)?;
             let stick = Stick::open()?;
             trusted_for_arming(&s)?;
@@ -228,28 +228,28 @@ pub fn serve(op: &str, args: Value, ctx: &mut mio_helper::Ctx) -> Option<Result<
             if crate::stick::open_private_file(&path, false, false).is_ok() {
                 let _ = fs::remove_file(path);
             }
-            mio_helper::reply(())
+            miop_helper::reply(())
         }),
-        INSTALL => mio_helper::args::<Source>(args).and_then(|s| {
+        INSTALL => miop_helper::args::<Source>(args).and_then(|s| {
             newer(&s)?;
             trusted(&s, peer)?;
             if s.pin.is_some() {
-                let _ = std::fs::remove_file(mio_store::devmode::PIN);
+                let _ = std::fs::remove_file(miop_store::devmode::PIN);
             }
             crate::install_on_stick_here(&s.base, &s.manifest, &mut progress)
-                .and_then(mio_helper::reply)
+                .and_then(miop_helper::reply)
         }),
-        BACKUP => mio_helper::args::<PathBuf>(args).and_then(|mount| {
+        BACKUP => miop_helper::args::<PathBuf>(args).and_then(|mount| {
             the_stick(&mount)?;
-            mio_helper::reply(backup_here(&mount))
+            miop_helper::reply(backup_here(&mount))
         }),
-        DROP_BACKUP => mio_helper::args::<PathBuf>(args).and_then(|mount| {
+        DROP_BACKUP => miop_helper::args::<PathBuf>(args).and_then(|mount| {
             the_stick(&mount)?;
             if peer != 0 {
                 bail!("removing recovery data requires system administrator access");
             }
             crate::drop_backup_here(&mount);
-            mio_helper::reply(())
+            miop_helper::reply(())
         }),
         _ => return None,
     })
@@ -289,7 +289,7 @@ mod tests {
 
     #[test]
     fn a_request_without_a_source_is_refused() {
-        assert!(mio_helper::args::<Source>(Value::Null).is_err());
+        assert!(miop_helper::args::<Source>(Value::Null).is_err());
     }
 
     #[test]

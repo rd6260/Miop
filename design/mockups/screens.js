@@ -257,7 +257,7 @@ SCREENS.files = () => {
       ${drive("hard-drive", "Samsung T7", "412 GB free", 59, "", true)}
       ${drive("hard-drive", "Windows (C:)", "", null, `<span class="tag warn">${ic("lock", "i16")}Locked</span>`)}
       ${drive("server", "Home NAS", "SMB, nas.local/anime", 71)}
-      ${drive("usb", "Mio stick", "18 MB used", 7, `<span class="tag ok">Saving</span>`)}
+      ${drive("usb", "Miop stick", "18 MB used", 7, `<span class="tag ok">Saving</span>`)}
       ${drive("plus", "Add network share", "", null)}
     </div>
     <div class="row gap8" style="margin-top:30px;font-weight:600"><span class="dim">Samsung T7</span><span class="faint">${ic("chevron-right", "i16")}</span>
@@ -512,7 +512,7 @@ SCREENS["settings-torrents"] = () => settings("Torrents", `
 SCREENS["settings-updates"] = () => settings("Updates", `
   <div class="panel" style="padding:26px">
     <div class="row gap20"><div style="color:var(--accent);display:grid;place-items:center">${ic("download", "i28")}</div>
-      <div class="grow"><h2 style="font-size:24px">Mio 0.5.0</h2><div class="dim" style="margin-top:2px">412 MB, released 24 Oct 2026</div></div>
+      <div class="grow"><h2 style="font-size:24px">Miop 0.5.0</h2><div class="dim" style="margin-top:2px">412 MB, released 24 Oct 2026</div></div>
       <div class="btn primary">${ic("rotate-cw", "i20")}Restart to update</div></div>
     <div class="bar" style="margin-top:22px;height:10px"><div style="width:100%;background:var(--ok)"></div></div>
     <div class="row" style="margin-top:8px;font-size:14px;font-weight:600"><span style="color:var(--ok)" class="row gap8">${ic("circle-check", "i16")}Downloaded</span><div class="grow"></div></div>
@@ -586,13 +586,13 @@ function quickSettings() {
       ${tile("bell-off", "Do not disturb", "Off", false)}${tile("coffee", "Keep awake", "Off", false)}</div>
     <div class="col" style="margin-top:12px">${slider("sun", 70, "70%")}${slider("volume-2", 55, "Speakers " + ic("chevron-right", "i16"))}</div>
     <div class="row gap12" style="margin-top:10px;padding:14px 16px;border-radius:16px;background:var(--surface-2)">
-      <span style="color:var(--ok)">${ic("usb", "i20")}</span><div class="grow"><div style="font-weight:700;font-size:16px">Mio stick</div><div class="dim" style="font-size:14px">Saving</div></div>
+      <span style="color:var(--ok)">${ic("usb", "i20")}</span><div class="grow"><div style="font-weight:700;font-size:16px">Miop stick</div><div class="dim" style="font-size:14px">Saving</div></div>
       <div class="btn sm">${ic("log-out", "i20")}Eject</div></div>
     <div class="row gap10" style="margin-top:14px;gap:10px">
       <div class="btn sm grow">${ic("moon", "i20")}Sleep</div><div class="btn sm grow">${ic("rotate-ccw", "i20")}Restart</div><div class="btn sm grow danger">${ic("power", "i20")}Power off</div></div>
     <div class="row" style="margin-top:22px"><h3>Notifications</h3><div class="grow"></div><span class="dim" style="font-weight:600;font-size:14px">Clear all</span></div>
     <div class="col gap8" style="margin-top:10px">
-      ${toast("download", "", "Update ready", "Mio 0.5.0")}
+      ${toast("download", "", "Update ready", "Miop 0.5.0")}
       ${toast("tv", "ok", "Dandadan episode 6 is out", "2 hours ago")}
     </div></div>`;
 }
@@ -691,7 +691,7 @@ SCREENS["boot-splash"] = () => boot(`${bootLogo()}${bootBar(62)}`);
 SCREENS["boot-unplugged"] = () => boot(`${bootLogo(72)}
   <div style="margin-top:48px;font-size:24px;font-weight:700;color:#e8e9f0">Plug the USB stick back in</div>${bootBar(62, true)}`);
 SCREENS["boot-error"] = () => boot(`${bootLogo(72)}
-  <div style="margin-top:48px;font-size:24px;font-weight:700;color:#e8e9f0">Mio can't start</div>
+  <div style="margin-top:48px;font-size:24px;font-weight:700;color:#e8e9f0">Miop can't start</div>
   <div style="margin-top:12px;font-size:20px;color:#9a9cb0">The USB stick is damaged. Flash it again.</div>
   <div class="row gap24" style="margin-top:56px;font-size:16px;color:#9a9cb0;font-weight:600">
     <span class="row gap8"><span style="height:32px;min-width:32px;padding:0 10px;border-radius:8px;display:inline-grid;place-items:center;font-weight:700;background:#ffffff1a;color:#e8e9f0">Any key</span>Restart</span>

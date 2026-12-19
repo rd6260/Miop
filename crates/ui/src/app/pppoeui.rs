@@ -1,5 +1,5 @@
-use mio_system::pppoe::{self, Config, Status};
-use mio_ui_state::pppoe_form::{Field, PppoeForm, PppoeView};
+use miop_system::pppoe::{self, Config, Status};
+use miop_ui_state::pppoe_form::{Field, PppoeForm, PppoeView};
 use slint::ComponentHandle;
 
 use super::{App, post, with_app};
@@ -15,7 +15,7 @@ pub(super) struct PppoeUi {
     attempt: u64,
 }
 
-pub(super) fn saved(store: &dyn mio_store::Store) -> Option<Config> {
+pub(super) fn saved(store: &dyn miop_store::Store) -> Option<Config> {
     let text = store.setting(pppoe::SETTING_KEY).ok().flatten()?;
     serde_json::from_str(&text).ok()
 }
@@ -33,7 +33,7 @@ impl App {
         let Some(config) = saved(&*self.store) else {
             return;
         };
-        if !mio_system::wired_present() {
+        if !miop_system::wired_present() {
             return;
         }
         self.pppoe.busy = true;
@@ -56,7 +56,7 @@ impl App {
                 self.network_up();
             }
             Err(e) => {
-                eprintln!("mio: PPPoE auto-connect failed: {e:#}");
+                eprintln!("miop: PPPoE auto-connect failed: {e:#}");
                 self.pppoe.status = pppoe::status();
             }
         }

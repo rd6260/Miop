@@ -45,7 +45,7 @@ fn config_builder(timeouts: Timeouts) -> ureq::config::ConfigBuilder<ureq::types
         .timeout_global(Some(timeouts.global))
         .timeout_per_read(timeouts.per_read)
         .http_status_as_error(false)
-        .user_agent(concat!("Mio/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Miop/", env!("CARGO_PKG_VERSION")))
 }
 
 pub fn agent(timeouts: Timeouts) -> ureq::Agent {
@@ -100,7 +100,7 @@ pub fn header_u64(response: &Response, name: &str) -> Option<u64> {
 
 pub fn anilist_url() -> &'static str {
     static URL: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
-        std::env::var("MIO_ANILIST_URL").unwrap_or_else(|_| "https://graphql.anilist.co".into())
+        std::env::var("MIOP_ANILIST_URL").unwrap_or_else(|_| "https://graphql.anilist.co".into())
     });
     &URL
 }

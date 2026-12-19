@@ -118,11 +118,11 @@ impl Target {
 }
 
 fn agent() -> ureq::Agent {
-    mio_http::agent(mio_http::Timeouts::new(10, 10, 30 * 60).per_read(30))
+    miop_http::agent(miop_http::Timeouts::new(10, 10, 30 * 60).per_read(30))
 }
 
 fn quick_agent() -> ureq::Agent {
-    mio_http::agent(mio_http::Timeouts::new(10, 10, 30).per_read(15))
+    miop_http::agent(miop_http::Timeouts::new(10, 10, 30).per_read(15))
 }
 
 fn answered(response: ureq::http::Response<ureq::Body>) -> Result<ureq::Body> {
@@ -160,7 +160,7 @@ pub fn parse_manifest(body: &[u8]) -> Result<Manifest> {
 pub fn fetch_manifest(base: &str, sha256: Option<&str>) -> Result<Manifest> {
     let body = fetch_small(base, "manifest.json")?;
     if let Some(want) = sha256
-        && !mio_util::hex::to_hex(&Sha256::digest(&body)).eq_ignore_ascii_case(want)
+        && !miop_util::hex::to_hex(&Sha256::digest(&body)).eq_ignore_ascii_case(want)
     {
         bail!("the manifest is not the one the update was sent with");
     }
@@ -171,7 +171,7 @@ pub fn trusted_keys(dev: bool) -> Vec<Vec<u8>> {
     RELEASE_KEYS
         .iter()
         .chain(dev.then_some(&DEV_KEY))
-        .filter_map(|hex| mio_util::hex::from_hex(hex.trim()))
+        .filter_map(|hex| miop_util::hex::from_hex(hex.trim()))
         .collect()
 }
 
@@ -181,7 +181,7 @@ pub fn verify_manifest(body: &[u8], signature: &[u8], public_key: &[u8]) -> Resu
     }
     ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, public_key)
         .verify(body, signature)
-        .map_err(|_| anyhow::anyhow!("the update is not signed by the Mio release key"))
+        .map_err(|_| anyhow::anyhow!("the update is not signed by the Miop release key"))
 }
 
 pub fn verify_by_any(body: &[u8], signature: &[u8], keys: &[Vec<u8>]) -> Result<()> {
@@ -191,7 +191,7 @@ pub fn verify_by_any(body: &[u8], signature: &[u8], keys: &[Vec<u8>]) -> Result<
     {
         Ok(())
     } else {
-        bail!("the update is not signed by a Mio release key")
+        bail!("the update is not signed by a Miop release key")
     }
 }
 
@@ -289,7 +289,7 @@ impl Get<'_> {
         if done != want.size {
             bail!("{url} ended after {done} of {} bytes", want.size);
         }
-        if mio_util::hex::to_hex(&hasher.finalize()) != want.sha256 {
+        if miop_util::hex::to_hex(&hasher.finalize()) != want.sha256 {
             bail!("{url} does not match its checksum");
         }
         Ok(true)
@@ -330,7 +330,7 @@ fn file_matches(path: &Path, want: &FileInfo) -> bool {
             Err(_) => return false,
         }
     }
-    mio_util::hex::to_hex(&hasher.finalize()) == want.sha256
+    miop_util::hex::to_hex(&hasher.finalize()) == want.sha256
 }
 
 fn sync_dir(path: &Path) {
@@ -430,7 +430,7 @@ fn delta_source_size(source: &mut File) -> Result<u64> {
     let mut marker = [0u8; 128];
     let trailer = source.read(&mut marker)?;
     let marker = &marker[..trailer];
-    if marker.starts_with(b"mio-root-sha256 ")
+    if marker.starts_with(b"miop-root-sha256 ")
         && let Some(end) = marker.iter().position(|&byte| byte == b'\n')
     {
         return Ok(aligned + end as u64 + 1);
@@ -530,7 +530,7 @@ fn read_back(
             });
         }
     }
-    if mio_util::hex::to_hex(&hasher.finalize()) != want.sha256 {
+    if miop_util::hex::to_hex(&hasher.finalize()) != want.sha256 {
         if slot == STAGED {
             bail!("{slot} does not match the download");
         }
@@ -771,7 +771,7 @@ fn install_root_delta(
     read_back(&mut dev, slot_name(root_b), want, ctl.progress)?;
     (ctl.saved)(want.size);
     eprintln!(
-        "mio: the update took {} MiB from the running system and downloaded {} MiB",
+        "miop: the update took {} MiB from the running system and downloaded {} MiB",
         copied >> 20,
         (want.size - copied) >> 20
     );
@@ -799,7 +799,7 @@ fn stage_root(
             ctl,
         ) {
             Ok(staged) => return Ok(staged),
-            Err(e) => eprintln!("mio: the update downloads the whole system: {e:#}"),
+            Err(e) => eprintln!("miop: the update downloads the whole system: {e:#}"),
         }
     }
     install_root(agent, base, &manifest.root, &target.root_b, from, ctl)
@@ -1041,7 +1041,7 @@ pub fn install_on_stick(
     manifest: &Manifest,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<()> {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         let source = privileged::source(base, pin, manifest);
         return privileged::follow(privileged::INSTALL, &source, None, progress, &mut |_| {});
     }
@@ -1087,7 +1087,7 @@ pub fn stage_on_stick(
     from: u64,
     ctl: &mut Control,
 ) -> Result<Staged> {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         let stage = privileged::Stage {
             source: privileged::source(base, None, manifest),
             from,
@@ -1132,7 +1132,7 @@ pub fn arm_on_stick(
     manifest: &Manifest,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<()> {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         let source = privileged::source(base, None, manifest);
         return privileged::follow(privileged::ARM, &source, None, progress, &mut |_| {});
     }
@@ -1153,7 +1153,7 @@ fn arm_on_stick_here(
 }
 
 #[cfg(not(target_os = "linux"))]
-const OFF_STICK: &str = "updates run only on the Mio stick";
+const OFF_STICK: &str = "updates run only on the Miop stick";
 
 #[cfg(not(target_os = "linux"))]
 pub fn install_on_stick(
@@ -1370,7 +1370,7 @@ pub fn layout(parts: &[(String, String)], booted_root: Option<&str>) -> Result<L
         }
     };
     let layout = Layout {
-        root_a: named("root-a")?.context("not booted from a Mio stick (no root-a partition)")?,
+        root_a: named("root-a")?.context("not booted from a Miop stick (no root-a partition)")?,
         esp: named("ESP")?.context("the stick has no ESP partition")?,
         root_b: named("root-b")?,
     };
@@ -1399,8 +1399,8 @@ pub fn roll_back_in(target: &Target, booted: &str) -> Result<()> {
 
 #[cfg(target_os = "linux")]
 pub fn check_boot() -> Result<Trial> {
-    if mio_helper::remote() {
-        return mio_helper::call(privileged::CHECK_BOOT, &());
+    if miop_helper::remote() {
+        return miop_helper::call(privileged::CHECK_BOOT, &());
     }
     check_boot_here()
 }
@@ -1417,8 +1417,8 @@ pub fn check_boot() -> Result<Trial> {
 
 #[cfg(target_os = "linux")]
 pub fn mark_good() -> Result<()> {
-    if mio_helper::remote() {
-        return mio_helper::call(privileged::MARK_GOOD, &());
+    if miop_helper::remote() {
+        return miop_helper::call(privileged::MARK_GOOD, &());
     }
     mark_good_here()
 }
@@ -1435,8 +1435,8 @@ pub fn mark_good() -> Result<()> {
 
 #[cfg(target_os = "linux")]
 pub fn trial_now() -> Result<Trial> {
-    if mio_helper::remote() {
-        return mio_helper::call(privileged::TRIAL_NOW, &());
+    if miop_helper::remote() {
+        return miop_helper::call(privileged::TRIAL_NOW, &());
     }
     trial_now_here()
 }
@@ -1453,8 +1453,8 @@ pub fn trial_now() -> Result<Trial> {
 
 #[cfg(target_os = "linux")]
 pub fn reject_trial() -> Result<()> {
-    if mio_helper::remote() {
-        return mio_helper::call(privileged::REJECT_TRIAL, &());
+    if miop_helper::remote() {
+        return miop_helper::call(privileged::REJECT_TRIAL, &());
     }
     reject_trial_here()
 }
@@ -1471,8 +1471,8 @@ pub fn reject_trial() -> Result<()> {
 
 #[cfg(target_os = "linux")]
 pub fn slots() -> Result<Slots> {
-    if mio_helper::remote() {
-        return mio_helper::call(privileged::SLOTS, &());
+    if miop_helper::remote() {
+        return miop_helper::call(privileged::SLOTS, &());
     }
     slots_here()
 }
@@ -1490,8 +1490,8 @@ pub fn slots() -> Result<Slots> {
 
 #[cfg(target_os = "linux")]
 pub fn roll_back() -> Result<()> {
-    if mio_helper::remote() {
-        return mio_helper::call(privileged::ROLL_BACK, &());
+    if miop_helper::remote() {
+        return miop_helper::call(privileged::ROLL_BACK, &());
     }
     roll_back_here()
 }
@@ -1509,8 +1509,8 @@ pub fn roll_back() -> Result<()> {
 
 #[cfg(target_os = "linux")]
 pub fn forget_failed_trial() -> Result<()> {
-    if mio_helper::remote() {
-        return mio_helper::call(privileged::FORGET_FAILED, &());
+    if miop_helper::remote() {
+        return miop_helper::call(privileged::FORGET_FAILED, &());
     }
     forget_failed_trial_here()
 }
@@ -1525,7 +1525,7 @@ pub fn forget_failed_trial() -> Result<()> {
     Ok(())
 }
 
-pub const BACKUP: &str = "mio-before-update";
+pub const BACKUP: &str = "miop-before-update";
 
 fn unchanged(src: &fs::Metadata, dst: &Path) -> bool {
     fs::symlink_metadata(dst).is_ok_and(|d| {
@@ -1546,23 +1546,23 @@ fn remove_any(path: &Path) -> std::io::Result<()> {
 
 const NOT_BACKED_UP: &[&str] = &["dev-snapshots", "credentials", ".complete"];
 static BACKUPS: std::sync::Mutex<()> = std::sync::Mutex::new(());
-const BACKUP_DONE: &str = "mio-before-update.done";
-const BACKUP_STAGE: &str = "mio-before-update.tmp";
+const BACKUP_DONE: &str = "miop-before-update.done";
+const BACKUP_STAGE: &str = "miop-before-update.tmp";
 #[cfg(not(target_os = "linux"))]
-const BACKUP_PREVIOUS: &str = "mio-before-update.previous";
+const BACKUP_PREVIOUS: &str = "miop-before-update.previous";
 
 #[cfg(all(test, target_os = "linux"))]
 fn copy_no_follow(from: &Path, to: &Path) -> Result<()> {
-    let mut source = mio_helper::tree::open_file(from)?;
+    let mut source = miop_helper::tree::open_file(from)?;
     let mut out = OpenOptions::new().write(true).create_new(true).open(to)?;
     std::io::copy(&mut source, &mut out)?;
     Ok(())
 }
 
 fn sync_tree(
-    from: &mio_helper::tree::Dir,
+    from: &miop_helper::tree::Dir,
     to: &Path,
-    previous: Option<&mio_helper::tree::Dir>,
+    previous: Option<&miop_helper::tree::Dir>,
     skip: &[&str],
 ) -> Result<()> {
     for entry in fs::read_dir(from.path())? {
@@ -1575,12 +1575,12 @@ fn sync_tree(
         let old = previous.map(|dir| dir.path().join(&name));
         let kind = entry.file_type()?;
         if kind.is_dir() {
-            let source = mio_helper::tree::Dir::open(&entry.path())?;
-            let old = old.and_then(|path| mio_helper::tree::Dir::open(&path).ok());
+            let source = miop_helper::tree::Dir::open(&entry.path())?;
+            let old = old.and_then(|path| miop_helper::tree::Dir::open(&path).ok());
             fs::create_dir(&dst)?;
             sync_tree(&source, &dst, old.as_ref(), &[])?;
         } else if kind.is_file() {
-            let mut source = mio_helper::tree::open_file(&entry.path())?;
+            let mut source = miop_helper::tree::open_file(&entry.path())?;
             let meta = source.metadata()?;
             if old.is_some_and(|p| unchanged(&meta, &p) && fs::hard_link(p, &dst).is_ok()) {
                 continue;
@@ -1594,15 +1594,15 @@ fn sync_tree(
             f.sync_all()?;
         }
     }
-    mio_helper::tree::sync_dir(to)?;
+    miop_helper::tree::sync_dir(to)?;
     Ok(())
 }
 
 pub fn drop_backup(mount: &Path) {
     #[cfg(target_os = "linux")]
-    if mio_helper::remote() {
-        if let Err(e) = mio_helper::call::<_, ()>(privileged::DROP_BACKUP, &mount) {
-            eprintln!("mio: cannot drop the saved-data backup: {e:#}");
+    if miop_helper::remote() {
+        if let Err(e) = miop_helper::call::<_, ()>(privileged::DROP_BACKUP, &mount) {
+            eprintln!("miop: cannot drop the saved-data backup: {e:#}");
         }
         return;
     }
@@ -1611,7 +1611,7 @@ pub fn drop_backup(mount: &Path) {
 
 fn drop_backup_here(mount: &Path) {
     let _lock = BACKUPS.lock().unwrap();
-    let Ok(mount) = mio_helper::tree::Dir::open(mount) else {
+    let Ok(mount) = miop_helper::tree::Dir::open(mount) else {
         return;
     };
     for name in [BACKUP, BACKUP_STAGE, BACKUP_DONE] {
@@ -1632,7 +1632,7 @@ pub fn is_out_of_space(error: &anyhow::Error) -> bool {
 
 pub fn backup_data(mount: &Path) -> Result<()> {
     #[cfg(target_os = "linux")]
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         return privileged::backup_remote(mount);
     }
     backup_data_here(mount)
@@ -1647,14 +1647,14 @@ fn backup_data_here(mount: &Path) -> Result<()> {
 fn backup_data_with(
     mount: &Path,
     write_backup: impl FnOnce(
-        &mio_helper::tree::Dir,
+        &miop_helper::tree::Dir,
         &Path,
-        Option<&mio_helper::tree::Dir>,
+        Option<&miop_helper::tree::Dir>,
     ) -> Result<()>,
 ) -> Result<()> {
     let _lock = BACKUPS.lock().unwrap();
-    let mount = mio_helper::tree::Dir::open(mount)?;
-    let from = match mio_helper::tree::Dir::open(&mount.path().join("mio")) {
+    let mount = miop_helper::tree::Dir::open(mount)?;
+    let from = match miop_helper::tree::Dir::open(&mount.path().join("miop")) {
         Ok(dir) => dir,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(e.into()),
@@ -1673,7 +1673,7 @@ fn backup_data_with(
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e.into()),
     }
-    let previous = match mio_helper::tree::Dir::open(&to) {
+    let previous = match miop_helper::tree::Dir::open(&to) {
         Ok(dir) => Some(dir),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => return Err(e.into()),
@@ -1696,12 +1696,12 @@ fn backup_data_with(
             .create_new(true)
             .open(stage.join(".complete"))?
             .sync_all()?;
-        mio_helper::tree::sync_dir(&stage)?;
+        miop_helper::tree::sync_dir(&stage)?;
         if previous.is_none() {
             fs::rename(&stage, &to)?;
         } else {
             #[cfg(target_os = "linux")]
-            mio_helper::tree::exchange(&stage, &to)?;
+            miop_helper::tree::exchange(&stage, &to)?;
             #[cfg(not(target_os = "linux"))]
             {
                 if old.exists() {
@@ -1737,8 +1737,8 @@ fn backup_data_with(
 #[cfg(target_os = "linux")]
 fn backup_shortfall(mount: &Path) -> Result<u64> {
     fn bytes(
-        from: &mio_helper::tree::Dir,
-        old: Option<&mio_helper::tree::Dir>,
+        from: &miop_helper::tree::Dir,
+        old: Option<&miop_helper::tree::Dir>,
         skip: &[&str],
     ) -> Result<u64> {
         let mut total = 4096u64;
@@ -1751,11 +1751,11 @@ fn backup_shortfall(mount: &Path) -> Result<u64> {
             let previous = old.map(|dir| dir.path().join(&name));
             let kind = entry.file_type()?;
             if kind.is_dir() {
-                let child = mio_helper::tree::Dir::open(&entry.path())?;
-                let previous = previous.and_then(|p| mio_helper::tree::Dir::open(&p).ok());
+                let child = miop_helper::tree::Dir::open(&entry.path())?;
+                let previous = previous.and_then(|p| miop_helper::tree::Dir::open(&p).ok());
                 total = total.saturating_add(bytes(&child, previous.as_ref(), &[])?);
             } else if kind.is_file() {
-                let meta = mio_helper::tree::open_file(&entry.path())?.metadata()?;
+                let meta = miop_helper::tree::open_file(&entry.path())?.metadata()?;
                 let file_bytes = if previous.is_some_and(|p| unchanged(&meta, &p)) {
                     4096
                 } else {
@@ -1766,9 +1766,9 @@ fn backup_shortfall(mount: &Path) -> Result<u64> {
         }
         Ok(total)
     }
-    let mount = mio_helper::tree::Dir::open(mount)?;
-    let data = mio_helper::tree::Dir::open(&mount.path().join("mio"))?;
-    let previous = mio_helper::tree::Dir::open(&mount.path().join(BACKUP))
+    let mount = miop_helper::tree::Dir::open(mount)?;
+    let data = miop_helper::tree::Dir::open(&mount.path().join("miop"))?;
+    let previous = miop_helper::tree::Dir::open(&mount.path().join(BACKUP))
         .ok()
         .filter(|dir| {
             dir.path().join(".complete").is_file() || mount.path().join(BACKUP_DONE).is_file()
@@ -1791,7 +1791,7 @@ mod tests {
         slot.write_all(&header).unwrap();
         slot.set_len(40 * MIB as u64).unwrap();
         slot.seek(SeekFrom::Start(MIB as u64)).unwrap();
-        let trailer = b"mio-root-sha256 digest 1234\n";
+        let trailer = b"miop-root-sha256 digest 1234\n";
         slot.write_all(trailer).unwrap();
         assert_eq!(
             delta_source_size(&mut slot).unwrap(),
@@ -1802,7 +1802,7 @@ mod tests {
     #[test]
     fn disk_full_mid_copy_keeps_the_completed_backup() {
         let dir = tempfile::tempdir().unwrap();
-        let live = dir.path().join("mio");
+        let live = dir.path().join("miop");
         fs::create_dir(&live).unwrap();
         fs::write(live.join("history"), b"first generation").unwrap();
         backup_data_here(dir.path()).unwrap();
@@ -1826,7 +1826,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_backup_copy_does_not_follow_a_swapped_in_link() {
-        let dir = std::env::temp_dir().join(format!("mio-nofollow-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-nofollow-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("secret"), b"root only").unwrap();
@@ -1842,7 +1842,7 @@ mod tests {
     #[test]
     fn a_pinned_backup_directory_stays_on_the_original_tree() {
         let dir = tempfile::tempdir().unwrap();
-        let live = dir.path().join("mio");
+        let live = dir.path().join("miop");
         let renamed = dir.path().join("old");
         let outside = dir.path().join("outside");
         let stage = dir.path().join("stage");
@@ -1851,7 +1851,7 @@ mod tests {
         }
         fs::write(live.join("saved"), b"profile").unwrap();
         fs::write(outside.join("saved"), b"elsewhere").unwrap();
-        let pinned = mio_helper::tree::Dir::open(&live).unwrap();
+        let pinned = miop_helper::tree::Dir::open(&live).unwrap();
         fs::rename(&live, &renamed).unwrap();
         std::os::unix::fs::symlink(&outside, &live).unwrap();
         sync_tree(&pinned, &stage, None, NOT_BACKED_UP).unwrap();

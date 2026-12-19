@@ -5,11 +5,11 @@ use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use mio_dev::http::Client;
-use mio_dev::pin::{Pin, fingerprint};
-use mio_dev::wire::{ToApp, ToDevd, line};
-use mio_dev::{from_hex, pair_proof};
-use mio_devd::{Config, Daemon};
+use miop_dev::http::Client;
+use miop_dev::pin::{Pin, fingerprint};
+use miop_dev::wire::{ToApp, ToDevd, line};
+use miop_dev::{from_hex, pair_proof};
+use miop_devd::{Config, Daemon};
 
 struct FakeApp {
     reader: BufReader<UnixStream>,
@@ -79,7 +79,7 @@ fn start_configured(
             dir.path().join("restarted").display().to_string(),
         ],
         power: vec!["true".into()],
-        app_bin: dir.path().join("mio"),
+        app_bin: dir.path().join("miop"),
         app_log: dir.path().join("player.log"),
         dev_dir: dir.path().join("dev"),
         swap_wait: Duration::from_secs(2),
@@ -101,7 +101,7 @@ fn start_configured(
             ),
         ],
         stick_dir: dir.path().join("stick"),
-        devd_bin: dir.path().join("mio-devd"),
+        devd_bin: dir.path().join("miop-devd"),
         restart_devd: vec![
             "touch".into(),
             dir.path().join("devd-restarted").display().to_string(),
@@ -280,10 +280,10 @@ fn an_untrusted_app_cannot_hand_devd_pairings() {
         ToDevd::Hello {
             cert: None,
             key: None,
-            paired: vec![mio_dev::wire::Pairing {
+            paired: vec![miop_dev::wire::Pairing {
                 id: "1".into(),
                 name: "pc".into(),
-                hash: mio_dev::token_hash(token),
+                hash: miop_dev::token_hash(token),
                 added: 0,
             }],
             control: true,
@@ -308,9 +308,9 @@ fn reuses_the_saved_certificate_and_follows_logs() {
             "echo one; echo two; sleep 30".into(),
         ],
     )]);
-    let c = rcgen::generate_simple_self_signed(vec!["mio.local".into()]).unwrap();
-    let cert = mio_dev::to_hex(c.cert.der());
-    let key = mio_dev::to_hex(&c.signing_key.serialize_der());
+    let c = rcgen::generate_simple_self_signed(vec!["miop.local".into()]).unwrap();
+    let cert = miop_dev::to_hex(c.cert.der());
+    let key = miop_dev::to_hex(&c.signing_key.serialize_der());
     let fp = fingerprint(c.cert.der());
     let token = "secret";
     let _app = FakeApp::connect(
@@ -318,10 +318,10 @@ fn reuses_the_saved_certificate_and_follows_logs() {
         ToDevd::Hello {
             cert: Some(cert),
             key: Some(key),
-            paired: vec![mio_dev::wire::Pairing {
+            paired: vec![miop_dev::wire::Pairing {
                 id: "1".into(),
                 name: "pc".into(),
-                hash: mio_dev::token_hash(token),
+                hash: miop_dev::token_hash(token),
                 added: 0,
             }],
             control: false,
@@ -348,15 +348,15 @@ fn paired_app(socket: &PathBuf) -> (FakeApp, String, &'static str) {
 }
 
 fn paired_app_with(socket: &PathBuf, control: bool) -> (FakeApp, String, &'static str, ToDevd) {
-    let c = rcgen::generate_simple_self_signed(vec!["mio.local".into()]).unwrap();
+    let c = rcgen::generate_simple_self_signed(vec!["miop.local".into()]).unwrap();
     let token = "secret";
     let hello = ToDevd::Hello {
-        cert: Some(mio_dev::to_hex(c.cert.der())),
-        key: Some(mio_dev::to_hex(&c.signing_key.serialize_der())),
-        paired: vec![mio_dev::wire::Pairing {
+        cert: Some(miop_dev::to_hex(c.cert.der())),
+        key: Some(miop_dev::to_hex(&c.signing_key.serialize_der())),
+        paired: vec![miop_dev::wire::Pairing {
             id: "1".into(),
             name: "pc".into(),
-            hash: mio_dev::token_hash(token),
+            hash: miop_dev::token_hash(token),
             added: 0,
         }],
         control,
@@ -448,7 +448,7 @@ fn remote_control_gates_changes_and_can_be_asked_for() {
         panic!("expected the remote control question");
     };
     assert_eq!(name, "pc");
-    assert_eq!(code, mio_dev::pair_code(&fp, &nonce));
+    assert_eq!(code, miop_dev::pair_code(&fp, &nonce));
     app.send(&ToDevd::Answer { id, ok: true });
     assert_eq!(
         asking.join().unwrap(),
@@ -496,7 +496,7 @@ fn remote_control_gates_changes_and_can_be_asked_for() {
 fn a_new_app_that_does_not_come_back_is_reverted() {
     let (d, socket, dir) = start(vec![]);
     let (_app, fp, token, _) = paired_app_with(&socket, true);
-    let bin = dir.path().join("mio");
+    let bin = dir.path().join("miop");
     std::fs::write(&bin, b"old app").unwrap();
     std::fs::write(dir.path().join("player.log"), "line 1\npanicked at main\n").unwrap();
     let (status, v) = send(&d, &fp, token, "PUT", "/app", b"new app");
@@ -510,7 +510,7 @@ fn a_new_app_that_does_not_come_back_is_reverted() {
 fn a_new_app_that_answers_is_kept_and_can_be_reverted() {
     let (d, socket, dir) = start(vec![]);
     let (_app, fp, token, hello) = paired_app_with(&socket, true);
-    let bin = dir.path().join("mio");
+    let bin = dir.path().join("miop");
     std::fs::write(&bin, b"old app").unwrap();
     let flag = dir.path().join("restarted");
     let restarted = {
@@ -581,7 +581,7 @@ fn saves_and_restores_profile_snapshots() {
     let (d, socket, dir) = start(vec![]);
     let (app, fp, token, hello) = paired_app_with(&socket, true);
     drop(app);
-    let root = dir.path().join("stick").join("mio");
+    let root = dir.path().join("stick").join("miop");
     let profile = root.join("machines").join("abc");
     let snaps = root.join("dev-snapshots");
     std::fs::create_dir_all(profile.join("blobs")).unwrap();
@@ -641,7 +641,7 @@ fn saves_and_restores_profile_snapshots() {
 fn defers_snapshot_when_the_profile_cannot_flush() {
     let (d, socket, dir) = start(vec![]);
     let (mut app, fp, token, _) = paired_app_with(&socket, true);
-    let root = dir.path().join("stick/mio");
+    let root = dir.path().join("stick/miop");
     let profile = root.join("machines/abc");
     let snaps = root.join("dev-snapshots");
     std::fs::create_dir_all(&profile).unwrap();
@@ -682,7 +682,7 @@ fn a_failed_restart_preserves_both_the_previous_snapshot_and_live_profile() {
         config.start_app = vec!["false".into()];
     });
     let (mut app, fp, token, _) = paired_app_with(&socket, true);
-    let root = dir.path().join("stick/mio");
+    let root = dir.path().join("stick/miop");
     let profile = root.join("machines/abc");
     let snaps = root.join("dev-snapshots");
     std::fs::create_dir_all(&profile).unwrap();
@@ -769,7 +769,7 @@ fn streams_changes_problems_and_crashes_as_events() {
     let (d, socket, dir) = start(vec![]);
     let (app, fp, token, _) = paired_app_with(&socket, false);
     let log = dir.path().join("player.log");
-    std::fs::write(&log, "mio: earlier error that is old news\n").unwrap();
+    std::fs::write(&log, "miop: earlier error that is old news\n").unwrap();
     let home = serde_json::json!({ "screen": "Home", "modal": null, "playing": null });
     let settings = serde_json::json!({ "screen": "Settings", "modal": null, "playing": null });
     let answering = answer_state(app, vec![home.clone(), home, settings]);
@@ -792,7 +792,7 @@ fn streams_changes_problems_and_crashes_as_events() {
         .append(true)
         .open(&log)
         .unwrap()
-        .write_all(b"mio: fine\nthread 'main' panicked at src/app.rs:1:1:\nboom\n")
+        .write_all(b"miop: fine\nthread 'main' panicked at src/app.rs:1:1:\nboom\n")
         .unwrap();
     let mut events = Vec::new();
     while !events
@@ -832,7 +832,7 @@ fn keeps_crashes_but_not_restarts_it_asked_for() {
         .append(true)
         .open(dir.path().join("player.log"))
         .unwrap()
-        .write_all(b"MIO: PLAYER_EXIT rc=139\n")
+        .write_all(b"MIOP: PLAYER_EXIT rc=139\n")
         .unwrap();
     std::thread::sleep(Duration::from_millis(100));
     drop(app);
@@ -849,7 +849,7 @@ fn keeps_crashes_but_not_restarts_it_asked_for() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|l| l == "MIO: PLAYER_EXIT rc=139")
+            .any(|l| l == "MIOP: PLAYER_EXIT rc=139")
     );
 }
 
@@ -910,14 +910,14 @@ fn faults_run_their_undo_when_cleared_or_due() {
     assert!(
         std::fs::read_to_string(&log)
             .unwrap()
-            .contains("table inet mio_fault")
+            .contains("table inet miop_fault")
     );
     let (_, list) = send(&d, &fp, token, "GET", "/faults", b"");
     assert_eq!(list["faults"][0]["kind"], "net-off");
     eventually("the fault undone", || {
         std::fs::read_to_string(&log)
             .unwrap()
-            .contains("nft delete table inet mio_fault")
+            .contains("nft delete table inet miop_fault")
     });
     eventually("the fault list is empty", || {
         let (_, list) = send(&d, &fp, token, "GET", "/faults", b"");
@@ -948,7 +948,7 @@ fn faults_run_their_undo_when_cleared_or_due() {
 fn swaps_devd_apart_from_the_overlay_files() {
     let (d, socket, dir) = start(vec![]);
     let (_app, fp, token, _) = paired_app_with(&socket, true);
-    let bin = dir.path().join("mio-devd");
+    let bin = dir.path().join("miop-devd");
     std::fs::write(&bin, b"devd v1").unwrap();
     assert_eq!(send(&d, &fp, token, "PUT", "/devd", b"devd v2").0, 200);
     assert_eq!(std::fs::read(&bin).unwrap(), b"devd v2");

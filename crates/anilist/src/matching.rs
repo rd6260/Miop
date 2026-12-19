@@ -1,5 +1,5 @@
-use mio_core::library::{Episode, Series, meaningful_title, series_key};
-use mio_core::parse::Kind;
+use miop_core::library::{Episode, Series, meaningful_title, series_key};
+use miop_core::parse::Kind;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Query {
@@ -387,8 +387,8 @@ pub fn best(query: &Query, candidates: &[Candidate]) -> Option<(usize, Score)> {
 mod tests {
     use std::path::PathBuf;
 
-    use mio_core::library::build_library;
-    use mio_core::media::FileEntry;
+    use miop_core::library::build_library;
+    use miop_core::media::FileEntry;
 
     use super::*;
 

@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
-use mio_core::library::Library;
-use mio_sources::drives::Place;
-use mio_store::WatchRecord;
+use miop_core::library::Library;
+use miop_sources::drives::Place;
+use miop_store::WatchRecord;
 
 use crate::fmt;
 use crate::grid::GridNav;
@@ -171,6 +171,13 @@ impl Hero {
     fn buttons(&self) -> usize {
         self.cells().len()
     }
+}
+
+/// Where the focus was on the page before it was rebuilt.
+pub struct ShelfFocus {
+    title: String,
+    col: usize,
+    top: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -412,19 +419,29 @@ impl HomeState {
         }
     }
 
-    /// The title of the focused shelf and the place on it.
-    pub fn shelf_focus(&self) -> Option<(String, usize)> {
-        let at = self
-            .nav
-            .row()
-            .checked_sub(usize::from(self.hero.is_some()))?;
-        Some((self.shelves.get(at)?.title.clone(), self.nav.col()))
+    /// The focused shelf, to find it again on a rebuilt page.
+    pub fn shelf_focus(&self) -> Option<ShelfFocus> {
+        let row = self.nav.row();
+        let at = row.checked_sub(usize::from(self.hero.is_some()))?;
+        Some(ShelfFocus {
+            title: self.shelves.get(at)?.title.clone(),
+            col: self.nav.col(),
+            top: row == 0,
+        })
     }
 
-    /// Focuses a shelf again once a rebuilt page has all of its shelves.
-    pub fn focus_shelf(&mut self, title: &str, col: usize) {
-        if let Some(at) = self.shelves.iter().position(|s| s.title == title) {
-            self.nav.select(at + usize::from(self.hero.is_some()), col);
+    /// Focuses a shelf again once a rebuilt page has all of its shelves. A focus that was at the
+    /// top of the page stays there when something new comes above its shelf.
+    pub fn focus_shelf(&mut self, focus: &ShelfFocus) {
+        let row = self
+            .shelves
+            .iter()
+            .position(|s| s.title == focus.title)
+            .map(|at| at + usize::from(self.hero.is_some()));
+        match row {
+            Some(row) if row == 0 || !focus.top => self.nav.select(row, focus.col),
+            _ if focus.top => self.nav.select(0, 0),
+            _ => {}
         }
     }
 
@@ -698,8 +715,8 @@ impl HeroTurns {
 mod tests {
     use super::cards::facts_for;
     use super::*;
-    use mio_core::library::build_library;
-    use mio_core::media::{FileEntry, MediaKey};
+    use miop_core::library::build_library;
+    use miop_core::media::{FileEntry, MediaKey};
 
     fn library() -> Library {
         build_library(
@@ -1217,16 +1234,28 @@ mod tests {
         home.push_shelf(shelf("Trending now"));
         home.push_shelf(shelf("Top rated"));
         home.nav.select(1, 2);
-        let (title, col) = home.shelf_focus().unwrap();
-        assert_eq!((title.as_str(), col), ("Top rated", 2));
+        let focus = home.shelf_focus().unwrap();
+        assert_eq!((focus.title.as_str(), focus.col), ("Top rated", 2));
 
         let mut rebuilt = HomeState::default();
         for title in ["Airing this week", "Trending now", "Top rated"] {
             rebuilt.push_shelf(shelf(title));
         }
-        rebuilt.focus_shelf(&title, col);
+        rebuilt.focus_shelf(&focus);
         assert_eq!((rebuilt.nav.row(), rebuilt.nav.col()), (2, 2));
-        rebuilt.focus_shelf("Gone", 0);
+        rebuilt.focus_shelf(&ShelfFocus {
+            title: "Gone".into(),
+            col: 0,
+            top: false,
+        });
         assert_eq!((rebuilt.nav.row(), rebuilt.nav.col()), (2, 2));
+
+        home.nav.select(0, 1);
+        let top = home.shelf_focus().unwrap();
+        rebuilt.focus_shelf(&top);
+        assert_eq!((rebuilt.nav.row(), rebuilt.nav.col()), (0, 0));
+        home.nav.select(1, 0);
+        home.focus_shelf(&top);
+        assert_eq!((home.nav.row(), home.nav.col()), (0, 1));
     }
 }

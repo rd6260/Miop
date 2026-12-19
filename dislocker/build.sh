@@ -5,7 +5,7 @@ DISLOCKER_VERSION="0.7.4"
 DISLOCKER_SHA256="c39261727a4993af13f90beec5ce1b56932f8a6d813df26e437ed0a668cf4141"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DESTDIR="${1:-$HERE/out}"
-WORK="${WORK:-${TMPDIR:-/tmp}/mio-dislocker-build}"
+WORK="${WORK:-${TMPDIR:-/tmp}/miop-dislocker-build}"
 LIBDIR=/usr/lib/x86_64-linux-gnu
 
 rm -rf "$WORK"

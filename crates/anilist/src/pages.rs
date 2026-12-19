@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use mio_store::Store;
-use mio_util::hash::fnv64;
+use miop_store::Store;
+use miop_util::hash::fnv64;
 use serde::{Deserialize, Serialize};
 
 use crate::api::Filter;
@@ -190,11 +190,11 @@ impl Pages {
             match serde_json::to_vec(&saving) {
                 Ok(bytes) => {
                     if let Err(e) = store.set_blob(&key.blob(), &bytes) {
-                        eprintln!("mio: cannot cache a browse page: {e:#}");
+                        eprintln!("miop: cannot cache a browse page: {e:#}");
                     }
                     store.share(SHARED_PAGE, &key.text, &bytes);
                 }
-                Err(e) => eprintln!("mio: cannot save a browse page: {e}"),
+                Err(e) => eprintln!("miop: cannot save a browse page: {e}"),
             }
         }
         let ttl = key.ttl(shows.is_empty(), borrowed);
@@ -212,7 +212,7 @@ impl Pages {
 
 #[cfg(test)]
 mod tests {
-    use mio_store::MemoryStore;
+    use miop_store::MemoryStore;
 
     use crate::save;
 

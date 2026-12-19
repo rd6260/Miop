@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use mio_store::Store;
+use miop_store::Store;
 
 const PREFIX: &str = "bt_buttons.";
 
@@ -166,7 +166,7 @@ pub fn save(store: &dyn Store, address: &str, buttons: &DeviceButtons) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_store::MemoryStore;
+    use miop_store::MemoryStore;
 
     #[test]
     fn devices_start_with_the_mockup_defaults() {

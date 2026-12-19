@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use mio_core::resume::{Progress, ResumeState, classify};
-use mio_store::{WatchRecord, torrent_history};
+use miop_core::resume::{Progress, ResumeState, classify};
+use miop_store::{WatchRecord, torrent_history};
 use slint::{ComponentHandle, Image};
 
 use super::menu::{MenuKey, menu_items, menu_key};
@@ -251,7 +251,7 @@ impl App {
         let (play, series, record) = (menu.play.clone(), menu.series, menu.record.clone());
         let details = menu.details.clone();
         self.close_card_menu();
-        let now = mio_util::time::unix_now();
+        let now = miop_util::time::unix_now();
         let action = match item {
             Item::Play => Some(play),
             Item::StartOver => {
@@ -262,7 +262,7 @@ impl App {
                         ..r
                     };
                     if let Err(e) = self.store.save_watch(&fresh) {
-                        eprintln!("mio: cannot save progress: {e:#}");
+                        eprintln!("miop: cannot save progress: {e:#}");
                     }
                 }
                 Some(play)
@@ -280,7 +280,7 @@ impl App {
                         self.store.forget_watch(&r.key)
                     };
                     if let Err(e) = result {
-                        eprintln!("mio: cannot change the history: {e:#}");
+                        eprintln!("miop: cannot change the history: {e:#}");
                     }
                     if item == Item::Watched
                         && let Some((show, episode)) = self.key_for_write(&r.key, series)

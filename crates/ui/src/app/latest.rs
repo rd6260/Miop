@@ -37,7 +37,7 @@ impl Latest {
                 });
             });
         if let Err(e) = spawned {
-            eprintln!("mio: cannot start {name}: {e}");
+            eprintln!("miop: cannot start {name}: {e}");
         }
     }
 }

@@ -52,7 +52,7 @@ fn header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
         .map(|(_, v)| v.as_str())
 }
 
-pub use mio_util::percent::{decode, encode_path as encode};
+pub use miop_util::percent::{decode, encode_path as encode};
 
 #[derive(Debug, Clone)]
 pub struct Request {
@@ -225,7 +225,7 @@ pub struct Client {
 impl Client {
     pub fn connect(&self) -> io::Result<(Tls, String)> {
         let config = client_config(self.pin.clone()).map_err(io::Error::other)?;
-        let name = ServerName::try_from("mio.local").map_err(io::Error::other)?;
+        let name = ServerName::try_from("miop.local").map_err(io::Error::other)?;
         let mut conn = ClientConnection::new(config, name).map_err(io::Error::other)?;
         let mut tcp = TcpStream::connect_timeout(&self.addr, Duration::from_secs(5))?;
         tcp.set_read_timeout(Some(Duration::from_secs(10)))?;
@@ -263,11 +263,11 @@ impl Client {
         let command = if self.command.is_empty() {
             String::new()
         } else {
-            format!("X-Mio-Command: {}\r\n", self.command)
+            format!("X-Miop-Command: {}\r\n", self.command)
         };
         write!(
             tls,
-            "{method} {path} HTTP/1.1\r\nHost: mio.local\r\n{auth}{command}Content-Length: {}\r\nConnection: close\r\n\r\n",
+            "{method} {path} HTTP/1.1\r\nHost: miop.local\r\n{auth}{command}Content-Length: {}\r\nConnection: close\r\n\r\n",
             body.len()
         )?;
         tls.write_all(body)?;

@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use mio_system::Power;
+use miop_system::Power;
 use slint::{ComponentHandle, Image, ModelRc, VecModel};
 
 use super::{App, post, with_app};
@@ -212,7 +212,7 @@ impl App {
         let tiles = if self.has_wifi_tile() {
             let (sub, on) = if self.pppoe.status.connected {
                 ("PPPoE".to_string(), true)
-            } else if self.net.wired && mio_system::routed() {
+            } else if self.net.wired && miop_system::routed() {
                 ("Wired".to_string(), true)
             } else if self.net.status.label().is_empty() {
                 ("Not connected".to_string(), false)
@@ -233,7 +233,7 @@ impl App {
             Vec::new()
         };
         let mut tiles = tiles;
-        if let Some((on, sub)) = mio_ui_state::vpn::tile_sub(&self.vpn.profiles, &self.vpn.machine)
+        if let Some((on, sub)) = miop_ui_state::vpn::tile_sub(&self.vpn.profiles, &self.vpn.machine)
         {
             tiles.push(TileData {
                 id: VPN_TILE,
@@ -306,7 +306,7 @@ impl App {
         g.set_battery_left(self.energy.eta.text(self.energy.battery).into());
         g.set_date(
             calendar::date_label(calendar::day_of(
-                mio_util::time::unix_now(),
+                miop_util::time::unix_now(),
                 calendar::local_offset(),
             ))
             .into(),
@@ -598,7 +598,7 @@ impl App {
         } else if self.energy.keep_awake.take().is_none() {
             self.energy.keep_awake_asked = true;
             std::thread::spawn(move || {
-                let held = mio_system::inhibit(mio_system::Inhibit::KeepAwake);
+                let held = miop_system::inhibit(miop_system::Inhibit::KeepAwake);
                 post(move |app| {
                     if app.energy.keep_awake_request != request {
                         return;
@@ -607,7 +607,7 @@ impl App {
                     match held {
                         Ok(held) => app.energy.keep_awake = Some(held),
                         Err(error) => {
-                            eprintln!("mio: cannot keep the machine awake: {error:#}");
+                            eprintln!("miop: cannot keep the machine awake: {error:#}");
                             app.push_toast(
                                 Toast::new(Kind::Warn, "coffee", "Couldn't keep the device awake")
                                     .key("keep-awake"),

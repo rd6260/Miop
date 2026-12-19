@@ -1,5 +1,5 @@
-use mio_system::Battery;
-use mio_util::fmt::human_rate;
+use miop_system::Battery;
+use miop_util::fmt::human_rate;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Link {
@@ -210,7 +210,7 @@ mod tests {
         Some(Battery {
             percent: 50,
             charging,
-            flow: Some(mio_system::Flow {
+            flow: Some(miop_system::Flow {
                 now,
                 full: 50_000_000,
                 rate,

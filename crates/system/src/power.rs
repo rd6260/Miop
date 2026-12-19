@@ -22,10 +22,10 @@ impl Power {
 
 pub fn power(action: Power) -> Result<()> {
     if !cfg!(target_os = "linux") {
-        bail!("{} is only available on the Mio image", action.verb());
+        bail!("{} is only available on the Miop image", action.verb());
     }
-    if mio_helper::remote() {
-        return mio_helper::call(crate::privileged::POWER, &action);
+    if miop_helper::remote() {
+        return miop_helper::call(crate::privileged::POWER, &action);
     }
     power_here(action)
 }
@@ -48,11 +48,11 @@ pub enum Inhibit {
 impl Inhibit {
     fn spec(self) -> (&'static str, &'static str, &'static str, &'static str) {
         match self {
-            Inhibit::KeepAwake => ("idle:handle-lid-switch", "Mio", "Keep awake", "block"),
-            Inhibit::SleepDelay => ("sleep", "Mio", "Saving the playback position", "delay"),
+            Inhibit::KeepAwake => ("idle:handle-lid-switch", "Miop", "Keep awake", "block"),
+            Inhibit::SleepDelay => ("sleep", "Miop", "Saving the playback position", "delay"),
             Inhibit::Update => (
                 "shutdown:sleep:idle:handle-power-key:handle-suspend-key:handle-hibernate-key:handle-lid-switch",
-                "Mio",
+                "Miop",
                 "Writing the update",
                 "block",
             ),
@@ -64,13 +64,13 @@ pub struct Inhibitor {
     #[cfg(target_os = "linux")]
     _fd: Option<zbus::zvariant::OwnedFd>,
     #[cfg(target_os = "linux")]
-    _remote: Option<mio_helper::Held>,
+    _remote: Option<miop_helper::Held>,
 }
 
 pub fn inhibit(kind: Inhibit) -> Result<Inhibitor> {
     #[cfg(target_os = "linux")]
-    if mio_helper::remote() {
-        let held = mio_helper::Held::take(crate::privileged::INHIBIT, &kind)?;
+    if miop_helper::remote() {
+        let held = miop_helper::Held::take(crate::privileged::INHIBIT, &kind)?;
         return Ok(Inhibitor {
             _fd: None,
             _remote: Some(held),
@@ -97,7 +97,7 @@ pub fn inhibit_here(kind: Inhibit) -> Result<Inhibitor> {
 
 #[cfg(not(target_os = "linux"))]
 pub fn inhibit_here(kind: Inhibit) -> Result<Inhibitor> {
-    bail!("{} is only available on the Mio image", kind.spec().2)
+    bail!("{} is only available on the Miop image", kind.spec().2)
 }
 
 pub struct SleepLock {
@@ -110,13 +110,13 @@ pub fn watch_sleep(
     on_resume: impl Fn() + Send + 'static,
 ) {
     let spawned = std::thread::Builder::new()
-        .name("mio-sleep".into())
+        .name("miop-sleep".into())
         .spawn(move || {
             let mut backoff = std::time::Duration::from_secs(1);
             loop {
                 let started = std::time::Instant::now();
                 if let Err(e) = sleeps(&on_sleep, &on_resume) {
-                    eprintln!("mio: cannot watch for sleep: {e}");
+                    eprintln!("miop: cannot watch for sleep: {e}");
                 }
                 if started.elapsed() > std::time::Duration::from_secs(30) {
                     backoff = std::time::Duration::from_secs(1);
@@ -126,7 +126,7 @@ pub fn watch_sleep(
             }
         });
     if let Err(e) = spawned {
-        eprintln!("mio: cannot start the sleep watcher: {e}");
+        eprintln!("miop: cannot start the sleep watcher: {e}");
     }
 }
 
@@ -157,7 +157,7 @@ fn sleeps(on_sleep: &dyn Fn(SleepLock), on_resume: &dyn Fn()) -> zbus::Result<()
 #[cfg(target_os = "linux")]
 fn delay_lock() -> Option<Inhibitor> {
     inhibit(Inhibit::SleepDelay)
-        .inspect_err(|e| eprintln!("mio: cannot delay sleep: {e:#}"))
+        .inspect_err(|e| eprintln!("miop: cannot delay sleep: {e:#}"))
         .ok()
 }
 

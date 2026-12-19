@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
-use mio_system::bluetooth::{Device, Event, Snapshot};
-use mio_system::pad::PadInfo;
+use miop_system::bluetooth::{Device, Event, Snapshot};
+use miop_system::pad::PadInfo;
 
 use crate::pad::family_name;
 use crate::settings::BtRow;
@@ -241,8 +241,8 @@ pub fn gamepad_rows(pads: &[PadInfo], snap: &Snapshot) -> Vec<GamepadRow> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_system::bluetooth::DeviceKind;
-    use mio_system::pad::Family;
+    use miop_system::bluetooth::DeviceKind;
+    use miop_system::pad::Family;
 
     const PAD: &str = "AA:00:00:00:00:01";
     const BUDS: &str = "AA:00:00:00:00:02";

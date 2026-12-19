@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
-use mio_system::eap::{Enterprise, Inner, Method, Slot, read_blob};
-use mio_system::wifi::{self, Network};
-use mio_ui_state::eap_form::{EapForm, Field};
+use miop_system::eap::{Enterprise, Inner, Method, Slot, read_blob};
+use miop_system::wifi::{self, Network};
+use miop_ui_state::eap_form::{EapForm, Field};
 use slint::ComponentHandle;
 
 use super::{App, post, with_app};
@@ -20,7 +20,7 @@ pub(super) struct EapUi {
     attempt: u64,
 }
 
-pub(super) fn saved(store: &dyn mio_store::Store, ssid: &str) -> Option<Enterprise> {
+pub(super) fn saved(store: &dyn miop_store::Store, ssid: &str) -> Option<Enterprise> {
     let text = store
         .setting(&wifi::enterprise_setting_name(ssid))
         .ok()
@@ -286,7 +286,7 @@ impl App {
         &mut self,
         attempt: u64,
         slot: Slot,
-        read: Option<(mio_system::eap::Blob, Option<mio_system::eap::Blob>)>,
+        read: Option<(miop_system::eap::Blob, Option<miop_system::eap::Blob>)>,
     ) {
         if attempt != self.eap.attempt {
             return;
@@ -378,7 +378,7 @@ impl App {
                     self.store.remove_setting(&key)
                 };
                 if let Err(e) = stored {
-                    eprintln!("mio: cannot keep the sign-in for {}: {e:#}", network.ssid);
+                    eprintln!("miop: cannot keep the sign-in for {}: {e:#}", network.ssid);
                 }
                 if current {
                     self.close_eap_form();

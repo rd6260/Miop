@@ -73,7 +73,7 @@ const LIBMPV_SHA256: &str = "efc719eff3dc5954b4a5efc800632808bcec01cc9034940dd14
 const TEST_CLIP: &str = ".local/media/bbb_1080_h264.mp4";
 
 pub fn distro() -> String {
-    env::var("MIO_DISTRO").unwrap_or_else(|_| "mio-build".into())
+    env::var("MIOP_DISTRO").unwrap_or_else(|_| "miop-build".into())
 }
 
 pub fn ensure_build_host() -> Result<(), String> {
@@ -95,7 +95,7 @@ pub fn uses_container() -> bool {
 }
 
 pub fn container_runtime() -> Option<String> {
-    if let Ok(rt) = env::var("MIO_CONTAINER_ENGINE")
+    if let Ok(rt) = env::var("MIOP_CONTAINER_ENGINE")
         && !rt.trim().is_empty()
     {
         return Some(rt);
@@ -117,7 +117,7 @@ pub fn ensure_container_image() -> Result<(String, String), String> {
              Install `docker` or `podman` and re-run this command (xtask will build and run the \
              Debian 13 container automatically), or run directly once Docker is installed:\n\n  \
              docker run --rm -it --privileged --network=host -v \"$PWD:/work\" -w /work \
-             -v mio-build-cache:/var/tmp/mio-build debian:trixie bash -c '\
+             -v miop-build-cache:/var/tmp/miop-build debian:trixie bash -c '\
              apt-get update && apt-get install -y curl git && \
              curl -sSf https://sh.rustup.rs | sh -s -- -y && \
              PATH=\"$HOME/.cargo/bin:$PATH\" cargo x image'"
@@ -164,7 +164,7 @@ fn builder_image_tag() -> Result<String, String> {
         .take(6)
         .map(|b| format!("{b:02x}"))
         .collect();
-    Ok(format!("mio-builder:{hex}"))
+    Ok(format!("miop-builder:{hex}"))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -765,7 +765,7 @@ mod tests {
 
     #[test]
     fn has_command_rejects_missing_binary() {
-        assert!(!has_command("mio-definitely-not-a-real-command-12345"));
+        assert!(!has_command("miop-definitely-not-a-real-command-12345"));
     }
 
     #[cfg(unix)]
@@ -777,7 +777,7 @@ mod tests {
     #[test]
     fn builder_image_tag_is_deterministic_hex() {
         let tag = builder_image_tag().expect("Dockerfile should be readable");
-        let suffix = tag.strip_prefix("mio-builder:").expect("prefix");
+        let suffix = tag.strip_prefix("miop-builder:").expect("prefix");
         assert_eq!(suffix.len(), 12);
         assert!(suffix.chars().all(|c| c.is_ascii_hexdigit()));
         assert_eq!(tag, builder_image_tag().unwrap());

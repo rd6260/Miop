@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-const REPO: &str = "heyngra/Mio";
-const AGENT: &str = concat!("mio-flasher/", env!("CARGO_PKG_VERSION"));
+const REPO: &str = "rd6260/Miop";
+const AGENT: &str = concat!("miop-flasher/", env!("CARGO_PKG_VERSION"));
 const SIGNING_START: &str = "2026-11-23";
 
 #[derive(Clone, Debug)]
@@ -39,7 +39,7 @@ fn token() -> Option<String> {
 }
 
 fn repo() -> String {
-    std::env::var("MIO_FLASHER_REPO").unwrap_or_else(|_| REPO.to_string())
+    std::env::var("MIOP_FLASHER_REPO").unwrap_or_else(|_| REPO.to_string())
 }
 
 fn agent() -> ureq::Agent {
@@ -165,10 +165,10 @@ mod tests {
 
     const BODY: &str = r#"[
       {"tag_name":"v0.4.0-rc.2","prerelease":true,"draft":false,"published_at":"2026-11-14T10:00:00Z",
-       "assets":[{"name":"mio-0.4.0-rc.2.img.xz","size":431000000,"url":"https://api/1","browser_download_url":"https://dl/1"}]},
+       "assets":[{"name":"miop-0.4.0-rc.2.img.xz","size":431000000,"url":"https://api/1","browser_download_url":"https://dl/1"}]},
       {"tag_name":"v0.4.1","prerelease":false,"draft":true,"published_at":null,"assets":[]},
       {"tag_name":"v0.4.0","prerelease":false,"draft":false,"published_at":"2026-11-20T10:00:00Z",
-       "assets":[{"name":"mio-0.4.0.img.xz","size":432013312,"url":"https://api/2","browser_download_url":"https://dl/2"},
+       "assets":[{"name":"miop-0.4.0.img.xz","size":432013312,"url":"https://api/2","browser_download_url":"https://dl/2"},
                  {"name":"SHA256SUMS","size":500,"url":"https://api/3","browser_download_url":"https://dl/3"},
                  {"name":"SHA256SUMS.sig","size":64,"url":"https://api/4","browser_download_url":"https://dl/4"}]},
       {"tag_name":"v0.3.2","prerelease":false,"draft":false,"published_at":"2026-11-02T10:00:00Z","assets":[]}

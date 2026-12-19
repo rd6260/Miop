@@ -8,9 +8,9 @@ use crate::fmt;
 use crate::icons::icon;
 use crate::status::volume_icon;
 use crate::{Player, Seg};
-use mio_core::chapters::{auto_skip_target, skip};
-use mio_core::chapters::{chapter_at, segments};
-use mio_core::upnext::{card_at, card_change};
+use miop_core::chapters::{auto_skip_target, skip};
+use miop_core::chapters::{chapter_at, segments};
+use miop_core::upnext::{card_at, card_change};
 use slint::{ComponentHandle, ModelRc, TimerMode, VecModel};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -136,7 +136,7 @@ impl App {
         p.set_buffer_peers(peers.into());
         p.set_buffer_vpn(
             stream
-                .map_or("", |_| mio_ui_state::vpn::buffer_chip(self.vpn_route()))
+                .map_or("", |_| miop_ui_state::vpn::buffer_chip(self.vpn_route()))
                 .into(),
         );
         let stats = if self.show_stats {
@@ -299,7 +299,7 @@ impl App {
         if draws != seen || !moving {
             if let Some(since) = since {
                 eprintln!(
-                    "mio: video drawing again after {:.1} s",
+                    "miop: video drawing again after {:.1} s",
                     since.elapsed().as_secs_f64()
                 );
             }
@@ -314,7 +314,7 @@ impl App {
         if since.is_none() && position - from >= STALL_AFTER {
             self.view.watch.2 = Some(Instant::now());
             eprintln!(
-                "mio: no video frames while playback moved {:.1} s (frame pending {}, ui passes {}, controls {}, hwdec {}, output {})",
+                "miop: no video frames while playback moved {:.1} s (frame pending {}, ui passes {}, controls {}, hwdec {}, output {})",
                 position - from,
                 self.player.frame_pending(),
                 self.counters.ui_passes.load(Ordering::Relaxed),
@@ -354,13 +354,13 @@ impl App {
             let thumb = self
                 .meta
                 .data
-                .image(&info.image, mio_anilist::ArtKind::Still);
+                .image(&info.image, miop_anilist::ArtKind::Still);
             return (show, format!("Episode {episode}, {}", info.title), thumb);
         }
         let series = self.live.playing.as_ref().and_then(|p| p.series);
         let (show, episode) = match next {
             super::super::Next::File(path) => {
-                let key = mio_core::media::MediaKey::from_path(path);
+                let key = miop_core::media::MediaKey::from_path(path);
                 let series = series
                     .filter(|i| {
                         self.library

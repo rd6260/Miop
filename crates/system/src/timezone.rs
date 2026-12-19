@@ -142,7 +142,7 @@ pub fn offset_text() -> String {
 
 #[cfg(target_os = "linux")]
 pub fn offset_minutes() -> i64 {
-    offset_minutes_at(mio_util::time::unix_now())
+    offset_minutes_at(miop_util::time::unix_now())
 }
 
 #[cfg(target_os = "linux")]
@@ -175,12 +175,12 @@ pub fn offset_minutes_at(_t: i64) -> i64 {
 pub const GEO_URL: &str = "https://ipapi.co/timezone/";
 
 pub fn guess() -> Option<String> {
-    let agent = mio_http::agent(mio_http::Timeouts::new(4, 5, 10));
+    let agent = miop_http::agent(miop_http::Timeouts::new(4, 5, 10));
     let mut reply = agent.get(GEO_URL).call().ok()?;
     if !reply.status().is_success() {
         return None;
     }
-    let body = mio_http::read_body(&mut reply, 256).ok()?;
+    let body = miop_http::read_body(&mut reply, 256).ok()?;
     zone_from_reply(&String::from_utf8_lossy(&body), |name| {
         std::path::Path::new("/usr/share/zoneinfo")
             .join(name)

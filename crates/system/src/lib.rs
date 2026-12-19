@@ -35,9 +35,9 @@ pub use net::{ppp_up, routed, wired_iface, wired_present, wired_up};
 pub use power::{Inhibit, Inhibitor, Power, SleepLock, inhibit, power, watch_sleep};
 pub use touchpad::set_natural_scroll;
 
-pub use mio_store::devmode::Mode as DeveloperMode;
+pub use miop_store::devmode::Mode as DeveloperMode;
 
-const DEVELOPER_UNITS: [&str; 2] = ["mio-logs.service", "mio-devd.service"];
+const DEVELOPER_UNITS: [&str; 2] = ["miop-logs.service", "miop-devd.service"];
 
 pub fn developer_services(on: bool) -> DeveloperMode {
     developer_mode_or(try_developer_services(on), on)
@@ -51,8 +51,8 @@ pub fn try_developer_services(on: bool) -> Result<DeveloperMode> {
             DeveloperMode::Off
         });
     }
-    if mio_helper::remote() {
-        return mio_helper::call(privileged::DEVELOPER, &on);
+    if miop_helper::remote() {
+        return miop_helper::call(privileged::DEVELOPER, &on);
     }
     try_developer_services_here(on)
 }
@@ -69,8 +69,8 @@ pub fn try_developer_at_start(wanted: bool) -> Result<DeveloperMode> {
             DeveloperMode::Off
         });
     }
-    if mio_helper::remote() {
-        return mio_helper::call(privileged::DEVELOPER_MODE, &());
+    if miop_helper::remote() {
+        return miop_helper::call(privileged::DEVELOPER_MODE, &());
     }
     if wanted {
         try_developer_services_here(true)
@@ -99,7 +99,7 @@ pub fn developer_services_here(on: bool) -> DeveloperMode {
 
 fn developer_mode_or(result: Result<DeveloperMode>, on: bool) -> DeveloperMode {
     result.unwrap_or_else(|e| {
-        eprintln!("mio: developer mode: {e:#}");
+        eprintln!("miop: developer mode: {e:#}");
         if on {
             DeveloperMode::Off
         } else {
@@ -111,7 +111,7 @@ fn developer_mode_or(result: Result<DeveloperMode>, on: bool) -> DeveloperMode {
 fn try_developer_services_here(on: bool) -> Result<DeveloperMode> {
     change_developer_services(
         on,
-        |mode| mio_store::devmode::set_mode_here(mode).context("could not save developer mode"),
+        |mode| miop_store::devmode::set_mode_here(mode).context("could not save developer mode"),
         developer_units,
         clear_developer_pairing,
     )
@@ -140,7 +140,7 @@ fn change_developer_services(
 }
 
 fn clear_developer_pairing() -> Result<()> {
-    let files = [mio_store::devmode::CODE, mio_store::devmode::PIN];
+    let files = [miop_store::devmode::CODE, miop_store::devmode::PIN];
     let [code, pin] = files.map(|file| match std::fs::remove_file(file) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -151,7 +151,7 @@ fn clear_developer_pairing() -> Result<()> {
 
 pub(crate) fn developer_request_here(on: bool) -> Result<DeveloperMode> {
     if on {
-        mio_store::devmode::arm_here()
+        miop_store::devmode::arm_here()
     } else {
         try_developer_services_here(false)
     }

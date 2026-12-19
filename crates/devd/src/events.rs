@@ -1,7 +1,7 @@
 use std::io::{self, BufReader, ErrorKind, Write};
 use std::time::Duration;
 
-use mio_dev::http::{Request, stream_head};
+use miop_dev::http::{Request, stream_head};
 use serde_json::{Value, json};
 
 use crate::logindex::monotonic;
@@ -73,7 +73,7 @@ impl Daemon {
                         log_at = *t + 1e-6;
                     }
                     for (_, line) in lines {
-                        if let Some(level) = mio_dev::log_level(&line) {
+                        if let Some(level) = miop_dev::log_level(&line) {
                             batch.push(json!({ "event": "log", "level": level, "line": line }));
                         }
                     }

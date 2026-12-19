@@ -1,5 +1,5 @@
-use mio_accounts::{Change, Entry, ListStatus, Provider};
-use mio_anilist::ArtKind;
+use miop_accounts::{Change, Entry, ListStatus, Provider};
+use miop_anilist::ArtKind;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::listui::ListTarget;

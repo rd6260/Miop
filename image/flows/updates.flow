@@ -3,7 +3,7 @@ expect up screen=Home !modal
 tap Settings
 until screen=Settings
 tap 267 692
-until "text:THIS STICK" "text:Mio version" "text:Update feed"
+until "text:THIS STICK" "text:Miop version" "text:Update feed"
 tap "Update feed"
 until text:Save
 key esc

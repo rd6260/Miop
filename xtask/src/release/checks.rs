@@ -34,19 +34,19 @@ fn act(head: &str, receipt: &Path) -> Command {
             "-j",
             "release-tests",
             "-P",
-            "mio-local=-self-hosted",
+            "miop-local=-self-hosted",
             "--no-cache-server",
         ])
         .args([
             "--env",
-            &format!("MIO_ROOT={}", bash_path(&root)),
+            &format!("MIOP_ROOT={}", bash_path(&root)),
             "--env",
-            &format!("MIO_TEST_HEAD={head}"),
+            &format!("MIOP_TEST_HEAD={head}"),
             "--env",
-            &format!("MIO_RECEIPT={}", bash_path(receipt)),
+            &format!("MIOP_RECEIPT={}", bash_path(receipt)),
         ]);
     if let Ok(exe) = std::env::current_exe() {
-        cmd.args(["--env", &format!("MIO_XTASK={}", bash_path(&exe))]);
+        cmd.args(["--env", &format!("MIOP_XTASK={}", bash_path(&exe))]);
     }
     for flag in ["--secret-file", "--env-file", "--var-file", "--input-file"] {
         cmd.arg(flag).arg(receipt.with_extension("unused"));
@@ -84,7 +84,7 @@ pub(super) fn run(
                 "clippy",
                 "--workspace",
                 "--exclude",
-                "mio-preview",
+                "miop-preview",
                 "--locked",
                 "--lib",
                 "--bins",
@@ -111,7 +111,7 @@ pub(super) fn run(
                 "test",
                 "--workspace",
                 "--exclude",
-                "mio-preview",
+                "miop-preview",
                 "--locked",
                 "--lib",
                 "--bins",
@@ -195,7 +195,7 @@ fn dashboard(
                     ])
                     .areas(f.area());
                     let mut lines = vec![
-                        Line::from(" Mio   Release checks").cyan().bold(),
+                        Line::from(" Miop   Release checks").cyan().bold(),
                         Line::default(),
                     ];
                     for (j, label) in names.iter().enumerate() {

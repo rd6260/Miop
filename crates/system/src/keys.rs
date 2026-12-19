@@ -302,7 +302,7 @@ pub fn watch(
     let inotify = evdev::watch_dir()?;
     let mut devices = evdev::devices()?;
     std::thread::Builder::new()
-        .name("mio-keys".into())
+        .name("miop-keys".into())
         .spawn(move || {
             let mut repeat = Repeat::default();
             for device in &devices {

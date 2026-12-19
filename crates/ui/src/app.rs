@@ -6,14 +6,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use mio_core::chapters::skip_target;
-use mio_core::library::{Library, build_library};
-use mio_core::media::{FileEntry, MediaKey};
-use mio_core::resume::{Progress, resume_position, worth_saving};
-use mio_player::{Player, PlayerConfig, State};
-use mio_sources::drives::{self, Place};
-use mio_store::{Store, WatchRecord};
-use mio_system::stick::Stick;
+use miop_core::chapters::skip_target;
+use miop_core::library::{Library, build_library};
+use miop_core::media::{FileEntry, MediaKey};
+use miop_core::resume::{Progress, resume_position, worth_saving};
+use miop_player::{Player, PlayerConfig, State};
+use miop_sources::drives::{self, Place};
+use miop_store::{Store, WatchRecord};
+use miop_system::stick::Stick;
 
 use slint::{ComponentHandle, SharedString, Timer, TimerMode};
 
@@ -124,9 +124,9 @@ pub struct Deps {
     pub data: DataState,
     pub unbound: bool,
     /// The same store as `store`, to put the signed-in profile in place.
-    pub split: Arc<mio_store::SplitStore>,
+    pub split: Arc<miop_store::SplitStore>,
     /// Where profiles are kept, if they can be.
-    pub profiles: Option<mio_store::profiles::Profiles>,
+    pub profiles: Option<miop_store::profiles::Profiles>,
 }
 
 pub fn refresh() {
@@ -256,11 +256,11 @@ struct Search {
 
 #[derive(Default)]
 struct AniSearch {
-    filter: Option<mio_anilist::Filter>,
+    filter: Option<miop_anilist::Filter>,
     token: u64,
     page: u32,
-    raw: Vec<Arc<mio_anilist::Show>>,
-    shows: Vec<Arc<mio_anilist::Show>>,
+    raw: Vec<Arc<miop_anilist::Show>>,
+    shows: Vec<Arc<miop_anilist::Show>>,
     more: bool,
     loading: bool,
     failed: bool,
@@ -306,7 +306,7 @@ impl SearchStatus {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ListFacet {
-    Status(mio_accounts::ListStatus),
+    Status(miop_accounts::ListStatus),
     NotOnList,
 }
 
@@ -374,8 +374,8 @@ struct PlayerView {
     next_cancelled: bool,
     next: timers::Rearm,
     auto_skipped: Option<u64>,
-    skips: Vec<mio_core::chapters::Chapter>,
-    fetched: Vec<mio_core::chapters::Chapter>,
+    skips: Vec<miop_core::chapters::Chapter>,
+    fetched: Vec<miop_core::chapters::Chapter>,
     skips_asked: bool,
     skips_noted: bool,
     stats_window: (Instant, u64, f64),
@@ -388,7 +388,7 @@ struct PlayerLive {
     display_hz: Arc<AtomicU64>,
     tune: crate::tune::Tune,
     playing: Option<Playing>,
-    thumbs: std::cell::OnceCell<Option<mio_player::Thumbnailer>>,
+    thumbs: std::cell::OnceCell<Option<miop_player::Thumbnailer>>,
     thumb_cache: crate::thumbs::NearCache<slint::Image>,
     tick_timer: Timer,
     overlay_timer: Timer,
@@ -512,7 +512,7 @@ pub struct App {
     prefs_timer: Timer,
     stick: Option<Stick>,
     stick_attached: Arc<std::sync::atomic::AtomicBool>,
-    stick_return: Option<mio_system::stick::ReturnWatcher>,
+    stick_return: Option<miop_system::stick::ReturnWatcher>,
     data: DataState,
     unbound: bool,
     sound: sound::Sound,
@@ -523,7 +523,7 @@ pub struct App {
     profile: profilesui::ProfileUi,
     ejecting: bool,
     stick_back_waiting: bool,
-    deleted: Option<mio_store::torrent_history::Removed>,
+    deleted: Option<miop_store::torrent_history::Removed>,
     home_history: bool,
     overlays: crate::overlays::Overlays,
     toast_timer: Timer,
@@ -541,7 +541,7 @@ pub struct App {
     eap: eapui::EapUi,
     pppoe: pppoeui::PppoeUi,
     bitlocker: bitlockerui::BitlockerUi,
-    aliases: Arc<mio_store::AliasStore>,
+    aliases: Arc<miop_store::AliasStore>,
     accounts: accountsui::AccountsState,
     vpn: vpn::VpnUi,
     pads: gamepad::Gamepads,
@@ -549,7 +549,7 @@ pub struct App {
 
 fn log_ui() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("MIO_LOG_UI").is_some())
+    *ON.get_or_init(|| std::env::var_os("MIOP_LOG_UI").is_some())
 }
 
 fn screen_view(screen: Screen, first_run: bool, choices: bool) -> ScreenView {
@@ -668,7 +668,7 @@ impl App {
             }
             Err(error) => {
                 self.scan_roots.remove(&root);
-                eprintln!("mio: cannot scan {}: {error}", root.display());
+                eprintln!("miop: cannot scan {}: {error}", root.display());
                 let name = root
                     .file_name()
                     .unwrap_or(root.as_os_str())
@@ -744,13 +744,13 @@ impl App {
         let keys = self.saved_bitlocker_keys();
         std::thread::spawn(move || {
             if let Err(e) = drives::mount_host_drives_readonly() {
-                eprintln!("mio: mounting drives failed: {e:#}");
+                eprintln!("miop: mounting drives failed: {e:#}");
             }
             bitlockerui::unlock_remembered(&keys);
             let places = drives::places();
             let usage = data_dir
                 .as_deref()
-                .and_then(mio_system::machine::space)
+                .and_then(miop_system::machine::space)
                 .filter(|s| s.total > 0)
                 .map(|s| (s.free, Some(1.0 - s.free as f32 / s.total as f32)));
             post(move |app| {
@@ -769,17 +769,17 @@ impl App {
             if shared || old.is_dir() {
                 continue;
             }
-            match mio_store::keys::move_folder(&**self.aliases.inner(), old, new) {
+            match miop_store::keys::move_folder(&**self.aliases.inner(), old, new) {
                 Ok(n) => moved += n,
                 Err(e) => eprintln!(
-                    "mio: cannot move {} to {}: {e:#}",
+                    "miop: cannot move {} to {}: {e:#}",
                     old.display(),
                     new.display()
                 ),
             }
         }
         if moved > 0 {
-            eprintln!("mio: moved {moved} saved items to the new drive folder names");
+            eprintln!("miop: moved {moved} saved items to the new drive folder names");
             self.refresh_keys();
             self.start_scan();
         }
@@ -891,7 +891,7 @@ impl App {
         if self.home_history {
             let offset = crate::calendar::local_offset();
             let today = crate::calendar::start_of(
-                crate::calendar::day_of(mio_util::time::unix_now(), offset),
+                crate::calendar::day_of(miop_util::time::unix_now(), offset),
                 offset,
             );
             self.home = HomeState::history(&history, &self.library, today);
@@ -978,14 +978,14 @@ impl App {
         for shelf in self.anilist_shelves() {
             self.home.push_shelf(shelf);
         }
-        if let Some((title, col)) = focus {
-            self.home.focus_shelf(&title, col);
+        if let Some(focus) = focus {
+            self.home.focus_shelf(&focus);
         }
         self.ask_home_lists();
     }
 
     fn airing_shelf(&self) -> Option<crate::home::Shelf> {
-        let now = mio_util::time::unix_now();
+        let now = miop_util::time::unix_now();
         let offset = crate::calendar::local_offset();
         let mut airing: Vec<(i64, usize, u32)> = self
             .library
@@ -1089,7 +1089,7 @@ impl App {
             Screen::SignInStep => (
                 String::new(),
                 self.sign_in_rows(),
-                self.accounts.nav.index(),
+                self.focused_account().unwrap_or_default(),
                 Vec::new(),
                 String::new(),
             ),
@@ -1369,7 +1369,7 @@ impl App {
                 .choices
                 .kb_search
                 .layout_at(item)
-                .and_then(|i| mio_system::LAYOUTS.get(i))
+                .and_then(|i| miop_system::LAYOUTS.get(i))
                 .map(|l| Action::SelectLayout(l.code)),
             Screen::Theme => {
                 self.pick_theme(item);
@@ -1675,7 +1675,7 @@ impl App {
         }
         self.accounts_tick();
         if self.developer {
-            eprintln!("mio: action {action:?} on {:?}", self.screen);
+            eprintln!("miop: action {action:?} on {:?}", self.screen);
         }
         self.notice.clear();
         let Some(action) = self.handle_system(action) else {
@@ -1752,12 +1752,12 @@ impl App {
             }
             Action::Power(power) => {
                 self.flush_store();
-                if let Err(e) = mio_system::power(power) {
-                    eprintln!("mio: {e:#}");
+                if let Err(e) = miop_system::power(power) {
+                    eprintln!("miop: {e:#}");
                     let title = match power {
-                        mio_system::Power::Off => "Cannot turn off",
-                        mio_system::Power::Reboot => "Cannot restart",
-                        mio_system::Power::Suspend => "Cannot suspend",
+                        miop_system::Power::Off => "Cannot turn off",
+                        miop_system::Power::Reboot => "Cannot restart",
+                        miop_system::Power::Suspend => "Cannot suspend",
                     };
                     self.push_toast(
                         crate::overlays::Toast::new(
@@ -1960,7 +1960,7 @@ impl App {
     }
 
     fn resumed(&mut self) {
-        self.net.wired = mio_system::wired_up();
+        self.net.wired = miop_system::wired_up();
         self.night_light_resumed();
         self.clock_tick();
         self.refresh_net_status();
@@ -1988,7 +1988,7 @@ impl App {
 
     pub(super) fn persisted<T>(&self, what: &str, result: anyhow::Result<T>) {
         if let Err(e) = result {
-            eprintln!("mio: cannot save {what}: {e:#}");
+            eprintln!("miop: cannot save {what}: {e:#}");
         }
     }
 }

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use mio_player::{Player, PlayerConfig, State};
+use miop_player::{Player, PlayerConfig, State};
 
 fn config() -> PlayerConfig {
     PlayerConfig {
@@ -21,7 +21,7 @@ fn new_player(wakes: Arc<AtomicUsize>) -> Option<Player> {
     match Player::new_headless(config(), wake) {
         Ok(p) => Some(p),
         Err(e) if e.to_string().contains("could not load libmpv") => {
-            assert!(std::env::var_os("MIO_TEST_VIDEO").is_none(), "{e}");
+            assert!(std::env::var_os("MIOP_TEST_VIDEO").is_none(), "{e}");
             eprintln!("skipping: {e}");
             None
         }
@@ -30,7 +30,7 @@ fn new_player(wakes: Arc<AtomicUsize>) -> Option<Player> {
 }
 
 fn clip() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("MIO_TEST_VIDEO").map(PathBuf::from) {
+    if let Some(path) = std::env::var_os("MIOP_TEST_VIDEO").map(PathBuf::from) {
         assert!(path.is_file(), "missing test video: {}", path.display());
         return Some(path);
     }
@@ -191,7 +191,7 @@ fn position_follows_seeks_in_both_directions() {
 fn seek_previews_arrive_as_frames() {
     let Some(path) = clip() else { return };
     let (tx, rx) = std::sync::mpsc::channel();
-    let thumbs = match mio_player::Thumbnailer::new(move |frame| {
+    let thumbs = match miop_player::Thumbnailer::new(move |frame| {
         let _ = tx.send(frame);
     }) {
         Ok(t) => t,

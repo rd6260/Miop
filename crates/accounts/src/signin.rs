@@ -78,7 +78,7 @@ impl Default for SignIn {
 
 impl SignIn {
     pub fn new() -> Self {
-        Self::with_base(std::env::var("MIO_SIGNIN_URL").unwrap_or_else(|_| SIGNIN_BASE.into()))
+        Self::with_base(std::env::var("MIOP_SIGNIN_URL").unwrap_or_else(|_| SIGNIN_BASE.into()))
     }
 
     pub(crate) fn with_base(base: impl Into<String>) -> Self {
@@ -163,7 +163,7 @@ impl SignIn {
 }
 
 pub fn now() -> u64 {
-    mio_util::time::unix_now().max(0) as u64
+    miop_util::time::unix_now().max(0) as u64
 }
 
 #[cfg(test)]

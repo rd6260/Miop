@@ -1,5 +1,5 @@
-use mio_system::LAYOUTS;
-use mio_system::wifi::{Link, Network, valid_passphrase};
+use miop_system::LAYOUTS;
+use miop_system::wifi::{Link, Network, valid_passphrase};
 
 use crate::nav::ListNav;
 use crate::rows::{Marker, Row};

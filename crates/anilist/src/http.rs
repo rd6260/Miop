@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
-use mio_http::ureq;
-use mio_http::{Reach, Response, Timeouts, header_u64, reach, read_body, reset_wait};
+use miop_http::ureq;
+use miop_http::{Reach, Response, Timeouts, header_u64, reach, read_body, reset_wait};
 use serde_json::{Value, json};
 
 use crate::pace::{Pacer, Priority};
@@ -67,7 +67,7 @@ pub fn is_transient(error: &anyhow::Error) -> bool {
 }
 
 fn transport(error: ureq::Error) -> anyhow::Error {
-    if mio_http::guard::blocked(&error).is_some() {
+    if miop_http::guard::blocked(&error).is_some() {
         anyhow!(error).context(Refused)
     } else if reach(&error) == Reach::Offline {
         anyhow!(error).context(Offline)
@@ -94,7 +94,7 @@ pub fn limited_until(error: &anyhow::Error) -> Option<Instant> {
 }
 
 fn retry_after(response: &Response) -> Duration {
-    mio_http::retry_after(response)
+    miop_http::retry_after(response)
         .unwrap_or(LIMIT_WINDOW)
         .clamp(Duration::from_secs(1), LONGEST_WAIT)
 }
@@ -121,13 +121,13 @@ pub struct Http {
 }
 
 pub fn agent() -> ureq::Agent {
-    mio_http::agent(Timeouts::new(4, 5, 25))
+    miop_http::agent(Timeouts::new(4, 5, 25))
 }
 
 pub fn art_agent() -> ureq::Agent {
-    mio_http::guard::agent(
+    miop_http::guard::agent(
         Timeouts::new(4, 5, 25),
-        std::sync::Arc::new(mio_http::guard::Public),
+        std::sync::Arc::new(miop_http::guard::Public),
     )
 }
 
@@ -182,7 +182,7 @@ impl Http {
                 return Err(anyhow::Error::new(Limited { until }));
             }
             ANILIST_PACE.take(self.priority);
-            let url = mio_http::anilist_url();
+            let url = miop_http::anilist_url();
             let mut response = self
                 .agent
                 .post(url)

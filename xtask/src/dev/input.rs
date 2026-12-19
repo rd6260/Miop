@@ -37,10 +37,10 @@ pub(super) fn control(host: Option<String>, what: &str) -> Result<(), String> {
         }
         "on" => {
             let (tls, fp) = s.client.connect().map_err(|e| io_error(&s.host, e))?;
-            let nonce = mio_util::random::random_hex(16)?;
+            let nonce = miop_util::random::random_hex(16)?;
             println!(
                 "dev: confirm on the machine if it asks, the code is {}",
-                mio_dev::pair_code(&fp, &nonce)
+                miop_dev::pair_code(&fp, &nonce)
             );
             let body = serde_json::json!({ "on": true, "nonce": nonce }).to_string();
             let reply = s

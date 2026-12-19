@@ -6,11 +6,11 @@ use crate::input::{Input, Key};
 use crate::screen::{Action, Screen};
 use crate::stream::{IdleStep, StreamUse};
 use crate::{Browse, HistoryData};
-use mio_torrent::stats::{MAP_AHEAD, MAP_BEHIND, MAP_PLAYHEAD};
-use mio_torrent::{State, Stats};
-use mio_util::fmt::human_rate;
-use mio_util::fmt::human_size;
-use mio_util::time::unix_now;
+use miop_torrent::stats::{MAP_AHEAD, MAP_BEHIND, MAP_PLAYHEAD};
+use miop_torrent::{State, Stats};
+use miop_util::fmt::human_rate;
+use miop_util::fmt::human_size;
+use miop_util::time::unix_now;
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, TimerMode, VecModel};
 use std::collections::VecDeque;
 use std::fmt::Write as _;
@@ -234,7 +234,7 @@ impl App {
             .or_else(|| self.meta.data.file_show(&current.title))
             .or_else(|| self.meta.data.file_show(&current.file_name));
         show.map_or_else(Image::default, |s| {
-            self.meta.data.image(&s.cover, mio_anilist::ArtKind::Cover)
+            self.meta.data.image(&s.cover, miop_anilist::ArtKind::Cover)
         })
     }
 
@@ -267,7 +267,8 @@ impl App {
             b.set_torrent_history(ModelRc::new(VecModel::from(rows)));
             self.torrents.history_rows = Some(history);
         }
-        let (chip, chip_on) = mio_ui_state::vpn::torrent_chip(&self.vpn.profiles, self.vpn_route());
+        let (chip, chip_on) =
+            miop_ui_state::vpn::torrent_chip(&self.vpn.profiles, self.vpn_route());
         b.set_torrent_vpn(chip.into());
         b.set_torrent_vpn_on(chip_on);
         let stop = self.torrents.stop;

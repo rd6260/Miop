@@ -4,12 +4,12 @@ use std::sync::atomic::AtomicBool;
 
 use anyhow::Result;
 
-pub const STICK_MOUNT: &str = "/run/mio/stick";
-pub const VENTOY_INFO: &str = "/run/mio/ventoy";
+pub const STICK_MOUNT: &str = "/run/miop/stick";
+pub const VENTOY_INFO: &str = "/run/miop/ventoy";
 #[cfg(target_os = "linux")]
-const VENTOY_HOST: &str = "/run/mio/ventoy-host";
+const VENTOY_HOST: &str = "/run/miop/ventoy-host";
 #[cfg(target_os = "linux")]
-const VENTOY_LOOP: &str = "/run/mio/ventoy-loop";
+const VENTOY_LOOP: &str = "/run/miop/ventoy-loop";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VentoyInfo {
@@ -105,16 +105,16 @@ pub fn is_removal(message: &[u8], names: &[&str]) -> bool {
 
 impl Stick {
     pub fn eject(&self) -> Result<()> {
-        if mio_helper::remote() {
-            return mio_helper::call(crate::privileged::STICK_EJECT, self);
+        if miop_helper::remote() {
+            return miop_helper::call(crate::privileged::STICK_EJECT, self);
         }
         self.eject_here()
     }
 
     pub fn cleanup(&self) {
-        if mio_helper::remote() {
-            if let Err(e) = mio_helper::call::<_, ()>(crate::privileged::STICK_CLEANUP, self) {
-                eprintln!("mio: cannot let go of the stick: {e:#}");
+        if miop_helper::remote() {
+            if let Err(e) = miop_helper::call::<_, ()>(crate::privileged::STICK_CLEANUP, self) {
+                eprintln!("miop: cannot let go of the stick: {e:#}");
             }
             return;
         }
@@ -123,13 +123,13 @@ impl Stick {
 }
 
 pub fn remount(name: &str, mount: &Path, salt: &[u8]) -> Result<Stick> {
-    if mio_helper::remote() {
+    if miop_helper::remote() {
         let asked = crate::privileged::Remount {
             name: name.to_owned(),
             mount: mount.to_path_buf(),
             salt: salt.to_vec(),
         };
-        return mio_helper::call(crate::privileged::STICK_REMOUNT, &asked);
+        return miop_helper::call(crate::privileged::STICK_REMOUNT, &asked);
     }
     remount_here(name, mount, salt)
 }
@@ -140,15 +140,15 @@ pub use linux::{ReturnWatcher, remount_here, watch_return_at};
 pub use other::{ReturnWatcher, remount_here, watch_return_at};
 
 pub fn short_of_ram(boot_mode: &str, cmdline: &str) -> bool {
-    boot_mode.trim() == "usb" && !cmdline.split_whitespace().any(|arg| arg == "mio.nocopy")
+    boot_mode.trim() == "usb" && !cmdline.split_whitespace().any(|arg| arg == "miop.nocopy")
 }
 
 pub fn ram_copy_failed() -> bool {
-    std::fs::read_to_string("/run/mio/boot-why").is_ok_and(|why| why.trim() == "copy")
+    std::fs::read_to_string("/run/miop/boot-why").is_ok_and(|why| why.trim() == "copy")
 }
 
 pub fn running_from_stick() -> bool {
-    let mode = std::fs::read_to_string("/run/mio/boot-mode").unwrap_or_default();
+    let mode = std::fs::read_to_string("/run/miop/boot-mode").unwrap_or_default();
     let cmdline = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
     short_of_ram(&mode, &cmdline)
 }
@@ -279,10 +279,10 @@ mod linux {
 
     impl Stick {
         pub fn find(mount: &Path) -> Option<Self> {
-            let mounts = mio_util::mountinfo::read();
-            let source = mio_util::mountinfo::source_of(&mounts, mount.to_str()?)?;
+            let mounts = miop_util::mountinfo::read();
+            let source = miop_util::mountinfo::source_of(&mounts, mount.to_str()?)?;
             let raw_part = Path::new(source).file_name()?.to_str()?.to_owned();
-            let id = fs::read(mount.join("mio/install-salt")).ok();
+            let id = fs::read(mount.join("miop/install-salt")).ok();
             if raw_part.starts_with("loop")
                 && let Some(v) = ventoy_info()
             {
@@ -358,7 +358,7 @@ mod linux {
             let mut socket = open_uevents()?;
             let stick = self.clone();
             std::thread::Builder::new()
-                .name("mio-stick".into())
+                .name("miop-stick".into())
                 .spawn(move || {
                     let names = [stick.partition.as_str(), stick.disk.as_str()];
                     let mut buf = vec![0u8; 8192];
@@ -370,7 +370,7 @@ mod linux {
                                     || !stick.is_present();
                             }
                             Err(e) => {
-                                eprintln!("mio: stick event watcher error: {e}; reopening");
+                                eprintln!("miop: stick event watcher error: {e}; reopening");
                                 if !stick.is_present() {
                                     gone = true;
                                     break;
@@ -380,7 +380,7 @@ mod linux {
                                     Ok(reopened) => socket = reopened,
                                     Err(reopen_err) => {
                                         eprintln!(
-                                            "mio: cannot reopen stick watcher: {reopen_err:#}"
+                                            "miop: cannot reopen stick watcher: {reopen_err:#}"
                                         );
                                     }
                                 }
@@ -398,7 +398,7 @@ mod linux {
         pub fn watch_drives(on_change: impl Fn() + Send + 'static) -> Result<()> {
             let mut socket = open_uevents()?;
             std::thread::Builder::new()
-                .name("mio-drives".into())
+                .name("miop-drives".into())
                 .spawn(move || {
                     let mut buf = vec![0u8; 8192];
                     loop {
@@ -409,7 +409,7 @@ mod linux {
                                 }
                             }
                             Err(e) => {
-                                eprintln!("mio: drive event watcher error: {e}; reopening");
+                                eprintln!("miop: drive event watcher error: {e}; reopening");
                                 std::thread::sleep(std::time::Duration::from_secs(1));
                                 match open_uevents() {
                                     Ok(reopened) => {
@@ -418,7 +418,7 @@ mod linux {
                                     }
                                     Err(reopen_err) => {
                                         eprintln!(
-                                            "mio: cannot reopen drive watcher: {reopen_err:#}"
+                                            "miop: cannot reopen drive watcher: {reopen_err:#}"
                                         );
                                     }
                                 }
@@ -460,7 +460,7 @@ mod linux {
         }
         let host = Path::new(VENTOY_HOST);
         let mounted =
-            mio_util::mountinfo::source_of(&mio_util::mountinfo::read(), VENTOY_HOST).is_some();
+            miop_util::mountinfo::source_of(&miop_util::mountinfo::read(), VENTOY_HOST).is_some();
         if mounted {
             if force {
                 force_unmount(host);
@@ -497,7 +497,7 @@ mod linux {
             wake: Arc::new(wake_write),
         };
         std::thread::Builder::new()
-            .name("mio-stick-return".into())
+            .name("miop-stick-return".into())
             .spawn(move || {
                 let take_back = |name: String| {
                     if attached.load(Ordering::Acquire)
@@ -520,11 +520,11 @@ mod linux {
                         }
                         match remount(&name, &mount, &salt) {
                             Ok(stick) => {
-                                eprintln!("mio: remounted the stick from /dev/{name}");
+                                eprintln!("miop: remounted the stick from /dev/{name}");
                                 on_back(stick);
                                 break;
                             }
-                            Err(e) => eprintln!("mio: cannot mount the stick again ({name}): {e:#}"),
+                            Err(e) => eprintln!("miop: cannot mount the stick again ({name}): {e:#}"),
                         }
                     }
                 };
@@ -577,7 +577,7 @@ mod linux {
                             }
                             Ok(None) => check_listed(),
                             Err(e) => {
-                                eprintln!("mio: stick return watcher error: {e}; reopening");
+                                eprintln!("miop: stick return watcher error: {e}; reopening");
                                 std::thread::sleep(std::time::Duration::from_secs(1));
                                 match open_uevents() {
                                     Ok(reopened) => {
@@ -586,7 +586,7 @@ mod linux {
                                     }
                                     Err(reopen_err) => {
                                         eprintln!(
-                                            "mio: cannot reopen stick return watcher: {reopen_err:#}"
+                                            "miop: cannot reopen stick return watcher: {reopen_err:#}"
                                         );
                                     }
                                 }
@@ -624,7 +624,7 @@ mod linux {
             bail!("{name} is not the stick's data partition");
         }
         if let Some(mount_str) = mount.to_str()
-            && mio_util::mountinfo::source_of(&mio_util::mountinfo::read(), mount_str).is_some()
+            && miop_util::mountinfo::source_of(&miop_util::mountinfo::read(), mount_str).is_some()
         {
             let unmounted = Command::new("umount")
                 .arg(mount)
@@ -636,7 +636,7 @@ mod linux {
         }
         fs::create_dir_all(mount)?;
         run_mount(&device, mount, "ro,noload,nodev,nosuid,noexec")?;
-        let id = fs::read(mount.join("mio/install-salt")).ok();
+        let id = fs::read(mount.join("miop/install-salt")).ok();
         let unmounted = Command::new("umount")
             .arg(mount)
             .status()
@@ -690,7 +690,7 @@ mod linux {
     }
 
     fn boot_root() -> Option<PathBuf> {
-        match mio_util::cmdline::value("mio.root")
+        match miop_util::cmdline::value("miop.root")
             .as_deref()
             .and_then(|v| v.strip_prefix("PARTUUID="))
         {
@@ -699,7 +699,7 @@ mod linux {
                     .ok()
             }
             None => {
-                let label = boot_root_partlabel(mio_util::cmdline::value("mio.slot").as_deref());
+                let label = boot_root_partlabel(miop_util::cmdline::value("miop.slot").as_deref());
                 fs::canonicalize(Path::new("/dev/disk/by-partlabel").join(label))
                     .ok()
                     .or_else(|| fs::canonicalize("/dev/disk/by-partlabel/root-a").ok())
@@ -708,7 +708,7 @@ mod linux {
     }
 
     fn disk_of(partition: &str) -> Option<String> {
-        Some(mio_util::block::parent_disk(partition).unwrap_or_else(|| partition.to_owned()))
+        Some(miop_util::block::parent_disk(partition).unwrap_or_else(|| partition.to_owned()))
     }
 }
 
@@ -739,7 +739,7 @@ mod other {
         }
 
         pub fn watch(&self, _on_removed: impl FnOnce() + Send + 'static) -> Result<()> {
-            bail!("the data stick only exists on the Mio image")
+            bail!("the data stick only exists on the Miop image")
         }
 
         pub fn watch_return(
@@ -747,7 +747,7 @@ mod other {
             _attached: Arc<AtomicBool>,
             _on_back: impl Fn(Stick) + Send + 'static,
         ) -> Result<ReturnWatcher> {
-            bail!("the data stick only exists on the Mio image")
+            bail!("the data stick only exists on the Miop image")
         }
 
         pub fn watch_drives(_on_change: impl Fn() + Send + 'static) -> Result<()> {
@@ -755,14 +755,14 @@ mod other {
         }
 
         pub fn eject_here(&self) -> Result<()> {
-            bail!("the data stick only exists on the Mio image")
+            bail!("the data stick only exists on the Miop image")
         }
 
         pub fn cleanup_here(&self) {}
     }
 
     pub fn remount_here(_name: &str, _mount: &Path, _salt: &[u8]) -> Result<Stick> {
-        bail!("the data stick only exists on the Mio image")
+        bail!("the data stick only exists on the Miop image")
     }
 
     pub fn watch_return_at(
@@ -771,7 +771,7 @@ mod other {
         _attached: Arc<AtomicBool>,
         _on_back: impl Fn(Stick) + Send + 'static,
     ) -> Result<ReturnWatcher> {
-        bail!("the data stick only exists on the Mio image")
+        bail!("the data stick only exists on the Miop image")
     }
 }
 
@@ -803,9 +803,9 @@ mod tests {
 
     #[test]
     fn only_a_stick_boot_without_the_dev_flag_is_short_of_ram() {
-        assert!(short_of_ram("usb\n", "BOOT_IMAGE=/vmlinuz boot=mio quiet"));
-        assert!(!short_of_ram("usb\n", "boot=mio mio.nocopy"));
-        assert!(!short_of_ram("ram\n", "boot=mio"));
+        assert!(short_of_ram("usb\n", "BOOT_IMAGE=/vmlinuz boot=miop quiet"));
+        assert!(!short_of_ram("usb\n", "boot=miop miop.nocopy"));
+        assert!(!short_of_ram("ram\n", "boot=miop"));
         assert!(!short_of_ram("", ""));
     }
 
@@ -848,7 +848,7 @@ mod tests {
 
     #[test]
     fn presence_rejects_a_reused_device_name_with_a_new_diskseq() {
-        let dir = std::env::temp_dir().join(format!("mio-stick-seq-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-stick-seq-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sda3")).unwrap();
         std::fs::write(
@@ -865,7 +865,7 @@ mod tests {
 
     #[test]
     fn listed_data_partitions_returns_every_candidate() {
-        let dir = std::env::temp_dir().join(format!("mio-stick-list-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("miop-stick-list-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for (name, uevent) in [
             ("sda3", "DEVNAME=sda3\nDEVTYPE=partition\nPARTNAME=data\n"),
@@ -893,7 +893,7 @@ mod tests {
     #[test]
     fn parses_ventoy_handoff_file() {
         let info = parse_ventoy_info(
-            "DISK=sda\nPART=sda1\nPART_ID=1\nPART_TYPE=exfat\nDISKSEQ=5\nIMG_PATH=/mio.img\n",
+            "DISK=sda\nPART=sda1\nPART_ID=1\nPART_TYPE=exfat\nDISKSEQ=5\nIMG_PATH=/miop.img\n",
         )
         .unwrap();
         assert_eq!(info.disk, "sda");

@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use mio_system::{local_hm, millis_to_next_minute};
-use mio_ui_state::nightlight::{FADE_STEP_MS, FADE_STEPS, NEUTRAL, Whitepoint, fade_step};
+use miop_system::{local_hm, millis_to_next_minute};
+use miop_ui_state::nightlight::{FADE_STEP_MS, FADE_STEPS, NEUTRAL, Whitepoint, fade_step};
 use slint::TimerMode;
 
 use super::{App, with_app};

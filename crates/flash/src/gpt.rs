@@ -1,6 +1,6 @@
 use std::io::{self, Read, Seek, SeekFrom, Write};
 
-use mio_util::gpt::{
+use miop_util::gpt::{
     ENTRY_COUNT, ENTRY_SIZE, Header, HeaderFields, build_header, crc32, decode_name, guid_bytes,
     u64_at,
 };
@@ -137,7 +137,7 @@ pub fn is_plain_data(entry: &Entry) -> bool {
 }
 
 pub fn data_sectors(total: u64) -> u64 {
-    // Keep in sync with wanted_mib in mio-data. Round disk capacity down to MiB first.
+    // Keep in sync with wanted_mib in miop-data. Round disk capacity down to MiB first.
     let total_mib = total / ALIGN;
     (total_mib / 50).min(total_mib / 10).clamp(16, 4096) * ALIGN
 }
@@ -202,7 +202,7 @@ fn validate_image(image: &Table, first: u64, last: u64) -> Result<Vec<&Entry>, S
         || esp.type_guid() != guid_bytes(EFI_SYSTEM)
         || root.type_guid() != guid_bytes(LINUX_ROOT)
     {
-        return Err("the image must contain only Mio's EFI system and root partitions".into());
+        return Err("the image must contain only Miop's EFI system and root partitions".into());
     }
     if image.disk_guid == [0; 16]
         || esp.0[16..32] == root.0[16..32]
@@ -323,7 +323,7 @@ pub fn plan(
             let root = table.used().filter(|e| e.name() == ROOT).count();
             let spare = table.used().filter(|e| e.name() == SPARE).count();
             if (esp > 0 || root > 0 || spare > 0) && (esp != 1 || root != 1 || spare > 1) {
-                return Err("the stick does not have an unambiguous Mio system layout".into());
+                return Err("the stick does not have an unambiguous Miop system layout".into());
             }
             let kept = table
                 .entries
@@ -696,7 +696,7 @@ mod tests {
     fn data_layout_matches_first_boot_policy() {
         let image = image_with_root(1000);
         #[cfg(unix)]
-        let shell_policy = include_str!("../../../image/mkosi.extra/usr/local/bin/mio-data")
+        let shell_policy = include_str!("../../../image/mkosi.extra/usr/local/bin/miop-data")
             .split_once("\nmkdir -p ")
             .unwrap()
             .0;

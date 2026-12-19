@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use mio_http::ureq;
+use miop_http::ureq;
 use quick_xml::events::Event;
 
 use super::{Item, Meta, Remote, civil, usable};
@@ -204,7 +204,7 @@ fn agent() -> ureq::Agent {
         .http_status_as_error(false)
         .allow_non_standard_methods(true)
         .max_redirects(4)
-        .user_agent(concat!("Mio/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Miop/", env!("CARGO_PKG_VERSION")))
         .build()
         .into()
 }
@@ -278,9 +278,9 @@ pub fn classify(error: &ureq::Error) -> Failure {
         ureq::Error::Tls(_) | ureq::Error::Rustls(_) | ureq::Error::Protocol(_) => {
             Failure::Unsupported
         }
-        _ => match mio_http::reach(error) {
-            mio_http::Reach::Offline | mio_http::Reach::Dropped => Failure::NoAnswer,
-            mio_http::Reach::Other => Failure::Unknown,
+        _ => match miop_http::reach(error) {
+            miop_http::Reach::Offline | miop_http::Reach::Dropped => Failure::NoAnswer,
+            miop_http::Reach::Other => Failure::Unknown,
         },
     }
 }
@@ -369,7 +369,7 @@ impl Dav {
         if status != 207 {
             return Ok(Err(status_failure(status).unwrap_or(Failure::Unsupported)));
         }
-        let body = mio_http::read_body(&mut response, LISTING_LIMIT)?;
+        let body = miop_http::read_body(&mut response, LISTING_LIMIT)?;
         Ok(Ok(String::from_utf8_lossy(&body).into_owned()))
     }
 
@@ -378,7 +378,7 @@ impl Dav {
             Ok(Ok(_)) => Ok(()),
             Ok(Err(failure)) => Err(failure),
             Err(e) => {
-                eprintln!("mio share-fs: {}: {e}", self.origin);
+                eprintln!("miop share-fs: {}: {e}", self.origin);
                 Err(classify(&e))
             }
         }

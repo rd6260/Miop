@@ -1,0 +1,203 @@
+#!/bin/sh
+say() { echo "MIOP: $*"; }
+splash=0
+grep -qw splash /proc/cmdline && command -v plymouth >/dev/null && splash=1
+[ "$splash" = 1 ] && exec >/dev/kmsg 2>&1
+progress() { [ "$splash" = 1 ] && plymouth system-update --progress="$1" 2>/dev/null; return 0; }
+message() { [ "$splash" = 1 ] && plymouth display-message --text="$1" 2>/dev/null; return 0; }
+end_splash() {
+	command -v plymouth >/dev/null || return 0
+	if [ "$splash" = 1 ]; then
+		plymouth system-update --progress=100 2>/dev/null
+		sleep 0.1
+		plymouth quit --retain-splash 2>/dev/null
+		splash=0
+	else
+		plymouth quit 2>/dev/null
+	fi
+	i=0
+	while pgrep -x plymouthd >/dev/null && [ "$i" -lt 50 ]; do
+		sleep 0.1
+		i=$((i + 1))
+	done
+	[ "$i" -lt 50 ] || say "PLYMOUTH still holds the display after 5 s, starting anyway"
+	return 0
+}
+[ "$splash" = 0 ] && end_splash
+
+RUN=/run/miop
+DATA=/usr/share/miop
+USER_NAME=miop
+uid=$(id -u "$USER_NAME")
+gid=$(id -g "$USER_NAME")
+RUNTIME=/run/user/$uid
+mkdir -p "$RUN" "$RUNTIME" "$RUN/net" "$RUN/sftp"
+chown "$uid:$gid" "$RUNTIME" "$RUN/net" "$RUN/sftp"
+chmod 700 "$RUNTIME"
+for f in xkb-layout sleep-timer natural-scroll; do
+	[ -e "$RUN/$f" ] || : >"$RUN/$f"
+	chown "$uid:$gid" "$RUN/$f"
+done
+export XDG_RUNTIME_DIR="$RUNTIME" LIBSEAT_BACKEND=seatd RUST_BACKTRACE=1 MIOP_STICK=/run/miop/stick MIOP_AUTOMOUNT=1
+export MIOP_HELPER=/run/miop/helper.sock HOME=$(getent passwd "$USER_NAME" | cut -d: -f6) USER="$USER_NAME" LOGNAME="$USER_NAME"
+as_user() { setpriv --reuid="$uid" --regid="$gid" --init-groups --inh-caps=-all -- "$@"; }
+export MALLOC_MMAP_THRESHOLD_=131072 MALLOC_ARENA_MAX=2
+grep -q miop.log_ui /proc/cmdline && export MIOP_LOG_UI=1
+
+systemd-detect-virt -q 2>/dev/null && export WLR_DRM_NO_ATOMIC=1
+
+run_app() {
+	cover=0
+	[ "$splash" = 1 ] && cover=1
+	end_splash
+	layout=$(cat "$RUN/xkb-layout" 2>/dev/null)
+	[ -n "$layout" ] && export XKB_DEFAULT_LAYOUT="$layout"
+	MIOP_BOOT_COVER=$cover as_user dbus-run-session -- /usr/bin/cage -d -s -- /usr/bin/miop "$@"
+}
+
+run_until_quit() {
+	fails=0
+	while :; do
+		start=$(cut -d. -f1 /proc/uptime)
+		run_app "$@" >>"$RUN/player.log" 2>&1
+		rc=$?
+		say "PLAYER_EXIT rc=$rc"
+		[ $(($(cut -d. -f1 /proc/uptime) - start)) -ge 60 ] && fails=0
+		case "$rc" in
+		0) return 0 ;;
+		129 | 143)
+			fails=0
+			sleep 1
+			;;
+		*)
+			fails=$((fails + 1))
+			tail -n 5 "$RUN/player.log" | sed 's/^/MIOP: PLAYER_LOG /'
+			if [ "$fails" -ge 3 ]; then
+				fails=0
+				miop-crashed "$RUN/player.log"
+			else
+				sleep 1
+			fi
+			;;
+		esac
+	done
+}
+
+developer_units() {
+	if systemctl start --no-block miop-logs.service miop-devd.service; then
+		say "DEVELOPER start requested"
+	else
+		say "DEVELOPER start request failed"
+	fi
+}
+
+ask_on_tty() {
+	tty=/dev/tty1
+	{
+		printf 'c'
+		printf 'Turn on developer mode?
+
+Pair code %s
+
+Y  Turn on    Any key  Keep off
+' "$1"
+	} >"$tty" 2>/dev/null
+	old=$(stty -g <"$tty" 2>/dev/null)
+	stty -icanon -echo <"$tty" 2>/dev/null
+	/usr/bin/miop-devd key
+	[ -n "$old" ] && stty "$old" <"$tty" 2>/dev/null
+	printf 'c' >"$tty" 2>/dev/null
+}
+
+developer_mode() {
+	case "$(/usr/bin/miop-devd mode 2>/dev/null)" in
+	on)
+		developer_units
+		;;
+	pending)
+		code=$(/usr/bin/miop-devd code) || return 0
+		if [ "$splash" = 1 ]; then
+			plymouth display-message --text="dev$code" 2>/dev/null
+			key=$(/usr/bin/miop-devd key)
+		else
+			key=$(ask_on_tty "$code")
+		fi
+		case "$key" in
+		y | Y)
+			if /usr/bin/miop-devd on; then
+				developer_units
+			else
+				say "DEVELOPER could not save on"
+			fi
+			;;
+		*)
+			if /usr/bin/miop-devd off; then
+				say "DEVELOPER kept off"
+			else
+				say "DEVELOPER could not save off"
+			fi
+			;;
+		esac
+		;;
+	esac
+}
+
+developer_mode
+message sound
+as_user /usr/bin/pipewire >"$RUN/pipewire.log" 2>&1 &
+sinks() { as_user pw-dump 2>/dev/null | grep -c '"media.class": "Audio/Sink"'; }
+i=0
+while [ ! -S "$RUNTIME/pipewire-0" ] && [ "$i" -lt 75 ]; do
+	sleep 0.2
+	i=$((i + 1))
+done
+as_user /usr/bin/wireplumber >"$RUN/wireplumber.log" 2>&1 &
+i=0
+while [ -S "$RUNTIME/pipewire-0" ] && [ "$(sinks)" = 0 ] && [ "$i" -lt 50 ]; do
+	sleep 0.2
+	i=$((i + 1))
+done
+say "AUDIO_SOCKET $([ -S "$RUNTIME/pipewire-0" ] && echo ok || echo missing)"
+sink_count=$(sinks)
+say "AUDIO_SINKS $sink_count"
+if [ "$sink_count" = 0 ] && grep -qw miop.player=test /proc/cmdline; then
+	tail -n 15 "$RUN/pipewire.log" "$RUN/wireplumber.log" 2>/dev/null | sed 's/^/MIOP: AUDIO_LOG /'
+fi
+message app
+
+if grep -q 'miop.player=prod' /proc/cmdline; then
+	say "PLAYER_START prod"
+	run_until_quit
+	exit 0
+fi
+
+if grep -q 'miop.player=test' /proc/cmdline; then
+	test_mode=1
+	export WLR_BACKENDS=headless WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1
+	clip="$DATA/testclip-small.mp4"
+	selftest_args="--selftest --mute --slow --data /tmp/miop-selftest"
+else
+	test_mode=0
+	clip="$DATA/testclip-1080p30.mp4"
+	selftest_args="--selftest --mute --expect-hwdec vaapi --expect-rate --data /tmp/miop-selftest"
+fi
+
+say "PLAYER_START test_mode=$test_mode clip=$clip"
+end_splash
+as_user /usr/bin/cage -d -s -- /usr/bin/miop $selftest_args "$clip" >"$RUN/selftest.log" 2>&1
+rc=$?
+say "PLAYER_RESULT rc=$rc"
+grep -m1 'native display' "$RUN/selftest.log" | sed 's/^/MIOP: PLAYER_DISPLAY /'
+grep -m1 'selftest playing' "$RUN/selftest.log" | sed 's/^/MIOP: PLAYER_PLAYING /'
+grep -m1 'hwdec-current' "$RUN/selftest.log" | sed 's/^/MIOP: PLAYER_HWDEC /'
+grep -m1 'selftest paused-idle' "$RUN/selftest.log" | sed 's/^/MIOP: PLAYER_IDLE /'
+grep -E 'selftest (PASS|FAIL)' "$RUN/selftest.log" | sed 's/^/MIOP: PLAYER_VERDICT /'
+
+if [ "$test_mode" = 1 ]; then
+	tail -n 30 "$RUN/selftest.log" | sed 's/^/MIOP: PLAYER_LOG /'
+	touch "$RUN/player-done"
+	exit 0
+fi
+
+: >"$RUN/player.log"
+run_until_quit --stats --esc-quits

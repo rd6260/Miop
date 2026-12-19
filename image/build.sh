@@ -3,7 +3,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
-WORK="${WORK:-/var/tmp/mio-build}"
+WORK="${WORK:-/var/tmp/miop-build}"
 OUT="${OUT:-$WORK/out}"
 VERSION="${VERSION:-0.0.0}"
 WITH_TEST=0
@@ -23,8 +23,8 @@ for arg in "$@"; do
 done
 
 ffmpeg_key() {
-    if [ -n "${MIO_FFMPEG_KEY:-}" ]; then
-        printf '%s\n' "$MIO_FFMPEG_KEY"
+    if [ -n "${MIOP_FFMPEG_KEY:-}" ]; then
+        printf '%s\n' "$MIOP_FFMPEG_KEY"
     elif [ -f "$WORK/ffmpeg-debs/.key" ]; then
         cat "$WORK/ffmpeg-debs/.key"
     else
@@ -35,7 +35,7 @@ ffmpeg_key() {
 inputs_hash() {
     (
         cd "$REPO"
-        printf '%s\n' "${MIO_BUILDER_IMAGE:-}"
+        printf '%s\n' "${MIOP_BUILDER_IMAGE:-}"
         ffmpeg_key
         sha256sum image/build.sh image/mkosi.conf image/mkosi.postinst.chroot cage-fork/build.sh cage-fork/patches/*.patch dislocker/build.sh dislocker/patches/*.patch
         find image/mkosi.extra -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum
@@ -63,25 +63,25 @@ make_clips() {
 }
 
 build_app() {
-    local share="$WORK/app-root/usr/share/mio"
+    local share="$WORK/app-root/usr/share/miop"
     rm -rf "$WORK/app-root"
     mkdir -p "$WORK/app-root/usr/bin" "$share"
-    local bin="${MIO_APP_BIN:-}"
+    local bin="${MIOP_APP_BIN:-}"
     if [ -z "$bin" ]; then
-        local target="${MIO_TARGET_DIR:-$WORK/target}"
+        local target="${MIOP_TARGET_DIR:-$WORK/target}"
         PATH="$HOME/.cargo/bin:$PATH" CARGO_TARGET_DIR="$target" \
             CARGO_PROFILE_RELEASE_STRIP=symbols \
-            CARGO_PROFILE_RELEASE_PACKAGE_MIO_UI_VIEW_OPT_LEVEL=s \
-            CARGO_PROFILE_RELEASE_PACKAGE_MIO_UI_VIEW_CODEGEN_UNITS=1 \
-            python3 "$HERE/cargo-build.py" --release --locked --manifest-path "$REPO/Cargo.toml" -p mio-os -p mio-devd -p mio-update
-        bin="$target/release/mio"
+            CARGO_PROFILE_RELEASE_PACKAGE_MIOP_UI_VIEW_OPT_LEVEL=s \
+            CARGO_PROFILE_RELEASE_PACKAGE_MIOP_UI_VIEW_CODEGEN_UNITS=1 \
+            python3 "$HERE/cargo-build.py" --release --locked --manifest-path "$REPO/Cargo.toml" -p miop-os -p miop-devd -p miop-update
+        bin="$target/release/miop"
     fi
-    install -m 755 "$bin" "$WORK/app-root/usr/bin/mio"
-    install -m 755 "$(dirname "$bin")/mio-devd" "$WORK/app-root/usr/bin/mio-devd"
-    if [ -x "$(dirname "$bin")/mio-chunks" ]; then
-        install -m 755 "$(dirname "$bin")/mio-chunks" "$WORK/mio-chunks"
+    install -m 755 "$bin" "$WORK/app-root/usr/bin/miop"
+    install -m 755 "$(dirname "$bin")/miop-devd" "$WORK/app-root/usr/bin/miop-devd"
+    if [ -x "$(dirname "$bin")/miop-chunks" ]; then
+        install -m 755 "$(dirname "$bin")/miop-chunks" "$WORK/miop-chunks"
     else
-        rm -f "$WORK/mio-chunks"
+        rm -f "$WORK/miop-chunks"
     fi
     make_clips
     if [ "$WITH_CLIPS" = 1 ]; then
@@ -101,7 +101,7 @@ fi
 
 QUICK=0
 if [ "$FULL" != 1 ] && [ "$(cat "$WORK/inputs.sha" 2>/dev/null)" = "$(inputs_hash)" ] \
-    && [ -d "$WORK/cage-root" ] && [ -d "$WORK/dislocker-root" ] && ls -d "$WORK"/mkosi.output/mio* >/dev/null 2>&1; then
+    && [ -d "$WORK/cage-root" ] && [ -d "$WORK/dislocker-root" ] && ls -d "$WORK"/mkosi.output/miop* >/dev/null 2>&1; then
     QUICK=1
     echo "reusing the cage and dislocker builds and the Debian root tree (pass --full to rebuild them)"
 fi
@@ -112,12 +112,12 @@ if [ "$QUICK" = 1 ]; then
     echo "== 2/6 cage fork, dislocker"
     echo "reused"
     echo "== 3/6 root tree (mkosi)"
-    ROOT="$(ls -d "$WORK"/mkosi.output/mio* | head -n1)"
+    ROOT="$(ls -d "$WORK"/mkosi.output/miop* | head -n1)"
     cp -a "$HERE/mkosi.extra/." "$ROOT/"
     cp -a "$WORK/cage-root/." "$ROOT/"
     cp -a "$WORK/dislocker-root/." "$ROOT/"
-    chmod 755 "$ROOT"/usr/local/bin/mio-*
-    chmod 644 "$ROOT"/etc/systemd/system/mio-*.service
+    chmod 755 "$ROOT"/usr/local/bin/miop-*
+    chmod 644 "$ROOT"/etc/systemd/system/miop-*.service
 else
     echo "== 1/6 app (binary, test clips), in the background: $WORK/app.log"
     build_app >"$WORK/app.log" 2>&1 &
@@ -156,7 +156,7 @@ else
     trap - EXIT
     tail -n 3 "$WORK/app.log"
 fi
-ROOT="$(ls -d "$WORK"/mkosi.output/mio* 2>/dev/null | head -n1)"
+ROOT="$(ls -d "$WORK"/mkosi.output/miop* 2>/dev/null | head -n1)"
 [ -d "$ROOT" ] || { echo "mkosi did not produce a root tree in $WORK/mkosi.output" >&2; exit 1; }
 cp -a "$WORK/app-root/." "$ROOT/"
 sed -i '/^IMAGE_VERSION=/d' "$ROOT/usr/lib/os-release"
@@ -171,8 +171,8 @@ else
     sed -i '1i root:!*:20746:0:99999:7:::' "$ROOT/etc/shadow"
 fi
 grep -q '^root:x:' "$ROOT/etc/passwd" && grep -q '^root:!\*:' "$ROOT/etc/shadow"     || { echo "could not lock the root password" >&2; exit 1; }
-grep -q '^mio:' "$ROOT/etc/passwd" || { echo "the image has no mio user" >&2; exit 1; }
-chmod 644 "$ROOT"/etc/systemd/system/mio-*.service "$ROOT"/etc/udev/rules.d/70-mio-*.rules
+grep -q '^miop:' "$ROOT/etc/passwd" || { echo "the image has no miop user" >&2; exit 1; }
+chmod 644 "$ROOT"/etc/systemd/system/miop-*.service "$ROOT"/etc/udev/rules.d/70-miop-*.rules
 while IFS= read -r -d '' file; do
     installed="$ROOT/${file#"$HERE/mkosi.extra/"}"
     chown root:root "$installed"
@@ -197,10 +197,10 @@ echo "root image: $((SFS_BYTES / MIB)) MiB (zstd $SFS_LEVEL), kernel: ${KERNEL##
 
 make_disk() {
     local name="$1" cmdline="$2" player_cmdline="$3" timeout="$4" hidden="${5:-0}" quiet="${6:-}" initrd="${7:-$INITRD}" prod_entry="" menu_start="set timeout=$4"
-    local boot_args='boot=mio ro mio.slot=${slot} ${root_arg} ${slot_args}'
-    if [ "$player_cmdline" = "mio.mode=player" ]; then
-        prod_entry="menuentry \"Mio\" {
-    linux /k/\${k}/vmlinuz $boot_args $cmdline $quiet mio.mode=player mio.player=prod
+    local boot_args='boot=miop ro miop.slot=${slot} ${root_arg} ${slot_args}'
+    if [ "$player_cmdline" = "miop.mode=player" ]; then
+        prod_entry="menuentry \"Miop\" {
+    linux /k/\${k}/vmlinuz $boot_args $cmdline $quiet miop.mode=player miop.player=prod
     initrd /k/\${k}/initrd.img
 }"
     fi
@@ -230,7 +230,7 @@ set k=\$a_k
 set slot_args=
 set root_arg=
 if [ -n "\$a_root" ]; then
-    set root_arg=mio.root=PARTUUID=\$a_root
+    set root_arg=miop.root=PARTUUID=\$a_root
 fi
 if [ "\$trial" = b ]; then
     if [ -n "\$b_k" ]; then
@@ -252,18 +252,18 @@ if [ "\$slot" = b ]; then
     set slot_args=panic=5
     set root_arg=
     if [ -n "\$b_root" ]; then
-        set root_arg=mio.root=PARTUUID=\$b_root
+        set root_arg=miop.root=PARTUUID=\$b_root
     fi
 fi
 export slot k slot_args root_arg
 $menu_start
 set default=0
 $prod_entry
-menuentry "Mio: player test (cage + video, self-test first, Esc exits)" {
+menuentry "Miop: player test (cage + video, self-test first, Esc exits)" {
     linux /k/\${k}/vmlinuz $boot_args $cmdline systemd.journald.forward_to_console=1 $player_cmdline
     initrd /k/\${k}/initrd.img
 }
-menuentry "Mio: console only" {
+menuentry "Miop: console only" {
     linux /k/\${k}/vmlinuz $boot_args $cmdline systemd.journald.forward_to_console=1
     initrd /k/\${k}/initrd.img
 }
@@ -292,7 +292,7 @@ size=$((slot_mib * 2048)), type=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709, name="root
 SFDISK
     dd if="$WORK/esp.img" of="$disk" bs=1M seek=1 conv=notrunc status=none
     dd if="$WORK/root.sfs" of="$disk" bs=1M seek=$((1 + esp_mib)) conv=notrunc status=none
-    echo "mio-root-sha256 $SFS_SHA $SFS_USED" \
+    echo "miop-root-sha256 $SFS_SHA $SFS_USED" \
         | dd of="$disk" bs=1M seek=$((1 + esp_mib + SFS_COPY_MIB)) conv=notrunc status=none
     sfdisk --list "$disk" | sed 's/^/    /'
     echo "built $disk"
@@ -304,12 +304,12 @@ make_update() {
     mkdir -p "$dir"
     cp "$WORK/root.sfs" "$dir/root.img"
     truncate -s "${SFS_COPY_MIB}M" "$dir/root.img"
-    echo "mio-root-sha256 $SFS_SHA $SFS_USED" >>"$dir/root.img"
+    echo "miop-root-sha256 $SFS_SHA $SFS_USED" >>"$dir/root.img"
     cp "$KERNEL" "$dir/vmlinuz"
     cp "$INITRD" "$dir/initrd.img"
     info() { echo "{\"size\":$(stat -c %s "$dir/$1"),\"sha256\":\"$(sha256sum "$dir/$1" | cut -d' ' -f1)\"}"; }
     local chunks=""
-    if [ -x "$WORK/mio-chunks" ] && "$WORK/mio-chunks" "$dir/root.img" "$dir/root.chunks"; then
+    if [ -x "$WORK/miop-chunks" ] && "$WORK/miop-chunks" "$dir/root.img" "$dir/root.chunks"; then
         chunks=",\"chunks\":$(info root.chunks)"
     else
         rm -f "$dir/root.chunks"
@@ -317,7 +317,7 @@ make_update() {
     fi
     echo "{\"version\":\"$VERSION\",\"kernel\":\"$KERNEL_ID\",\"root\":$(info root.img),\"vmlinuz\":$(info vmlinuz),\"initrd\":$(info initrd.img)$chunks}" \
         >"$dir/manifest.json"
-    local key="${MIO_SIGNING_KEY:-$REPO/.local/keys/release.der}"
+    local key="${MIOP_SIGNING_KEY:-$REPO/.local/keys/release.der}"
     if [ -f "$key" ]; then
         openssl pkeyutl -sign -keyform DER -inkey "$key" -rawin -in "$dir/manifest.json" -out "$dir/manifest.sig"
         echo "signed the manifest with $key"
@@ -328,7 +328,7 @@ make_update() {
 }
 
 echo "== 5/6 flashable image (ESP + disk)"
-make_disk "mio-$VERSION" "console=tty0 audit=0" "mio.mode=player" 10 1 \
+make_disk "miop-$VERSION" "console=tty0 audit=0" "miop.mode=player" 10 1 \
     "quiet splash loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 systemd.show_status=false"
 make_update
 if [ "$WITH_TEST" = 1 ]; then
@@ -337,18 +337,18 @@ if [ "$WITH_TEST" = 1 ]; then
     cp "$INITRD" "$test_initrd"
     overlay="$WORK/test-overlay"
     rm -rf "$overlay"
-    mkdir -p "$overlay/mio-dev"
-    cp -a "$REPO/image/dev-overlay/." "$overlay/mio-dev/"
-    find "$overlay/mio-dev" -type d -exec chmod 755 {} +
-    find "$overlay/mio-dev" -type f -exec chmod 644 {} +
+    mkdir -p "$overlay/miop-dev"
+    cp -a "$REPO/image/dev-overlay/." "$overlay/miop-dev/"
+    find "$overlay/miop-dev" -type d -exec chmod 755 {} +
+    find "$overlay/miop-dev" -type f -exec chmod 644 {} +
     if [ "$WITH_CLIPS" != 1 ]; then
-        mkdir -p "$overlay/mio-dev/usr/share/mio"
-        cp -a "$WORK/clips/." "$overlay/mio-dev/usr/share/mio/"
-        rm -f "$overlay/mio-dev/usr/share/mio/.sha"
+        mkdir -p "$overlay/miop-dev/usr/share/miop"
+        cp -a "$WORK/clips/." "$overlay/miop-dev/usr/share/miop/"
+        rm -f "$overlay/miop-dev/usr/share/miop/.sha"
     fi
     truncate -s $(( ($(stat -c %s "$test_initrd") + 3) / 4 * 4 )) "$test_initrd"
-    (cd "$overlay" && find mio-dev | sort | cpio -o -H newc -R 0:0 --quiet) >>"$test_initrd"
-    make_disk "mio-$VERSION-test" "console=tty0 console=ttyS0,115200 audit=0 usb-storage.delay_use=0 mio.test=poweroff" \
-        "mio.mode=player mio.player=test" 0 0 "" "$test_initrd"
+    (cd "$overlay" && find miop-dev | sort | cpio -o -H newc -R 0:0 --quiet) >>"$test_initrd"
+    make_disk "miop-$VERSION-test" "console=tty0 console=ttyS0,115200 audit=0 usb-storage.delay_use=0 miop.test=poweroff" \
+        "miop.mode=player miop.player=test" 0 0 "" "$test_initrd"
 fi
-echo "done: $OUT/mio-$VERSION.img"
+echo "done: $OUT/miop-$VERSION.img"

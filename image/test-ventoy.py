@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Boot the disk image from a Ventoy stick in QEMU (UEFI), through Ventoy itself, and check that Mio runs from RAM and
+"""Boot the disk image from a Ventoy stick in QEMU (UEFI), through Ventoy itself, and check that Miop runs from RAM and
 saves to a data file it makes on the stick without asking.
 
-    python3 image/test-ventoy.py /var/tmp/mio-build/out/mio-0.0.0-test.img
+    python3 image/test-ventoy.py /var/tmp/miop-build/out/miop-0.0.0-test.img
 
 The stick is laid out the way Ventoy2Disk.sh does it (MBR mode: Ventoy's boot code, its data partition, its 32 MiB
 VTOYEFI partition), with no root and no mounting: the data partition is FAT32 written with mtools. A stick made by
@@ -24,8 +24,8 @@ import urllib.request
 from qemu_common import cpu_budget, pick_accel
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WORK = os.environ.get("WORK", "/var/tmp/mio-build")
-DEFAULT_IMAGE = f"{WORK}/out/mio-{os.environ.get('VERSION', '0.0.0')}-test.img"
+WORK = os.environ.get("WORK", "/var/tmp/miop-build")
+DEFAULT_IMAGE = f"{WORK}/out/miop-{os.environ.get('VERSION', '0.0.0')}-test.img"
 OVMF_DIR = "/usr/share/OVMF"
 
 VENTOY_VERSION = "1.1.19"
@@ -34,10 +34,10 @@ VENTOY_URL = f"https://github.com/ventoy/Ventoy/releases/download/v{VENTOY_VERSI
 VENTOY_SECTORS = 65536
 
 DISK_MIB = 3072
-IMAGE_NAME = "mio.img"
-DATA_PATH = "/ventoy/mio-data.dat"
+IMAGE_NAME = "miop.img"
+DATA_PATH = "/ventoy/miop-data.dat"
 DATA_MIB = 64
-MACHINES = "/run/mio/stick/mio/machines"
+MACHINES = "/run/miop/stick/miop/machines"
 STORE_EXISTS = f"find {MACHINES} -name store.bin -type f -size +0c -print -quit 2>/dev/null | grep -q ."
 
 spec = importlib.util.spec_from_file_location("vm_shell", os.path.join(HERE, "vm-shell.py"))
@@ -88,7 +88,7 @@ def player_image(image, tmp):
     cfg = os.path.join(tmp, "grub.cfg")
     vm_shell.esp_file(copy, "EFI/debian/grub.cfg", cfg)
     text = open(cfg).read()
-    changed = text.replace(" mio.test=poweroff", "").replace("mio.player=test", "mio.player=prod")
+    changed = text.replace(" miop.test=poweroff", "").replace("miop.player=test", "miop.player=prod")
     # Service messages would land in the middle of the output of the commands run over the serial shell.
     changed = changed.replace(" systemd.journald.forward_to_console=1", "")
     if changed == text:
@@ -201,7 +201,7 @@ def boot(disk, tmp, name, commands, memory="3G", timeout=300):
                 break
             time.sleep(0.1)
         serial = vm_shell.Serial(sock, log)
-        if serial.wait_for(rb"root@mio[^\n]*# ", timeout) is None:
+        if serial.wait_for(rb"root@miop[^\n]*# ", timeout) is None:
             out["boot"] = None
         else:
             serial.run("stty -echo; dmesg -n 1", 10)
@@ -227,12 +227,12 @@ def boot(disk, tmp, name, commands, memory="3G", timeout=300):
     return out
 
 
-SHOW_DATA = "journalctl -b -u mio-data --no-pager -o cat | grep 'MIO: DATA'"
-DATA_SOURCE = "findmnt -rn -o SOURCE /run/mio/stick || echo NOT_MOUNTED"
+SHOW_DATA = "journalctl -b -u miop-data --no-pager -o cat | grep 'MIOP: DATA'"
+DATA_SOURCE = "findmnt -rn -o SOURCE /run/miop/stick || echo NOT_MOUNTED"
 IMAGE_IN_USE = f"losetup -ln -O BACK-FILE | grep -cF '/{IMAGE_NAME}' || true"
-SALT = "sha256sum /run/mio/stick/mio/install-salt | cut -c1-16"
-MODE = "cat /run/mio/boot-mode /run/mio/boot-why 2>/dev/null"
-APP_UP = "timeout 90 sh -c 'until pgrep -x mio >/dev/null; do sleep 0.5; done' && echo APP_UP"
+SALT = "sha256sum /run/miop/stick/miop/install-salt | cut -c1-16"
+MODE = "cat /run/miop/boot-mode /run/miop/boot-why 2>/dev/null"
+APP_UP = "timeout 90 sh -c 'until pgrep -x miop >/dev/null; do sleep 0.5; done' && echo APP_UP"
 
 
 def main():
@@ -241,7 +241,7 @@ def main():
     if not os.path.isfile(image):
         print(f"[ventoy] no image at {image}: build with image/build.sh --with-test-image")
         return 1
-    tmp = tempfile.mkdtemp(prefix="mio-ventoy-", dir=WORK if os.path.isdir(WORK) else None)
+    tmp = tempfile.mkdtemp(prefix="miop-ventoy-", dir=WORK if os.path.isdir(WORK) else None)
     failures, boots = [], {}
 
     def check(name, ok, detail=""):
@@ -262,15 +262,15 @@ def main():
 
     first = run("first", [
         ("mode", MODE),
-        ("info", "cat /run/mio/ventoy"),
+        ("info", "cat /run/miop/ventoy"),
         ("in_use", IMAGE_IN_USE),
         ("source", DATA_SOURCE),
-        ("size", f"stat -c %s /run/mio/ventoy-host{DATA_PATH}"),
+        ("size", f"stat -c %s /run/miop/ventoy-host{DATA_PATH}"),
         ("store", f"timeout 90 sh -c 'until {STORE_EXISTS}; do sleep 0.5; done' && sync && echo STORE_SAVED"),
         ("salt", SALT),
         ("data", SHOW_DATA),
     ])
-    check("Ventoy starts Mio from the image", f"IMG_PATH=/{IMAGE_NAME}" in first("info"), repr(first("info")))
+    check("Ventoy starts Miop from the image", f"IMG_PATH=/{IMAGE_NAME}" in first("info"), repr(first("info")))
     check("the system runs from RAM", first("mode") == "ram", repr(first("mode")))
     check("the image is released after the copy", first("in_use") == "0", repr(first("in_use")))
     check("the data file is made without asking", f"creating {DATA_PATH}" in first("data"), repr(first("data")))
@@ -280,7 +280,7 @@ def main():
     check("the app saves to it", "STORE_SAVED" in first("store"))
     check("the stick's partition table is untouched", table(disk) == before)
     check("the image on the stick is untouched", files.digest(IMAGE_NAME) == image_before)
-    check("nothing else is left on the stick", files.names() == ["mio-data.dat", "ventoy.json"], repr(files.names()))
+    check("nothing else is left on the stick", files.names() == ["miop-data.dat", "ventoy.json"], repr(files.names()))
 
     second = run("second", [("store", f"{STORE_EXISTS} && echo STORE_KEPT"), ("salt", SALT), ("data", SHOW_DATA)])
     check("the saved data survives a reboot", "STORE_KEPT" in second("store"))
@@ -293,20 +293,20 @@ def main():
     third = run("damaged", [("source", DATA_SOURCE), ("data", SHOW_DATA), ("app", APP_UP)])
     check("a damaged data file is not used", third("source") == "NOT_MOUNTED", repr(third("data")))
     check("and left as it is", files.digest(DATA_PATH) == damaged)
-    check("Mio still starts", "APP_UP" in third("app"))
+    check("Miop still starts", "APP_UP" in third("app"))
 
     files.delete(DATA_PATH)
     files.put(DATA_PATH + ".new", 1 << 20)
     fourth = run("cut-short", [("source", DATA_SOURCE), ("data", SHOW_DATA)])
     check("a first start cut short is made up for", fourth("source").startswith("/dev/loop"), repr(fourth("data")))
-    check("with no half-made file left", files.names() == ["mio-data.dat", "ventoy.json"], repr(files.names()))
+    check("with no half-made file left", files.names() == ["miop-data.dat", "ventoy.json"], repr(files.names()))
 
     files.delete(DATA_PATH)
     root_mib = int(re.search(r"root image is (\d+) MiB", first("log")).group(1))
     fifth = run("low-ram", [
         ("mode", MODE),
         ("data", SHOW_DATA),
-        ("app", "timeout 90 sh -c \"until grep -q 'running from the Ventoy stick' /run/mio/player.log; do sleep 0.5; done\" && echo APP_TOLD"),
+        ("app", "timeout 90 sh -c \"until grep -q 'running from the Ventoy stick' /run/miop/player.log; do sleep 0.5; done\" && echo APP_TOLD"),
     ], memory=f"{root_mib + 450}M")
     check("short of RAM, it runs from the stick", fifth("mode").split() == ["usb", "memory"], repr(fifth("mode")))
     check("the app knows it is not saving", "APP_TOLD" in fifth("app"), repr(fifth("data")))
@@ -316,7 +316,7 @@ def main():
     sixth = run("full", [("source", DATA_SOURCE), ("data", SHOW_DATA), ("app", APP_UP)])
     check("a full stick gets no data file", "no room" in sixth("data") and files.names() == ["ventoy.json"],
           repr(sixth("data")))
-    check("Mio still starts on a full stick", "APP_UP" in sixth("app"))
+    check("Miop still starts on a full stick", "APP_UP" in sixth("app"))
 
     stuck = [name for name, result in boots.items() if not result["off"]]
     check("every start shuts down cleanly", not stuck, repr(stuck) if stuck else "")

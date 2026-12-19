@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mio Flasher mockups</title>
+<title>Miop Flasher mockups</title>
 <style>
 :root, [data-theme="dark"] {
   --bg: #0e0f14; --surface: #171920; --surface-2: #1f222b; --surface-3: #2a2e39; --line: #ffffff14;
@@ -158,7 +158,7 @@ svg.s16 { width: 16px; height: 16px; } svg.s20 { width: 20px; height: 20px; } sv
 </head>
 <body>
 <header class="page">
-  <h1>Mio Flasher mockups</h1>
+  <h1>Miop Flasher mockups</h1>
   <div class="switch" id="themes">
     <button data-t="dark" class="on">Dark</button>
     <button data-t="light">Light</button>
@@ -187,7 +187,7 @@ const I = {
 const ic = (n, c = '') => `<svg viewBox="0 0 24 24" class="${c}">${I[n]}</svg>`;
 const GiB = 1024, fmt = m => m >= 1024 ? (m / 1024).toFixed(1) + ' GB' : Math.round(m) + ' MB';
 
-const chrome = `<div class="chrome"><span>Mio Flasher</span><span class="sp"></span><i>&#x2013;</i><i>&#x2715;</i></div>`;
+const chrome = `<div class="chrome"><span>Miop Flasher</span><span class="sp"></span><i>&#x2013;</i><i>&#x2715;</i></div>`;
 const win = inner => `<div class="win">${chrome}<div class="body">${inner}</div></div>`;
 const topBar = (title, step) => `<div class="top"><div class="ibtn">${ic('back', 's20')}</div><h1>${title}</h1><div class="dots">${[1, 2, 3].map(i => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div></div>`;
 const next = (o = {}) => `<div class="foot">${o.left ?? ''}<span class="sp"></span><button class="btn primary wide ${o.off ? 'off' : ''}">Next${ic('right', 's20')}</button></div>`;
@@ -198,16 +198,16 @@ const tabs = on => `<div class="tabs">${['Releases', 'File'].map(t => `<span cla
 const row = (icon, t, st, right = '', cls = '') => `<div class="row ${cls}"><div class="ic">${ic(icon, 's20')}</div><div class="tx"><div class="t">${t}</div><div class="st">${st}</div></div>${right}</div>`;
 
 const RELEASES = tabs('Releases')
-  + row('pkg', 'Mio 0.4.0', '412 MB, 20 Nov', '<span class="tag ok">Latest</span>', 'sel')
-  + row('pkg', 'Mio 0.4.0-rc.2', '411 MB, 14 Nov', '<span class="tag plain">Pre-release</span>')
-  + row('pkg', 'Mio 0.3.2', '398 MB, 2 Nov');
+  + row('pkg', 'Miop 0.4.0', '412 MB, 20 Nov', '<span class="tag ok">Latest</span>', 'sel')
+  + row('pkg', 'Miop 0.4.0-rc.2', '411 MB, 14 Nov', '<span class="tag plain">Pre-release</span>')
+  + row('pkg', 'Miop 0.3.2', '398 MB, 2 Nov');
 const FILE = tabs('File')
-  + row('file', 'mio-0.4.0-dev.img', '1.2 GB', '<span class="tag warn">Not verified</span>', 'sel')
+  + row('file', 'miop-0.4.0-dev.img', '1.2 GB', '<span class="tag warn">Not verified</span>', 'sel')
   + `<div class="empty" style="flex:none;margin-top:8px"><button class="btn sm">${ic('folder', 's20')}Choose file</button></div>`;
 const OFFLINE = tabs('Releases') + `<div class="empty">${ic('wifioff')}<span>You're offline</span><button class="btn sm">${ic('retry', 's20')}Retry</button></div>`;
 
 const STICK_ROWS = sel => [
-  ['sandisk', 'SanDisk Ultra', '32 GB, Mio 0.3.2', '<span class="tag ok">Fits</span>'],
+  ['sandisk', 'SanDisk Ultra', '32 GB, Miop 0.3.2', '<span class="tag ok">Fits</span>'],
   ['kingston', 'Kingston DataTraveler', '64 GB, Files', '<span class="tag ok">Fits</span>'],
   ['verbatim', 'Verbatim Store n Go', '2 GB', '<span class="tag warn">Single slot</span>'],
   ['old', 'Generic Flash Disk', '1 GB', '<span class="tag danger">Too small</span>'],
@@ -222,12 +222,12 @@ const seg = s => `<div class="seg ${s.k}" style="flex-grow:${s.m}"><div><div cla
 const bar = segs => `<div class="bar">${segs.map(seg).join('')}</div>`;
 const ACT = { replaced: 'Replaced', new: 'New', kept: 'Kept', shrunk: 'Shrunk', lost: 'Erased', free: '' };
 const S32 = 29.8 * GiB, S64 = 58.6 * GiB;
-const mio32 = (k, after) => [['ESP', 256], ['root-a', 600], ['data', 256], ['root-b', 600], ['Free', S32 - 1712]]
+const miop32 = (k, after) => [['ESP', 256], ['root-a', 600], ['data', 256], ['root-b', 600], ['Free', S32 - 1712]]
   .map(([n, m], i) => ({ n, m, k: k[i], a: after || k[i] === 'lost' ? ACT[k[i]] : '' }));
-const BEFORE_MIO = mio32(['kept', 'kept', 'kept', 'kept', 'free']);
-const AFTER_KEEP = mio32(['replaced', 'replaced', 'kept', 'kept', 'free'], true);
-const BEFORE_LOST = mio32(['lost', 'lost', 'lost', 'lost', 'free']);
-const AFTER_ERASE = mio32(['new', 'new', 'new', 'new', 'free'], true);
+const BEFORE_MIOP = miop32(['kept', 'kept', 'kept', 'kept', 'free']);
+const AFTER_KEEP = miop32(['replaced', 'replaced', 'kept', 'kept', 'free'], true);
+const BEFORE_LOST = miop32(['lost', 'lost', 'lost', 'lost', 'free']);
+const AFTER_ERASE = miop32(['new', 'new', 'new', 'new', 'free'], true);
 const BEFORE_FILES = [{ n: 'Files', m: S64, k: 'kept', z: 'exFAT, 58.6 GB' }];
 const AFTER_FILES = [
   { n: 'Files', m: S64 - 1832, k: 'shrunk', z: 'exFAT, 56.8 GB', a: 'Shrunk' },
@@ -242,7 +242,7 @@ const preview = (before, after, size, erase, noErase) => win(topBar('Preview', 2
 const mini = segs => `<div class="mini">${segs.map(s => `<i class="${s.k}" style="flex-grow:${s.m}"></i>`).join('')}</div>`;
 const flashPage = (o = {}) => win(topBar('Flash', 3) + `<div class="sum">
   <div class="pair">
-    <div class="card"><div class="ic">${ic('pkg')}</div><div class="tx"><div class="t">Mio 0.4.0</div><div class="st">412 MB <span class="tag ok">${ic('shield', 's16')}Verified</span></div></div></div>
+    <div class="card"><div class="ic">${ic('pkg')}</div><div class="tx"><div class="t">Miop 0.4.0</div><div class="st">412 MB <span class="tag ok">${ic('shield', 's16')}Verified</span></div></div></div>
     ${ic('right')}
     <div class="card"><div class="ic">${ic('usb')}</div><div class="tx"><div class="t">SanDisk Ultra</div><div class="st">32 GB</div></div></div>
   </div>
@@ -262,9 +262,9 @@ const FRAMES = [
   ['Releases', 'Latest stable picked by default', source(RELEASES, STICKS('sandisk'))],
   ['File', 'Local .img or .img.xz', source(FILE, STICKS('kingston'))],
   ['Offline, no stick', '', source(OFFLINE, NO_STICK, { off: true })],
-  ['Preview', 'Mio on the stick, saved data kept', preview(BEFORE_MIO, AFTER_KEEP, S32)],
+  ['Preview', 'Miop on the stick, saved data kept', preview(BEFORE_MIOP, AFTER_KEEP, S32)],
   ['Preview, erase', '', preview(BEFORE_LOST, AFTER_ERASE, S32, true)],
-  ['Preview, shrink', 'Last partition shrinks, Mio goes after it', preview(BEFORE_FILES, AFTER_FILES, S64)],
+  ['Preview, shrink', 'Last partition shrinks, Miop goes after it', preview(BEFORE_FILES, AFTER_FILES, S64)],
   ['Flash, locked', 'Button unlocks after 5 s', flashPage({ n: 5 })],
   ['Flash, erase', 'After the countdown', flashPage({ erase: true })],
   ['Flashing', '', running(46,

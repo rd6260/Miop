@@ -1,4 +1,4 @@
-use mio_accounts::{Change, Entry, ListStatus, Provider};
+use miop_accounts::{Change, Entry, ListStatus, Provider};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::listwrite::today;
@@ -15,7 +15,7 @@ pub(super) struct ListTarget {
 }
 
 impl ListTarget {
-    pub(super) fn of(show: &mio_anilist::Show) -> Self {
+    pub(super) fn of(show: &miop_anilist::Show) -> Self {
         Self {
             show: show.id,
             mal: show.id_mal,
@@ -23,7 +23,7 @@ impl ListTarget {
         }
     }
 
-    pub(super) fn find(show: Option<&mio_anilist::Show>, id: i64) -> Self {
+    pub(super) fn find(show: Option<&miop_anilist::Show>, id: i64) -> Self {
         show.map_or(
             Self {
                 show: id,
@@ -261,8 +261,8 @@ impl App {
         std::thread::Builder::new()
             .name("favourite".into())
             .spawn(move || {
-                let gate = super::accountsui::Paced(mio_anilist::pace::Priority::Account);
-                if let Ok(on) = mio_accounts::Writer::new(&account, &gate).favourite(show) {
+                let gate = super::accountsui::Paced(miop_anilist::pace::Priority::Account);
+                if let Ok(on) = miop_accounts::Writer::new(&account, &gate).favourite(show) {
                     super::post(move |app| {
                         if app.accounts.favourite_tapped.contains(&show) {
                             return;

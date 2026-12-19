@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use mio_system::pad::{Family, PadButton, PadEvent, PadInfo};
+use miop_system::pad::{Family, PadButton, PadEvent, PadInfo};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use super::App;

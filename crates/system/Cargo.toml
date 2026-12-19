@@ -1,5 +1,5 @@
 [package]
-name = "mio-system"
+name = "miop-system"
 version = "0.0.0"
 edition.workspace = true
 license.workspace = true
@@ -8,10 +8,10 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 base64.workspace = true
-mio-helper.workspace = true
-mio-http.workspace = true
-mio-util.workspace = true
-mio-store.workspace = true
+miop-helper.workspace = true
+miop-http.workspace = true
+miop-util.workspace = true
+miop-store.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 

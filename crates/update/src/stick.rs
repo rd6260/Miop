@@ -11,19 +11,19 @@ use crate::{
     Env, REJECTED, Target, Trial, drop_trial, gpt, keep_in, remove_unused_kernels, trial_of,
 };
 
-const LOCK: &str = "/run/mio/esp.lock";
-const DATA: &str = "/run/mio/stick";
-const STAGE_DIR: &str = "/run/mio/stick/mio-update";
-pub(crate) const STAGED: &str = "/run/mio/stick/mio-update/root.img";
+const LOCK: &str = "/run/miop/esp.lock";
+const DATA: &str = "/run/miop/stick";
+const STAGE_DIR: &str = "/run/miop/stick/miop-update";
+pub(crate) const STAGED: &str = "/run/miop/stick/miop-update/root.img";
 const DATA_SPARE: u64 = 16 << 20;
-const RAM_COPY: &str = "/run/mio/img/root.sfs";
+const RAM_COPY: &str = "/run/miop/img/root.sfs";
 
 pub fn booted_slot() -> String {
-    mio_util::cmdline::value("mio.slot").unwrap_or_else(|| "a".to_owned())
+    miop_util::cmdline::value("miop.slot").unwrap_or_else(|| "a".to_owned())
 }
 
 pub fn booted_root() -> Option<String> {
-    mio_util::cmdline::value("mio.root")?
+    miop_util::cmdline::value("miop.root")?
         .strip_prefix("PARTUUID=")
         .map(str::to_ascii_lowercase)
 }
@@ -37,7 +37,7 @@ fn by_label(label: &str) -> Option<PathBuf> {
 }
 
 fn disk_of(dev: &Path) -> Option<PathBuf> {
-    let disk = mio_util::block::parent_disk(dev.file_name()?.to_str()?)?;
+    let disk = miop_util::block::parent_disk(dev.file_name()?.to_str()?)?;
     Some(PathBuf::from("/dev").join(disk))
 }
 
@@ -47,11 +47,11 @@ pub fn has_slot_b() -> bool {
 }
 
 fn booted_into_ram() -> bool {
-    fs::read_to_string("/run/mio/boot-mode").is_ok_and(|m| m.trim() == "ram")
+    fs::read_to_string("/run/miop/boot-mode").is_ok_and(|m| m.trim() == "ram")
 }
 
 pub fn updatable() -> bool {
-    if Path::new("/run/mio/ventoy").exists() {
+    if Path::new("/run/miop/ventoy").exists() {
         return false;
     }
     has_slot_b() || (by_label("root-a").is_some() && booted_into_ram())
@@ -150,7 +150,7 @@ pub(crate) fn staged_image() -> io::Result<Option<File>> {
 fn no_room(short: u64) -> anyhow::Error {
     if data_used().is_some_and(|used| used < short) {
         return anyhow::anyhow!(
-            "this stick is too small for the update; flash Mio onto a larger stick"
+            "this stick is too small for the update; flash Miop onto a larger stick"
         );
     }
     anyhow::anyhow!(
@@ -176,7 +176,7 @@ pub struct Stick {
 }
 
 fn lock() -> Result<File> {
-    fs::create_dir_all("/run/mio")?;
+    fs::create_dir_all("/run/miop")?;
     let f = OpenOptions::new()
         .create(true)
         .truncate(false)
@@ -201,7 +201,7 @@ fn ensure_data_room(
             return Ok(());
         }
         grow(short.max(1 << 20)).map_err(|e| {
-            eprintln!("mio: cannot grow the data partition: {e:#}");
+            eprintln!("miop: cannot grow the data partition: {e:#}");
             no_room(short)
         })?;
         let after = read_free().unwrap_or(0);
@@ -220,8 +220,8 @@ fn ensure_data_room(
 impl Stick {
     pub fn find() -> Result<Self> {
         let booted = booted_root();
-        let anchor = mio_util::block::boot_partition()
-            .context("the stick Mio started from is not connected; restart to update")?;
+        let anchor = miop_util::block::boot_partition()
+            .context("the stick Miop started from is not connected; restart to update")?;
         let disk = disk_of(&anchor).context("the running system is not on a partition")?;
         let parts = gpt::names(
             &mut File::open(&disk).with_context(|| format!("cannot open {}", disk.display()))?,
@@ -230,7 +230,7 @@ impl Stick {
         let on_stick = |uuid: &str| {
             by_uuid(uuid)
                 .filter(|dev| disk_of(dev).as_ref() == Some(&disk))
-                .with_context(|| format!("partition {uuid} of the Mio stick is not connected"))
+                .with_context(|| format!("partition {uuid} of the Miop stick is not connected"))
         };
         let esp = on_stick(&layout.esp)?;
         let root_a = on_stick(&layout.root_a)?;
@@ -242,7 +242,7 @@ impl Stick {
             .filter(|p| p.is_file())
             .unwrap_or_else(|| root_a.clone());
         let lock = lock()?;
-        let mount = PathBuf::from(format!("/run/mio/esp-{}", std::process::id()));
+        let mount = PathBuf::from(format!("/run/miop/esp-{}", std::process::id()));
         fs::create_dir_all(&mount)?;
         let _ = Command::new("umount").arg(&mount).status();
         let status = Command::new("mount")
@@ -308,8 +308,8 @@ impl Stick {
                 "the system runs from the stick, so it cannot replace itself; restart with the stick plugged in and try again"
             );
         }
-        let _held = mio_system::inhibit(mio_system::Inhibit::Update)
-            .map_err(|e| eprintln!("mio: cannot hold off power actions: {e:#}"))
+        let _held = miop_system::inhibit(miop_system::Inhibit::Update)
+            .map_err(|e| eprintln!("miop: cannot hold off power actions: {e:#}"))
             .ok();
         crate::arm_in_place(
             manifest,
@@ -362,7 +362,7 @@ impl Stick {
             .filter(|dev| disk_of(dev).as_ref() == Some(&self.disk))
             .context("the data partition is not connected")?;
         if fs::metadata(DATA)?.dev() != fs::metadata(&dev)?.rdev() {
-            bail!("the active Mio data mount is not the boot stick's data partition");
+            bail!("the active Miop data mount is not the boot stick's data partition");
         }
         let size = File::open(&dev)
             .and_then(|mut d| std::io::Seek::seek(&mut d, std::io::SeekFrom::End(0)))?;
@@ -432,7 +432,7 @@ impl Stick {
                 .status();
             let _ = Command::new("udevadm").arg("settle").status();
             if kernel_view() == Some(want) && self.target.root_b.exists() {
-                eprintln!("mio: root-b is now {} MiB", span.bytes() >> 20);
+                eprintln!("miop: root-b is now {} MiB", span.bytes() >> 20);
                 return Ok(());
             }
             std::thread::sleep(std::time::Duration::from_millis(500));
@@ -470,7 +470,7 @@ impl Stick {
             && let Err(e) =
                 crate::settle_in_place(&self.target.esp, &self.root_a, Path::new(STAGED))
         {
-            eprintln!("mio: cannot settle the last in-place update: {e:#}");
+            eprintln!("miop: cannot settle the last in-place update: {e:#}");
         }
         let env = Env::read(&self.env_path())?;
         let booted = booted_slot();
@@ -538,7 +538,7 @@ mod tests {
             return;
         }
         let dir = tempfile::tempdir_in("/run").unwrap();
-        let stage = dir.path().join("mio-update");
+        let stage = dir.path().join("miop-update");
         fs::DirBuilder::new().mode(0o700).create(&stage).unwrap();
         let image = stage.join("root.img");
         let mut file = open_private_file(&image, true, true).unwrap();

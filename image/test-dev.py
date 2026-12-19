@@ -13,9 +13,9 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-WORK = os.environ.get("WORK", "/var/tmp/mio-build")
-TARGET = os.environ.get("MIO_TARGET_DIR", f"{WORK}/target")
-PORT = int(os.environ.get("MIO_DEV_PORT", "17878"))
+WORK = os.environ.get("WORK", "/var/tmp/miop-build")
+TARGET = os.environ.get("MIOP_TARGET_DIR", f"{WORK}/target")
+PORT = int(os.environ.get("MIOP_DEV_PORT", "17878"))
 CLIENT = f"{TARGET}/debug/xtask"
 FLOWS = ("screens", "overlays", "settings", "player", "onboarding", "gamepad", "bluetooth-pads")
 
@@ -30,7 +30,7 @@ def build_client():
 
 
 def client(out):
-    env = dict(os.environ, MIO_DEV_PAIRINGS=os.path.join(out, "pairings.json"))
+    env = dict(os.environ, MIOP_DEV_PAIRINGS=os.path.join(out, "pairings.json"))
     results = {}
 
     def dev(name, *args, timeout=180):
@@ -58,7 +58,7 @@ def client(out):
             if dev("idle", "idle", "--secs", "5")["rc"] == 0:
                 break
         dev("idle_home", "key", "esc")
-    dev("crash", "exec", "pkill -ABRT -x mio")
+    dev("crash", "exec", "pkill -ABRT -x miop")
     dev("crash_seen", "events", "--no-logs", "--until", "crash", "--timeout", "30", timeout=60)
     dev("back", "until", "up", "screen=Home", "--timeout", "60", timeout=90)
     dev("crashes", "crashes")
@@ -84,7 +84,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("image", nargs="?")
     ap.add_argument("--client", metavar="DIR", help=argparse.SUPPRESS)
-    ap.add_argument("--app", action="store_true", help="use freshly built mio and mio-devd on top of the image")
+    ap.add_argument("--app", action="store_true", help="use freshly built miop and miop-devd on top of the image")
     args = ap.parse_args()
     if args.client:
         client(args.client)
@@ -92,9 +92,9 @@ def main():
     if not args.image:
         ap.error("IMAGE is needed")
     build_client()
-    out = tempfile.mkdtemp(prefix="mio-test-dev-")
+    out = tempfile.mkdtemp(prefix="miop-test-dev-")
     script = f"host {shlex.join([sys.executable, __file__, '--client', out])}; wait-host"
-    env = dict(cargo_env(), MIO_DEV_PAIRINGS=os.path.join(out, "pairings.json"))
+    env = dict(cargo_env(), MIOP_DEV_PAIRINGS=os.path.join(out, "pairings.json"))
     vm = subprocess.run([CLIENT, "vm", "--image", args.image, "--dev", *(["--app"] if args.app else []), "-q", "--timeout", "600", "--script", script, "true"], env=env, cwd=REPO, capture_output=True, text=True)
     try:
         with open(os.path.join(out, "results.json")) as f:

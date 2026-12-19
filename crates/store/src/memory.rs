@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use anyhow::Result;
-use mio_core::media::MediaKey;
+use miop_core::media::MediaKey;
 
 use crate::{Store, WatchRecord, check_blob_name, folder_string};
 

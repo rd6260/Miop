@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use mio_sources::drives::{self, Place, UnlockError};
-use mio_ui_state::bitlocker::{Field, Mode, SavedKeys, UnlockForm};
+use miop_sources::drives::{self, Place, UnlockError};
+use miop_ui_state::bitlocker::{Field, Mode, SavedKeys, UnlockForm};
 use slint::ComponentHandle;
 
 use super::latest::Latest;
@@ -35,7 +35,7 @@ pub(super) fn unlock_remembered(keys: &SavedKeys) {
         };
         if let Err(e) = drives::unlock(&place.path, &key) {
             eprintln!(
-                "mio: {} stays locked with the saved key: {e:?}",
+                "miop: {} stays locked with the saved key: {e:?}",
                 place.path.display()
             );
         }
@@ -286,7 +286,7 @@ impl App {
                     let places = drives::places();
                     post(move |app| {
                         if let Err(e) = locked {
-                            eprintln!("mio: cannot lock {}: {e:#}", path.display());
+                            eprintln!("miop: cannot lock {}: {e:#}", path.display());
                             app.push_toast(Toast::new(
                                 Kind::Warn,
                                 "lock",

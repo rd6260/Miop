@@ -3,7 +3,7 @@ use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use mio_torrent::{Config, Engine, Link};
+use miop_torrent::{Config, Engine, Link};
 
 mod common;
 use common::*;

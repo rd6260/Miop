@@ -1,4 +1,4 @@
-use mio_update::feed::Channel;
+use miop_update::feed::Channel;
 use semver::{Prerelease, Version};
 
 pub(super) fn parse(s: &str) -> Option<Version> {

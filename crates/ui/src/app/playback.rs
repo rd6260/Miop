@@ -1,22 +1,24 @@
 use super::*;
 use crate::overlays::{Kind, Modal};
 use crate::tracks::{language, mpv_languages, track_in};
-use mio_ui_state::prefs::OpenEpisode;
+use miop_ui_state::prefs::OpenEpisode;
 
 const RESUME_MODAL: &str = "resume";
 
 impl super::PlayerLive {
-    pub(super) fn start_thumbnails(&self) -> Option<&mio_player::Thumbnailer> {
+    pub(super) fn start_thumbnails(&self) -> Option<&miop_player::Thumbnailer> {
         self.thumbs
             .get_or_init(|| {
-                mio_player::Thumbnailer::new(|frame| super::post(move |app| app.thumb_ready(frame)))
-                    .map_err(|e| eprintln!("mio: no seek previews: {e:#}"))
-                    .ok()
+                miop_player::Thumbnailer::new(|frame| {
+                    super::post(move |app| app.thumb_ready(frame))
+                })
+                .map_err(|e| eprintln!("miop: no seek previews: {e:#}"))
+                .ok()
             })
             .as_ref()
     }
 
-    pub(super) fn thumbnails(&self) -> Option<&mio_player::Thumbnailer> {
+    pub(super) fn thumbnails(&self) -> Option<&miop_player::Thumbnailer> {
         self.thumbs.get().and_then(Option::as_ref)
     }
 }
@@ -29,7 +31,7 @@ impl App {
             self.torrent_resume_key(&key);
             return;
         }
-        if mio_core::library::torrent_source(&path).is_some() {
+        if miop_core::library::torrent_source(&path).is_some() {
             self.play_library_torrent(path);
             return;
         }
@@ -78,7 +80,7 @@ impl App {
             None => self.player.load(&path, start),
         };
         if let Err(e) = loaded {
-            eprintln!("mio: cannot load {}: {e:#}", path.display());
+            eprintln!("miop: cannot load {}: {e:#}", path.display());
         }
         let series = match &stream {
             Some(s) => self.library.series_of(&s.key),
@@ -290,7 +292,7 @@ impl App {
         self.save_progress(false);
         if let Some(p) = &self.live.playing {
             eprintln!(
-                "mio: stopped {} at {:.0} of {:.0} s",
+                "miop: stopped {} at {:.0} of {:.0} s",
                 p.key.0,
                 self.player.position().unwrap_or(0.0),
                 self.live.state.duration
@@ -362,10 +364,10 @@ impl App {
         };
         playing.last_save = Instant::now();
         if !playing.earned {
-            let ending = mio_core::chapters::ending(&self.view.skips).map(|c| c.start);
-            playing.earned = mio_core::resume::earned(&self.player.runs(), duration, ending);
+            let ending = miop_core::chapters::ending(&self.view.skips).map(|c| c.start);
+            playing.earned = miop_core::resume::earned(&self.player.runs(), duration, ending);
         }
-        let position = mio_core::resume::saved_position(position, duration, playing.earned);
+        let position = miop_core::resume::saved_position(position, duration, playing.earned);
         let progress = Progress { position, duration };
         if !playing.earned && !worth_saving(progress) {
             return;
@@ -375,7 +377,7 @@ impl App {
             title: playing.title.clone(),
             position,
             duration,
-            updated_at: mio_util::time::unix_now(),
+            updated_at: miop_util::time::unix_now(),
         };
         let result = self.store.save_watch(&record);
         self.persisted("progress", result);
@@ -663,11 +665,11 @@ impl App {
     }
 
     pub(super) fn save_prefs(&mut self) {
-        mio_core::resume::set_watched_percent(self.prefs.mark_watched);
+        miop_core::resume::set_watched_percent(self.prefs.mark_watched);
         self.prefs.save(&*self.store);
         let adult = self.prefs.mal_adult;
         if self.accounts.mal_adult.replace(adult) != Some(adult)
-            && self.accounts.list.primary == Some(mio_accounts::Provider::Mal)
+            && self.accounts.list.primary == Some(miop_accounts::Provider::Mal)
         {
             self.lists_touched();
         }

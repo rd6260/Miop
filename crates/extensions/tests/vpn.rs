@@ -1,8 +1,8 @@
 mod common;
 
 use common::Server;
-use mio_extensions::http::{self, Http};
-use mio_http::tunnel::{self, Via};
+use miop_extensions::http::{self, Http};
+use miop_http::tunnel::{self, Via};
 
 #[test]
 fn extension_requests_follow_the_torrent_route_and_never_fall_back() {
@@ -22,7 +22,7 @@ fn extension_requests_follow_the_torrent_route_and_never_fall_back() {
         Some("VPN not connected")
     );
 
-    tunnel::set_via(Via::Tunnel("mio-test-absent"), &[]);
+    tunnel::set_via(Via::Tunnel("miop-test-absent"), &[]);
     assert!(http.get_text(&url).is_err());
     assert!(
         http.get_text("http://tracker-site.example.org/search")

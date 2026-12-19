@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
-use mio_anilist::Show;
-use mio_core::parse::re;
+use miop_anilist::Show;
+use miop_core::parse::re;
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{Map, Value, json};

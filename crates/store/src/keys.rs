@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock, RwLockReadGuard};
 
 use anyhow::Result;
-use mio_core::media::MediaKey;
-use mio_core::resume::{Progress, ResumeState, classify};
+use miop_core::media::MediaKey;
+use miop_core::resume::{Progress, ResumeState, classify};
 
 use crate::{Store, WatchRecord};
 
@@ -345,23 +345,27 @@ mod tests {
     fn moving_a_folder_moves_history_library_folders_and_settings() {
         let store = MemoryStore::new();
         let at = |p: &str| record(p, 100.0, 5);
-        store.save_watch(&at("/run/mio/mnt/Anime/a/1.mkv")).unwrap();
-        store.save_watch(&at("/run/mio/mnt/Anime-2/b.mkv")).unwrap();
+        store
+            .save_watch(&at("/run/miop/mnt/Anime/a/1.mkv"))
+            .unwrap();
+        store
+            .save_watch(&at("/run/miop/mnt/Anime-2/b.mkv"))
+            .unwrap();
         store.save_watch(&at("al:1:2")).unwrap();
         store
-            .add_folder(PathBuf::from("/run/mio/mnt/Anime/a"))
+            .add_folder(PathBuf::from("/run/miop/mnt/Anime/a"))
             .unwrap();
         store
-            .add_folder(PathBuf::from("/run/mio/mnt/Animex"))
+            .add_folder(PathBuf::from("/run/miop/mnt/Animex"))
             .unwrap();
         store
-            .set_setting("match./run/mio/mnt/Anime/a", "21")
+            .set_setting("match./run/miop/mnt/Anime/a", "21")
             .unwrap();
-        store.set_setting("other", "/run/mio/mnt/Anime").unwrap();
+        store.set_setting("other", "/run/miop/mnt/Anime").unwrap();
         let moved = move_folder(
             &store,
-            Path::new("/run/mio/mnt/Anime"),
-            Path::new("/run/mio/mnt/0123-ABCD"),
+            Path::new("/run/miop/mnt/Anime"),
+            Path::new("/run/miop/mnt/0123-ABCD"),
         )
         .unwrap();
         assert_eq!(moved, 3);
@@ -375,8 +379,8 @@ mod tests {
         assert_eq!(
             keys,
             [
-                "/run/mio/mnt/0123-ABCD/a/1.mkv",
-                "/run/mio/mnt/Anime-2/b.mkv",
+                "/run/miop/mnt/0123-ABCD/a/1.mkv",
+                "/run/miop/mnt/Anime-2/b.mkv",
                 "al:1:2"
             ]
         );
@@ -385,20 +389,20 @@ mod tests {
         assert_eq!(
             folders,
             [
-                PathBuf::from("/run/mio/mnt/0123-ABCD/a"),
-                PathBuf::from("/run/mio/mnt/Animex")
+                PathBuf::from("/run/miop/mnt/0123-ABCD/a"),
+                PathBuf::from("/run/miop/mnt/Animex")
             ]
         );
         assert_eq!(
             store
-                .setting("match./run/mio/mnt/0123-ABCD/a")
+                .setting("match./run/miop/mnt/0123-ABCD/a")
                 .unwrap()
                 .as_deref(),
             Some("21")
         );
         assert_eq!(
             store.setting("other").unwrap().as_deref(),
-            Some("/run/mio/mnt/Anime")
+            Some("/run/miop/mnt/Anime")
         );
     }
 

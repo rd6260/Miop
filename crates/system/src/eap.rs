@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 pub const BLOB_LIMIT: u64 = 256 * 1024;
-pub const CERT_DIR: &str = "mio-certs";
+pub const CERT_DIR: &str = "miop-certs";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -108,7 +108,7 @@ impl std::fmt::Display for Problem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Problem::BadText => "A field has a character that can't be used",
-            Problem::BadFile => "That file isn't a certificate or key Mio can use",
+            Problem::BadFile => "That file isn't a certificate or key Miop can use",
             Problem::MissingCert => "Pick a certificate and its key",
             Problem::MissingIdentity => "Type the identity",
             Problem::NoServerCheck => "Pick a CA certificate or Don't check the server",
@@ -340,7 +340,7 @@ pub fn profile(e: &Enterprise, container: &Path) -> Result<Profile, Problem> {
         format!("embed:{name}")
     };
     if let Some(ca) = &e.ca {
-        let value = embed("mio_ca", pem_only(ca)?);
+        let value = embed("miop_ca", pem_only(ca)?);
         text.push_str(&format!("EAP-{method}-CACert={value}\n"));
     }
     if !domain.is_empty() {
@@ -361,10 +361,10 @@ pub fn profile(e: &Enterprise, container: &Path) -> Result<Profile, Problem> {
         Method::Tls => {
             let cert = e.cert.as_ref().ok_or(Problem::MissingCert)?;
             let locked = if cert.pkcs12.is_empty() {
-                let value = embed("mio_cert", pem_only(cert)?);
+                let value = embed("miop_cert", pem_only(cert)?);
                 text.push_str(&format!("EAP-TLS-ClientCert={value}\n"));
                 let key = e.key.as_ref().ok_or(Problem::MissingCert)?;
-                let value = embed("mio_key", pem_only(key)?);
+                let value = embed("miop_key", pem_only(key)?);
                 text.push_str(&format!("EAP-TLS-ClientKey={value}\n"));
                 key.pem.contains("ENCRYPTED")
             } else {
@@ -415,9 +415,9 @@ mod tests {
         Enterprise {
             method: Method::Peap,
             identity: "bob".into(),
-            anonymous: "anonymous@mio.test".into(),
+            anonymous: "anonymous@miop.test".into(),
             password: "bobpass".into(),
-            domain: "radius.mio.test".into(),
+            domain: "radius.miop.test".into(),
             ca: Some(blob_from("ca.pem", CA.as_bytes(), Slot::Ca).unwrap().0),
             ..Enterprise::default()
         }
@@ -428,7 +428,7 @@ mod tests {
         let p = profile(&peap(), Path::new("/x.p12")).unwrap();
         assert_eq!(
             p.text,
-            "[Security]\nEAP-Method=PEAP\nEAP-Identity=anonymous@mio.test\nEAP-PEAP-CACert=embed:mio_ca\nEAP-PEAP-ServerDomainMask=radius.mio.test\nEAP-PEAP-Phase2-Method=MSCHAPV2\nEAP-PEAP-Phase2-Identity=bob\nEAP-PEAP-Phase2-Password=bobpass\n\n[@pem@mio_ca]\n-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIU\nAbCd+/==\n-----END CERTIFICATE-----\n"
+            "[Security]\nEAP-Method=PEAP\nEAP-Identity=anonymous@miop.test\nEAP-PEAP-CACert=embed:miop_ca\nEAP-PEAP-ServerDomainMask=radius.miop.test\nEAP-PEAP-Phase2-Method=MSCHAPV2\nEAP-PEAP-Phase2-Identity=bob\nEAP-PEAP-Phase2-Password=bobpass\n\n[@pem@miop_ca]\n-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIU\nAbCd+/==\n-----END CERTIFICATE-----\n"
         );
         assert!(p.container.is_none());
     }
@@ -476,7 +476,7 @@ mod tests {
         let (cert, key) = blob_from("me.pem", both.as_bytes(), Slot::Cert).unwrap();
         let e = Enterprise {
             method: Method::Tls,
-            identity: "alice@mio.test".into(),
+            identity: "alice@miop.test".into(),
             anonymous: "ignored".into(),
             cert: Some(cert),
             key,
@@ -484,10 +484,10 @@ mod tests {
         };
         assert!(ready(&e));
         let text = profile(&e, Path::new("/x")).unwrap().text;
-        assert!(text.contains("EAP-Identity=alice@mio.test\n"));
-        assert!(text.contains("EAP-TLS-ClientCert=embed:mio_cert\n"));
-        assert!(text.contains("EAP-TLS-ClientKey=embed:mio_key\n"));
-        assert!(text.contains("[@pem@mio_key]\n-----BEGIN PRIVATE KEY-----"));
+        assert!(text.contains("EAP-Identity=alice@miop.test\n"));
+        assert!(text.contains("EAP-TLS-ClientCert=embed:miop_cert\n"));
+        assert!(text.contains("EAP-TLS-ClientKey=embed:miop_key\n"));
+        assert!(text.contains("[@pem@miop_key]\n-----BEGIN PRIVATE KEY-----"));
         assert!(!text.contains("ClientKeyPassphrase"));
         let leftover = Enterprise {
             password: "p12pass".into(),
@@ -507,15 +507,15 @@ mod tests {
         assert!(none.is_none());
         let e = Enterprise {
             method: Method::Tls,
-            identity: "alice@mio.test".into(),
+            identity: "alice@miop.test".into(),
             password: "p12pass".into(),
             cert: Some(p12),
             ..Enterprise::default()
         };
-        let p = profile(&e, Path::new("/var/lib/iwd/mio-certs/aa.p12")).unwrap();
+        let p = profile(&e, Path::new("/var/lib/iwd/miop-certs/aa.p12")).unwrap();
         assert!(
             p.text
-                .contains("EAP-TLS-ClientCert=/var/lib/iwd/mio-certs/aa.p12\n")
+                .contains("EAP-TLS-ClientCert=/var/lib/iwd/miop-certs/aa.p12\n")
         );
         assert!(p.text.contains("EAP-TLS-ClientKeyPassphrase=p12pass\n"));
         assert_eq!(p.container.unwrap().1, b"\x30\x82\x01");

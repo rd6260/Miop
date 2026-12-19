@@ -129,14 +129,14 @@ pub const COMMANDS: &[Command] = &[
     ),
     change(
         "push-app [--bin FILE]",
-        "build mio and swap it in RAM; reverts if it does not start",
+        "build miop and swap it in RAM; reverts if it does not start",
     ),
-    change("revert-app", "go back to the image's mio"),
+    change("revert-app", "go back to the image's miop"),
     change(
         "push-devd [--bin FILE]",
-        "build mio-devd and swap it in RAM",
+        "build miop-devd and swap it in RAM",
     ),
-    change("revert-devd", "go back to the image's mio-devd"),
+    change("revert-devd", "go back to the image's miop-devd"),
     change(
         "put LOCAL REMOTE [--mode 755]",
         "write a file on the machine (RAM)",
@@ -189,9 +189,9 @@ pub fn text() -> String {
     out.push_str(
         "\n\nSteering commands wait until the screen settles and print the state in one line;
 -q skips the line, --no-settle skips the wait, --shot also saves a screenshot.
-The host defaults to the last real machine used, then mio.local; `--host vm` is the
+The host defaults to the last real machine used, then miop.local; `--host vm` is the
 VM from `cargo x vm --dev`. Pairings are kept in .local/dev/pairings.json
-(MIO_DEV_PAIRINGS changes it). `help --json` prints this as JSON.",
+(MIOP_DEV_PAIRINGS changes it). `help --json` prints this as JSON.",
     );
     out
 }

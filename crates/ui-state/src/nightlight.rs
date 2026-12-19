@@ -1,4 +1,4 @@
-use mio_store::Store;
+use miop_store::Store;
 
 pub type Whitepoint = [f64; 3];
 
@@ -206,7 +206,7 @@ pub fn fade_step(from: Whitepoint, to: Whitepoint, step: u32) -> Whitepoint {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mio_store::MemoryStore;
+    use miop_store::MemoryStore;
 
     fn hours_light(start: u16, end: u16) -> NightLight {
         NightLight {

@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use mio_system::{Battery, Power, battery, local_hm, millis_to_next_minute};
+use miop_system::{Battery, Power, battery, local_hm, millis_to_next_minute};
 use slint::{ModelRc, SharedString, TimerMode, VecModel};
 
 use super::{App, with_app};
@@ -59,7 +59,7 @@ pub enum BatteryStep {
 }
 
 pub(super) struct Energy {
-    pub(super) keep_awake: Option<mio_system::Inhibitor>,
+    pub(super) keep_awake: Option<miop_system::Inhibitor>,
     pub(super) keep_awake_asked: bool,
     pub(super) keep_awake_request: u64,
     pub(super) dim_timer: slint::Timer,
@@ -68,12 +68,12 @@ pub(super) struct Energy {
     pub(super) battery: Option<Battery>,
     pub(super) eta: BatteryEta,
     pub(super) stages: BatteryStages,
-    pub(super) backlight: Option<mio_system::Backlight>,
+    pub(super) backlight: Option<miop_system::Backlight>,
     pub(super) clock_timer: slint::Timer,
 }
 
 impl Energy {
-    pub(super) fn new(backlight: Option<mio_system::Backlight>) -> Self {
+    pub(super) fn new(backlight: Option<miop_system::Backlight>) -> Self {
         Self {
             keep_awake: None,
             keep_awake_asked: false,
@@ -103,8 +103,8 @@ impl App {
         self.sync_previews_power();
         self.sync_status();
         self.arm_clock();
-        if let Err(e) = mio_system::watch_battery(|| super::post(App::battery_changed)) {
-            eprintln!("mio: cannot watch the battery: {e}");
+        if let Err(e) = miop_system::watch_battery(|| super::post(App::battery_changed)) {
+            eprintln!("miop: cannot watch the battery: {e}");
         }
     }
 
@@ -193,7 +193,7 @@ impl App {
         Status {
             volume: self.prefs.volume,
             muted: self.prefs.muted,
-            link: if self.pppoe.status.connected || (self.net.wired && mio_system::routed()) {
+            link: if self.pppoe.status.connected || (self.net.wired && miop_system::routed()) {
                 Link::Wired
             } else if offline {
                 Link::Offline
