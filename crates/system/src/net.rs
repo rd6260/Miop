@@ -43,6 +43,14 @@ fn is_wired_entry(dir: &Path, name: &str) -> bool {
         && !name.starts_with("docker")
 }
 
+/// USB tethering and some adapters never say "up": their state stays "unknown" while they work.
+fn has_link(dir: &Path) -> bool {
+    let is = |file: &str, value: &str| {
+        fs::read_to_string(dir.join(file)).is_ok_and(|text| text.trim() == value)
+    };
+    is("operstate", "up") || (is("operstate", "unknown") && is("carrier", "1"))
+}
+
 fn wired_iface_in(root: &Path) -> Option<String> {
     let entries = fs::read_dir(root).ok()?;
     let mut up = Vec::new();
@@ -53,7 +61,7 @@ fn wired_iface_in(root: &Path) -> Option<String> {
         if !is_wired_entry(&dir, &name) {
             continue;
         }
-        if fs::read_to_string(dir.join("operstate")).is_ok_and(|s| s.trim() == "up") {
+        if has_link(&dir) {
             up.push(name);
         } else {
             down.push(name);
@@ -71,9 +79,7 @@ fn any_wired(root: &Path, need_link: bool) -> bool {
     entries.filter_map(|e| e.ok()).any(|entry| {
         let dir = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
-        is_wired_entry(&dir, &name)
-            && (!need_link
-                || fs::read_to_string(dir.join("operstate")).is_ok_and(|s| s.trim() == "up"))
+        is_wired_entry(&dir, &name) && (!need_link || has_link(&dir))
     })
 }
 
@@ -183,6 +189,12 @@ mod tests {
         nic(&root, "enp0s31f6", "1\n", "up\n", false);
         assert!(wired_up_in(&root));
         assert!(!wired_up_in(&root.join("missing")));
+        nic(&root, "enp0s31f6", "1\n", "down\n", false);
+        nic(&root, "enp0s20u1", "1\n", "unknown\n", false);
+        assert!(!wired_up_in(&root), "no carrier, so no link");
+        fs::write(root.join("enp0s20u1").join("carrier"), "1\n").unwrap();
+        assert!(wired_up_in(&root), "a tethered phone");
+        assert_eq!(wired_iface_in(&root).as_deref(), Some("enp0s20u1"));
         fs::remove_dir_all(&root).ok();
     }
 

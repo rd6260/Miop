@@ -434,6 +434,10 @@ impl SettingsState {
         }
     }
 
+    pub fn set_ethernet(&mut self, present: bool) {
+        self.has_ethernet = present;
+    }
+
     pub fn reset_hardware(&mut self, has_backlight: bool, stick_attached: bool) {
         let nav = std::mem::take(&mut self.nav);
         *self = Self::new(has_backlight, stick_attached);

@@ -24,6 +24,7 @@ const UNREACHABLE: i32 = 4;
 const POLL_FAILURES: u32 = 3;
 const CHECK_DELAY: Duration = Duration::from_secs(4);
 const PULL_EVERY: Duration = Duration::from_secs(15 * 60);
+const PULL_RETRY: Duration = Duration::from_secs(15);
 
 #[derive(Default)]
 pub(super) struct AccountsState {
@@ -35,6 +36,7 @@ pub(super) struct AccountsState {
     checked: bool,
     checking: bool,
     checked_at: Option<Instant>,
+    retry_timer: slint::Timer,
     pub(super) lists: HashMap<Provider, List>,
     pub(super) ask: Option<super::listwrite::Ask>,
     pub(super) undo: Option<super::listwrite::Undo>,
@@ -353,11 +355,33 @@ impl App {
     }
 
     fn pull_account(&mut self, provider: Provider) {
+        self.accounts.checked = true;
+        self.accounts.checked_at = Some(Instant::now());
         let jobs = self.account_jobs(&[provider]);
         std::thread::Builder::new()
             .name("accounts".into())
             .spawn(move || check(jobs, false))
             .ok();
+    }
+
+    /// Without its list an account shows nowhere, so one that could not be fetched is asked for
+    /// again as soon as the rate limit allows.
+    fn retry_missing_lists(&mut self) {
+        let wait = miop_anilist::anilist_blocked_for().max(PULL_RETRY);
+        self.accounts
+            .retry_timer
+            .start(slint::TimerMode::SingleShot, wait, || {
+                with_app(|app| {
+                    for provider in Provider::ALL {
+                        if app.accounts.list.get(provider).is_some()
+                            && !app.accounts.list.is_signed_out(provider)
+                            && !app.accounts.lists.contains_key(&provider)
+                        {
+                            app.pull_account(provider);
+                        }
+                    }
+                });
+            });
     }
 
     pub(super) fn accounts_tick(&mut self) {
@@ -409,6 +433,8 @@ impl App {
                         }
                         self.accounts.lists.insert(provider, list);
                         self.lists_touched();
+                    } else if !self.accounts.lists.contains_key(&provider) {
+                        self.retry_missing_lists();
                     }
                 }
             }

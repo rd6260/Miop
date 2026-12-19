@@ -3,7 +3,9 @@ use std::time::Duration;
 
 use miop_system::stick::Stick;
 use miop_system::wifi::{self, Link, Network, Wifi};
-use miop_system::{Backlight, Cancel, LAYOUTS, current_layout, request_layout, routed, wired_up};
+use miop_system::{
+    Backlight, Cancel, LAYOUTS, current_layout, request_layout, routed, wired_present, wired_up,
+};
 use slint::TimerMode;
 
 use super::{App, post, with_app};
@@ -1365,15 +1367,19 @@ fn watch_routes() {
     }
     let started = std::thread::Builder::new().name("routes".into()).spawn(|| {
         let mut was: Option<bool> = None;
-        let mut wired: Option<bool> = None;
+        let mut wired: Option<(bool, bool)> = None;
         let mut check = || {
-            let link = wired_up();
-            if wired != Some(link) {
-                wired = Some(link);
+            let (link, port) = (wired_up(), wired_present());
+            if wired != Some((link, port)) {
+                wired = Some((link, port));
                 post(move |app| {
                     app.net.wired = link;
+                    app.settings.set_ethernet(port);
                     app.sync_status();
                     app.sync_sheet();
+                    if app.screen == Screen::Settings {
+                        app.show_screen();
+                    }
                 });
             }
             let now = routed();
