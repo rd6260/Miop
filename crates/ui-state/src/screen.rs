@@ -111,6 +111,7 @@ pub enum Action {
     RescanWifi,
     JoinHiddenNetwork,
     OpenPppoe,
+    PortalLogin,
     OpenLicences,
     ClearCache,
     ForgetNetwork,

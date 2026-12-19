@@ -346,7 +346,29 @@ fn app(args: &[String]) -> Result<(), String> {
     let mut cmd = cargo(&["run", "--release", "-p", "miop-os", "--"]);
     cmd.args(args);
     with_libmpv(&mut cmd)?;
+    if cfg!(target_os = "linux") {
+        with_portal(&mut cmd)?;
+    }
     run(&mut cmd)
+}
+
+/// Miop starts `miop-portal` by name to show the login page of a captive portal.
+fn with_portal(cmd: &mut Command) -> Result<(), String> {
+    let dest = root().join("target/portal");
+    if let Err(e) = run(Command::new("sh")
+        .arg(root().join("portal/build.sh"))
+        .arg(&dest))
+    {
+        println!(
+            "note: captive portal logins will not open, because miop-portal did not build ({e}); \
+             it needs the webkitgtk-6.0 development files"
+        );
+        return Ok(());
+    }
+    let path = env::var_os("PATH").unwrap_or_default();
+    let dirs = std::iter::once(dest.join("usr/bin")).chain(env::split_paths(&path));
+    cmd.env("PATH", env::join_paths(dirs).map_err(|e| e.to_string())?);
+    Ok(())
 }
 
 fn test_video(args: &[String]) -> Result<(), String> {

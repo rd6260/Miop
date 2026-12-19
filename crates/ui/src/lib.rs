@@ -2,9 +2,9 @@ pub(crate) use miop_ui_view::*;
 
 pub(crate) use miop_ui_state::{
     bluetooth, browser, buttons, calendar, ext_page, find, fmt, gesture, grid, home, layout_search,
-    library, library_pick, nav, onboarding, overlays, pad, pad_art, padmap, rematch, rows, screen,
-    series, settings, sleep, speed, status, stream, thumbs, torrent_prefs, tracks, tune, updates,
-    wifi_screen, zone_search,
+    library, library_pick, nav, onboarding, overlays, pad, pad_art, padmap, portal, rematch, rows,
+    screen, series, settings, sleep, speed, status, stream, thumbs, torrent_prefs, tracks, tune,
+    updates, wifi_screen, zone_search,
 };
 
 mod app;

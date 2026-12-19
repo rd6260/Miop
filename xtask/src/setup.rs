@@ -40,6 +40,7 @@ pub const BUILD_PACKAGES: &[&str] = &[
     "libva-wayland2",
     "libwayland-dev",
     "libwayland-egl1",
+    "libwebkitgtk-6.0-dev",
     "libwlroots-0.18-dev",
     "libxkbcommon-dev",
     "libxkbcommon0",

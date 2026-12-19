@@ -335,7 +335,7 @@ impl App {
                 return true;
             }
             Key::Escape | Key::Backspace => {
-                self.modal_choice(self.overlays.safe_button() as i32);
+                self.modal_choice(self.overlays.back_button() as i32);
                 return true;
             }
             _ => {}

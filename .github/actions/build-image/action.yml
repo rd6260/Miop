@@ -101,7 +101,7 @@ runs:
           --exclude='mkosi.output/miop*/usr/bin/miop' \
           --exclude='mkosi.output/miop*/usr/bin/miop-devd' \
           --exclude='mkosi.output/miop*/usr/bin/miop-chunks' \
-          -cpf - -C "$WORK" cage-root dislocker-root mkosi.output inputs.sha \
+          -cpf - -C "$WORK" cage-root dislocker-root portal-root mkosi.output inputs.sha \
           | zstd -T2 -3 -q -o /var/tmp/miop-cache/root.tar.zst
         ls -lh /var/tmp/miop-cache/root.tar.zst
 
@@ -116,7 +116,7 @@ runs:
       run: |
         : "${WORK:?}"
         rm -f -- /var/tmp/miop-cache/root.tar.zst "$WORK/esp.img" "$WORK/root.sfs" "$WORK/initrd-test.img"
-        rm -rf -- "$WORK/mkosi.output" "$WORK/app-root" "$WORK/cage-root" "$WORK/dislocker-root" \
+        rm -rf -- "$WORK/mkosi.output" "$WORK/app-root" "$WORK/cage-root" "$WORK/dislocker-root" "$WORK/portal-root" \
           "$WORK/ffmpeg-debs" "$WORK/esp-tree" "$WORK/test-overlay"
         df -h "$WORK" "$GITHUB_WORKSPACE" /tmp
 

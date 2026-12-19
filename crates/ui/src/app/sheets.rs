@@ -27,6 +27,7 @@ const SLEEP: i32 = 103;
 const RESTART: i32 = 104;
 const POWER_OFF: i32 = 105;
 const CLEAR_NOTES: i32 = 106;
+const PORTAL: i32 = 107;
 
 const BT_DEVICES: i32 = 3;
 
@@ -138,6 +139,9 @@ impl App {
             rows.push(vec![BRIGHTNESS]);
         }
         rows.push(vec![VOLUME]);
+        if self.portal_found() {
+            rows.push(vec![PORTAL]);
+        }
         if self.data.on_stick() {
             rows.push(vec![EJECT]);
         }
@@ -360,6 +364,7 @@ impl App {
                 .map_or_else(String::new, |o| o.title.clone())
                 .into(),
         );
+        g.set_show_portal(self.portal_found());
         g.set_show_stick(self.data.on_stick());
         g.set_stick_state(
             if self.data.saving() {
@@ -493,6 +498,7 @@ impl App {
                 self.close_sheet();
                 self.eject_stick();
             }
+            PORTAL => self.portal_login(),
             SLEEP => self.power(Power::Suspend),
             RESTART => self.power(Power::Reboot),
             POWER_OFF => self.power(Power::Off),
@@ -659,7 +665,7 @@ impl App {
         if !self.prefs.dim_idle || self.energy.keep_awake.is_some() {
             return;
         }
-        if self.live.playing.is_some() && !self.live.state.paused {
+        if self.portal_window() || self.live.playing.is_some() && !self.live.state.paused {
             self.arm_dim();
             return;
         }
@@ -726,6 +732,9 @@ pub(super) fn wire(ui: &crate::AppWindow) {
     });
     g.on_eject(|| {
         with_app(move |a| a.activate_stop(EJECT));
+    });
+    g.on_portal_login(|| {
+        with_app(move |a| a.activate_stop(PORTAL));
     });
     g.on_sleep_now(|| {
         with_app(move |a| a.activate_stop(SLEEP));

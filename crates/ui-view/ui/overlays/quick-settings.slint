@@ -86,6 +86,7 @@ export component QuickSettings inherits DialogCard {
     in property <string> battery-left;
     in property <[TileData]> tiles;
     in property <bool> show-brightness: true;
+    in property <bool> show-portal;
     in property <bool> show-stick: true;
     in property <int> focused: -1;
     in property <float> brightness;
@@ -101,6 +102,7 @@ export component QuickSettings inherits DialogCard {
     callback brightness-changed(float);
     callback volume-changed(float);
     callback output-tapped();
+    callback portal-login();
     callback eject();
     callback sleep-now();
     callback restart-now();
@@ -111,7 +113,8 @@ export component QuickSettings inherits DialogCard {
     private property <int> tile-rows: Math.ceil(root.tiles.length / 2);
     private property <length> sliders-y: 100.9px + (root.tile-rows > 0 ? root.tile-rows * 82px - 10px + 12px : 0px);
     private property <length> sliders-h: root.show-brightness ? 112px : 56px;
-    private property <length> stick-y: root.sliders-y + root.sliders-h + 10px;
+    private property <length> portal-y: root.sliders-y + root.sliders-h + 10px;
+    private property <length> stick-y: root.show-portal ? root.portal-y + 72px + 10px : root.portal-y;
     private property <length> power-y: root.show-stick ? root.stick-y + 72px + 14px : root.stick-y;
     private property <length> notes-y: root.power-y + 44px + 22px;
     width: 440px;
@@ -292,6 +295,54 @@ export component QuickSettings inherits DialogCard {
             height: 56px;
             clicked => {
                 root.output-tapped();
+            }
+        }
+    }
+
+    if root.show-portal: Rectangle {
+        x: 20.8px;
+        y: root.portal-y;
+        width: 398.4px;
+        height: 72px;
+        border-radius: 16px;
+        background: Theme.surface-2;
+        Icon {
+            x: 16px;
+            y: 23.2px;
+            source: Icons.wifi;
+            tint: Theme.warn;
+            size: 20px;
+        }
+        Text {
+            x: 48px;
+            y: 15.75px;
+            width: 218.9px;
+            height: 21.6px;
+            text: "Captive portal";
+            color: Theme.text;
+            font-size: Theme.font;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        Text {
+            x: 48px;
+            y: 37.35px;
+            width: 218.9px;
+            height: 18.9px;
+            text: "Login needed to get online";
+            color: Theme.dim;
+            font-size: Theme.font-small;
+            vertical-alignment: center;
+        }
+        Button {
+            x: parent.width - self.width - 10.9px;
+            y: 14px;
+            small: true;
+            text: "Login";
+            focused: root.focused == 107;
+            icon: Icons.log-in;
+            clicked => {
+                root.portal-login();
             }
         }
     }

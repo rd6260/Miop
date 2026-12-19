@@ -12,6 +12,7 @@ export global Overlay {
     in property <string> battery-left;
     in property <[TileData]> tiles;
     in property <bool> show-brightness;
+    in property <bool> show-portal;
     in property <bool> show-stick;
     in property <float> brightness;
     in property <string> brightness-text;
@@ -21,6 +22,7 @@ export global Overlay {
     callback tile-tapped(int);
     callback tile-held(int);
     callback brightness-changed(float);
+    callback portal-login();
     callback eject();
     callback sleep-now();
     callback restart-now();

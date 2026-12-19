@@ -492,6 +492,7 @@ export component AppWindow inherits Window {
                 battery-left: Overlay.battery-left;
                 tiles: Overlay.tiles;
                 show-brightness: Overlay.show-brightness;
+                show-portal: Overlay.show-portal;
                 show-stick: Overlay.show-stick;
                 focused: Overlay.focused;
                 brightness: Overlay.brightness;
@@ -515,6 +516,9 @@ export component AppWindow inherits Window {
                 }
                 output-tapped => {
                     root.open-mixer();
+                }
+                portal-login => {
+                    Overlay.portal-login();
                 }
                 eject => {
                     Overlay.eject();

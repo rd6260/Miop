@@ -255,6 +255,7 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
         accounts: Default::default(),
         vpn: Default::default(),
         pads: Default::default(),
+        portal: Default::default(),
         energy: shell::Energy::new(hardware.backlight),
         night: Default::default(),
         system_info: Default::default(),

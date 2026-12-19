@@ -71,6 +71,7 @@ mod picker;
 mod places;
 mod playback;
 mod playerui;
+mod portalui;
 mod pppoeui;
 mod preview;
 mod profilesui;
@@ -545,6 +546,7 @@ pub struct App {
     accounts: accountsui::AccountsState,
     vpn: vpn::VpnUi,
     pads: gamepad::Gamepads,
+    portal: portalui::PortalUi,
 }
 
 fn log_ui() -> bool {
@@ -1919,6 +1921,7 @@ impl App {
             | Action::RescanWifi
             | Action::JoinHiddenNetwork
             | Action::OpenPppoe
+            | Action::PortalLogin
             | Action::OpenLicences
             | Action::ClearCache
             | Action::ForgetNetwork

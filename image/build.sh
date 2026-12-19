@@ -37,7 +37,7 @@ inputs_hash() {
         cd "$REPO"
         printf '%s\n' "${MIOP_BUILDER_IMAGE:-}"
         ffmpeg_key
-        sha256sum image/build.sh image/mkosi.conf image/mkosi.postinst.chroot cage-fork/build.sh cage-fork/patches/*.patch dislocker/build.sh dislocker/patches/*.patch
+        sha256sum image/build.sh image/mkosi.conf image/mkosi.postinst.chroot cage-fork/build.sh cage-fork/patches/*.patch dislocker/build.sh dislocker/patches/*.patch portal/build.sh portal/miop-portal.c
         find image/mkosi.extra -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum
         find image/mkosi.extra -type l -printf '%p -> %l\0' | LC_ALL=C sort -z
     ) | sha256sum | cut -d' ' -f1
@@ -101,21 +101,22 @@ fi
 
 QUICK=0
 if [ "$FULL" != 1 ] && [ "$(cat "$WORK/inputs.sha" 2>/dev/null)" = "$(inputs_hash)" ] \
-    && [ -d "$WORK/cage-root" ] && [ -d "$WORK/dislocker-root" ] && ls -d "$WORK"/mkosi.output/miop* >/dev/null 2>&1; then
+    && [ -d "$WORK/cage-root" ] && [ -d "$WORK/dislocker-root" ] && [ -d "$WORK/portal-root" ] && ls -d "$WORK"/mkosi.output/miop* >/dev/null 2>&1; then
     QUICK=1
-    echo "reusing the cage and dislocker builds and the Debian root tree (pass --full to rebuild them)"
+    echo "reusing the cage, dislocker and login window builds and the Debian root tree (pass --full to rebuild them)"
 fi
 
 if [ "$QUICK" = 1 ]; then
     echo "== 1/6 app (binary, test clips)"
     build_app
-    echo "== 2/6 cage fork, dislocker"
+    echo "== 2/6 cage fork, dislocker, login window"
     echo "reused"
     echo "== 3/6 root tree (mkosi)"
     ROOT="$(ls -d "$WORK"/mkosi.output/miop* | head -n1)"
     cp -a "$HERE/mkosi.extra/." "$ROOT/"
     cp -a "$WORK/cage-root/." "$ROOT/"
     cp -a "$WORK/dislocker-root/." "$ROOT/"
+    cp -a "$WORK/portal-root/." "$ROOT/"
     chmod 755 "$ROOT"/usr/local/bin/miop-*
     chmod 644 "$ROOT"/etc/systemd/system/miop-*.service
 else
@@ -124,10 +125,11 @@ else
     APP_PID=$!
     trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
 
-    echo "== 2/6 cage fork, dislocker"
-    rm -rf "$WORK/cage-root" "$WORK/dislocker-root"
+    echo "== 2/6 cage fork, dislocker, login window"
+    rm -rf "$WORK/cage-root" "$WORK/dislocker-root" "$WORK/portal-root"
     WORK="$WORK/cage-build" sh "$REPO/cage-fork/build.sh" "$WORK/cage-root"
     WORK="$WORK/dislocker-build" sh "$REPO/dislocker/build.sh" "$WORK/dislocker-root"
+    sh "$REPO/portal/build.sh" "$WORK/portal-root"
     if [ "${GITHUB_ACTIONS:-}" = true ]; then
         rm -rf -- "$WORK/cage-build" "$WORK/dislocker-build"
     fi
@@ -140,6 +142,7 @@ else
         --cache-directory "$WORK/mkosi.cache" \
         --extra-tree "$WORK/cage-root:/" \
         --extra-tree "$WORK/dislocker-root:/" \
+        --extra-tree "$WORK/portal-root:/" \
         --package-directory "$WORK/ffmpeg-debs" \
         build
     if [ "${GITHUB_ACTIONS:-}" = true ]; then

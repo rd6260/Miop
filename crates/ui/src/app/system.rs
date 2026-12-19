@@ -8,6 +8,7 @@ use miop_system::{
 };
 use slint::TimerMode;
 
+use super::portalui::Nudge;
 use super::{App, post, with_app};
 use crate::onboarding::{self, Step, Stop};
 use crate::overlays::{Kind, Modal, Toast};
@@ -218,7 +219,7 @@ impl App {
         let saved = self.restore_wifi_profiles();
         self.auto_join(saved);
         self.init_pppoe();
-        watch_routes();
+        watch_routes(self.watch_portals());
         self.init_releases();
         self.check_boot();
         self.restore_sleep();
@@ -1340,6 +1341,7 @@ impl App {
             Action::DeleteProfile => self.delete_profile(),
             Action::JoinHiddenNetwork => self.join_hidden(),
             Action::OpenPppoe => self.open_pppoe_form(),
+            Action::PortalLogin => self.portal_login(),
             Action::Vpn(action) => self.vpn_action(action),
             Action::OpenLicences => {
                 self.settings.open_licences();
@@ -1361,54 +1363,57 @@ impl App {
     }
 }
 
-fn watch_routes() {
+fn watch_routes(portals: std::sync::mpsc::Sender<Nudge>) {
     if !cfg!(target_os = "linux") {
         return;
     }
-    let started = std::thread::Builder::new().name("routes".into()).spawn(|| {
-        let mut was: Option<bool> = None;
-        let mut wired: Option<(bool, bool)> = None;
-        let mut check = || {
-            let (link, port) = (wired_up(), wired_present());
-            if wired != Some((link, port)) {
-                wired = Some((link, port));
-                post(move |app| {
-                    app.net.wired = link;
-                    app.settings.set_ethernet(port);
-                    app.sync_status();
-                    app.sync_sheet();
-                    if app.screen == Screen::Settings {
-                        app.show_screen();
-                    }
-                });
-            }
-            let now = routed();
-            match (was, now) {
-                (Some(false), true) => post(|app| {
-                    app.refresh_pppoe_status();
-                    app.network_up();
-                }),
-                (Some(true), false) => post(|app| {
-                    app.refresh_pppoe_status();
-                    app.refresh_net_status();
-                }),
-                (None, true) => post(App::releases_online),
-                _ => {}
-            }
-            was = Some(now);
-        };
-        loop {
-            #[cfg(target_os = "linux")]
-            if let Ok(watcher) = miop_system::RouteWatcher::open() {
-                check();
-                while watcher.wait().is_ok() {
-                    check();
+    let started = std::thread::Builder::new()
+        .name("routes".into())
+        .spawn(move || {
+            let mut was: Option<bool> = None;
+            let mut wired: Option<(bool, bool)> = None;
+            let mut check = || {
+                let (link, port) = (wired_up(), wired_present());
+                if wired != Some((link, port)) {
+                    wired = Some((link, port));
+                    post(move |app| {
+                        app.net.wired = link;
+                        app.settings.set_ethernet(port);
+                        app.sync_status();
+                        app.sync_sheet();
+                        if app.screen == Screen::Settings {
+                            app.show_screen();
+                        }
+                    });
                 }
+                let now = routed();
+                match (was, now) {
+                    (Some(false), true) => post(|app| {
+                        app.refresh_pppoe_status();
+                        app.network_up();
+                    }),
+                    (Some(true), false) => post(|app| {
+                        app.refresh_pppoe_status();
+                        app.refresh_net_status();
+                    }),
+                    (None, true) => post(App::releases_online),
+                    _ => {}
+                }
+                was = Some(now);
+            };
+            loop {
+                #[cfg(target_os = "linux")]
+                if let Ok(watcher) = miop_system::RouteWatcher::open() {
+                    check();
+                    while watcher.wait().is_ok() {
+                        check();
+                        let _ = portals.send(Nudge::Network);
+                    }
+                }
+                check();
+                std::thread::sleep(ROUTE_POLL);
             }
-            check();
-            std::thread::sleep(ROUTE_POLL);
-        }
-    });
+        });
     if let Err(e) = started {
         eprintln!("miop: cannot watch the network: {e}");
     }

@@ -112,6 +112,7 @@ pub struct Modal {
     pub secondary: Option<(String, Option<Action>)>,
     pub secondary_icon: &'static str,
     pub danger: bool,
+    pub back_closes: bool,
     pub key: Option<&'static str>,
 }
 
@@ -132,6 +133,7 @@ impl Modal {
             secondary: None,
             secondary_icon: "",
             danger: false,
+            back_closes: false,
             key: None,
         }
     }
@@ -153,6 +155,11 @@ impl Modal {
 
     pub fn danger(mut self) -> Self {
         self.danger = true;
+        self
+    }
+
+    pub fn back_closes(mut self) -> Self {
+        self.back_closes = true;
         self
     }
 
@@ -314,6 +321,13 @@ impl Overlays {
         match self.modals.last() {
             Some(m) if m.danger && m.secondary.is_some() => 1,
             _ => 0,
+        }
+    }
+
+    pub fn back_button(&self) -> usize {
+        match self.modals.last() {
+            Some(m) if m.back_closes && m.secondary.is_some() => 1,
+            _ => self.safe_button(),
         }
     }
 
@@ -564,6 +578,19 @@ mod tests {
             Some(Action::Quit),
         ));
         assert_eq!((o.modal_focus, o.safe_button()), (0, 0));
+    }
+
+    #[test]
+    fn back_can_close_a_dialog_that_starts_on_its_action() {
+        let mut o = Overlays::default();
+        o.push_modal(
+            Modal::new(Kind::Info, "wifi", "Found", "Login", Some(Action::Quit))
+                .secondary("Close", None)
+                .back_closes(),
+        );
+        assert_eq!((o.modal_focus, o.back_button()), (0, 1));
+        assert_eq!(o.choose(o.back_button()), None);
+        assert!(!o.has_modal());
     }
 
     #[test]

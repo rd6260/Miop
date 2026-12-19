@@ -112,6 +112,9 @@ impl App {
                     return;
                 }
                 self.pads.last = Some(pad);
+                if self.portal_pad(family, self.pad_map(pad), logical) {
+                    return;
+                }
                 if self.screen == Screen::Settings
                     && self.open_pad().is_some_and(|p| p.id == pad)
                     && !matches!(
