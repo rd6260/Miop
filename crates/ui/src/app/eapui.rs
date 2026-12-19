@@ -183,7 +183,7 @@ impl App {
         };
         if !form.busy {
             form.focus = field;
-            form.osk = true;
+            form.osk = self.hands.pick_field();
         }
         self.sync_eap_form();
     }

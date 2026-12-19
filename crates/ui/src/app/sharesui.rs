@@ -586,7 +586,7 @@ impl App {
         };
         if form.step == Step::Form {
             form.focus = field;
-            form.osk = true;
+            form.osk = self.hands.pick_field();
         }
         self.sync_share_form();
     }

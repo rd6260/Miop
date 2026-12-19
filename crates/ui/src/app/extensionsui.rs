@@ -686,7 +686,7 @@ impl App {
 
     fn extension_field_tapped(&mut self) {
         self.ext.sheet.focus = FIELD;
-        self.ext.sheet.osk = true;
+        self.ext.sheet.osk = self.hands.pick_field();
         self.sync_extension_sheet();
     }
 

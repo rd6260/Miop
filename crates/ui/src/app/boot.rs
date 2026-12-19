@@ -228,6 +228,7 @@ pub fn run(deps: Deps, on_ready: impl FnOnce(Remote)) -> Result<()> {
         unbound: deps.unbound,
         sound: sound::Sound::default(),
         typing: Default::default(),
+        hands: Default::default(),
         btstate: bluetooth::BtState::default(),
         onboarding: None,
         setup: onboardingui::Setup::default(),
@@ -527,6 +528,7 @@ pub(super) fn watch_pointer(ui: &AppWindow) {
         match event {
             WindowEvent::Touch(touch) => {
                 set_touch(true);
+                with_app(|a| a.hands.away());
                 window.with_winit_window(|w| w.set_cursor_visible(false));
                 match touch.phase {
                     TouchPhase::Started => {
@@ -556,11 +558,19 @@ pub(super) fn watch_pointer(ui: &AppWindow) {
                 set_touch(false);
                 window.with_winit_window(|w| w.set_cursor_visible(true));
                 cursor.set((position.x, position.y));
-                with_app(App::user_active);
+                let scale = f64::from(window.scale_factor());
+                let (x, y) = ((position.x / scale) as f32, (position.y / scale) as f32);
+                with_app(move |a| {
+                    a.user_active();
+                    a.mouse_moved(x, y);
+                });
             }
             WindowEvent::MouseInput { state, .. } => {
                 if *state == ElementState::Pressed {
-                    with_app(|a| a.choices.multi_touch = false);
+                    with_app(|a| {
+                        a.choices.multi_touch = false;
+                        a.hands.clicked();
+                    });
                 }
                 press = Some((
                     *state == ElementState::Pressed,

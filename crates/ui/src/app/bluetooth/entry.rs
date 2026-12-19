@@ -154,7 +154,7 @@ impl App {
             return;
         }
         self.btstate.entry.focus = 0;
-        self.btstate.entry.osk = true;
+        self.btstate.entry.osk = self.hands.pick_field();
         self.sync_bt_entry();
     }
 

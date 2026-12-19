@@ -665,7 +665,7 @@ impl App {
             return;
         }
         self.search.typing = true;
-        self.search.osk = true;
+        self.search.osk = self.hands.pick_field();
         self.choices.osk_kept = true;
         self.show_screen();
     }

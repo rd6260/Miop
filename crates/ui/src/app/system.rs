@@ -631,7 +631,7 @@ impl App {
                     && self.net.hidden.as_ref().is_none_or(HiddenJoin::typing)
                 {
                     self.net.pw_typing = true;
-                    self.net.pw_osk = true;
+                    self.net.pw_osk = self.hands.need_keys();
                     self.net.pw_focus = None;
                     self.choices.osk_kept = true;
                 }
@@ -689,7 +689,7 @@ impl App {
         self.net.clear_password();
         self.net.password_for = Some(network);
         self.net.pw_typing = true;
-        self.net.pw_osk = true;
+        self.net.pw_osk = self.hands.need_keys();
         self.net.list.error = None;
         self.choices.osk_kept = true;
     }
@@ -732,7 +732,7 @@ impl App {
         self.net.pw_caret = self.net.password.chars().count();
         self.net.pw_focus = None;
         self.net.pw_typing = join.typing();
-        self.net.pw_osk = join.typing();
+        self.net.pw_osk = join.typing() && self.hands.need_keys();
         self.choices.osk_kept = true;
         self.show_screen();
     }

@@ -19,7 +19,7 @@ const THEME_COLS: usize = 3;
 #[derive(Default)]
 pub(super) struct Setup {
     pub(super) focus: Option<Stop>,
-    osk: bool,
+    pub(super) osk: bool,
     drives: Option<Vec<Drive>>,
     scanning: bool,
     pick: Pick,
@@ -727,7 +727,7 @@ impl App {
                 self.show_screen();
             }
             Stop::Field => {
-                self.setup.osk = true;
+                self.setup.osk = self.hands.pick_field();
                 self.choices.osk_kept = true;
                 self.show_screen();
             }
@@ -1029,7 +1029,7 @@ pub(super) fn wire(ui: &crate::AppWindow) {
         with_app(move |a| {
             if a.onboarding == Some(Step::Layout) && a.screen == Screen::Keyboard {
                 a.choices.kb_searching = false;
-                a.choices.kb_osk = true;
+                a.choices.kb_osk = a.hands.pick_field();
                 a.choices.osk_kept = true;
                 a.show_screen();
             } else if a.profile_screen() {
@@ -1037,7 +1037,7 @@ pub(super) fn wire(ui: &crate::AppWindow) {
             } else if a.password_card() && a.net.list.busy.is_none() {
                 a.net.pw_typing = true;
                 a.net.pw_focus = None;
-                a.net.pw_osk = true;
+                a.net.pw_osk = a.hands.pick_field();
                 a.choices.osk_kept = true;
                 a.show_screen();
             }

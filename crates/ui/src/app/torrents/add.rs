@@ -464,7 +464,7 @@ impl App {
 
     pub(crate) fn torrent_field_tapped(&mut self) {
         self.torrents.focus = FIELD;
-        self.torrents.osk = true;
+        self.torrents.osk = self.hands.pick_field();
         self.sync_add_sheet();
     }
 }

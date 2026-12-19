@@ -175,7 +175,7 @@ impl App {
     fn unlock_tapped(&mut self) {
         if let Some(form) = self.bitlocker.form.as_mut().filter(|f| !f.busy) {
             form.focus = Field::Text;
-            form.osk = true;
+            form.osk = self.hands.pick_field();
         }
         self.sync_unlock_form();
     }

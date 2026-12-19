@@ -11,6 +11,7 @@ pub mod fmt;
 pub mod folders;
 pub mod gesture;
 pub mod grid;
+pub mod hands;
 pub mod home;
 pub mod input;
 pub mod layout_search;

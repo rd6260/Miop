@@ -273,6 +273,7 @@ impl App {
             return;
         }
         self.pads.family = family;
+        self.hands.away();
         self.hide_cursor();
         self.show_focus(true);
         self.pad_act(button);
@@ -567,7 +568,7 @@ impl App {
         self.navigate(SECTIONS[to]);
     }
 
-    fn osk_open(&self) -> bool {
+    pub(super) fn osk_open(&self) -> bool {
         self.ui()
             .is_some_and(|ui| ui.get_osk_visible() || ui.get_sheet_keyboard())
     }

@@ -184,7 +184,10 @@ pub(super) fn wire(ui: &crate::AppWindow) {
         with_app(move |a| a.edit_activate(FINISHED));
     });
     g.on_notes_clicked(|| {
-        with_app(move |a| a.edit_osk(true));
+        with_app(move |a| {
+            let on = a.hands.pick_field();
+            a.edit_osk(on);
+        });
     });
     g.on_osk_typed(|text| {
         with_app(move |a| a.edit_osk_typed(text.as_str()));
@@ -388,7 +391,7 @@ impl App {
         self.sync_edit();
     }
 
-    fn edit_osk(&mut self, on: bool) {
+    pub(super) fn edit_osk(&mut self, on: bool) {
         if let Some(edit) = self.accounts.edit.as_mut() {
             edit.osk = on;
             if on {

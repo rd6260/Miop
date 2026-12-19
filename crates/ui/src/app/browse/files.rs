@@ -317,7 +317,7 @@ impl App {
             browser.focus_tool(Tool::Search);
         }
         self.files.searching = true;
-        self.files.search_osk = true;
+        self.files.search_osk = self.hands.pick_field();
         self.choices.osk_kept = true;
         self.show_screen();
     }

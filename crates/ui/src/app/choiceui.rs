@@ -107,7 +107,7 @@ impl App {
     pub(super) fn open_keyboard_search(&mut self) {
         self.setup.focus = None;
         self.choices.kb_searching = true;
-        self.choices.kb_osk = true;
+        self.choices.kb_osk = self.hands.pick_field();
         self.choices.osk_kept = true;
         self.show_screen();
     }
@@ -233,7 +233,7 @@ impl App {
 
     fn open_timezone_search(&mut self) {
         self.search.typing = true;
-        self.search.osk = true;
+        self.search.osk = self.hands.pick_field();
         self.choices.osk_kept = true;
         self.show_screen();
     }

@@ -406,7 +406,7 @@ impl App {
     pub(super) fn profile_field_tapped(&mut self) {
         if self.profile.stage.typed() && !self.profile.busy {
             self.profile.focus = Some(Stop::Field);
-            self.profile.osk = true;
+            self.profile.osk = self.hands.pick_field();
             self.choices.osk_kept = true;
             self.show_screen();
         }

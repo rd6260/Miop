@@ -518,6 +518,7 @@ pub struct App {
     unbound: bool,
     sound: sound::Sound,
     typing: field::Typing,
+    hands: crate::hands::Hands,
     btstate: bluetooth::BtState,
     onboarding: Option<onboarding::Step>,
     setup: onboardingui::Setup,
@@ -1431,6 +1432,13 @@ impl App {
         if toast_shortcut(input, ctrl) && self.toast_shortcut() {
             return true;
         }
+        self.hands.typed();
+        if self.osk_open() {
+            self.put_keys_away();
+            if input.key == Key::Escape {
+                return true;
+            }
+        }
         self.show_focus(false);
         self.type_or_dispatch(input, ctrl);
         true
@@ -1640,6 +1648,32 @@ impl App {
         }
     }
 
+    /// Hides the on-screen keyboard and leaves its field ready for real keys.
+    pub(super) fn put_keys_away(&mut self) {
+        if self.modals.fix.is_some() {
+            self.fix_osk(false);
+        } else if self.accounts.edit.is_some() {
+            self.edit_osk(false);
+        } else if self.sheet() != crate::OverlayKind::None {
+            self.sheet_osk_close();
+        }
+        if self.ui().is_some_and(|ui| ui.get_osk_visible()) {
+            self.files.search_osk = false;
+            self.setup.osk = false;
+            self.profile.osk = false;
+            self.choices.kb_osk = false;
+            self.net.pw_osk = false;
+            self.search.osk = false;
+            self.show_screen();
+        }
+    }
+
+    pub(super) fn mouse_moved(&mut self, x: f32, y: f32) {
+        if self.hands.moved(x, y) && self.osk_open() {
+            self.put_keys_away();
+        }
+    }
+
     fn close_osk(&mut self) {
         if self.files_osk() {
             self.files_stop_search(false);
@@ -1741,7 +1775,7 @@ impl App {
             Action::RefreshDrives => self.refresh_drives(),
             Action::Search => {
                 self.enter_search();
-                self.search.osk = true;
+                self.search.osk = self.hands.need_keys();
                 self.choices.osk_kept = true;
                 self.show_screen();
             }

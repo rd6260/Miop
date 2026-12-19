@@ -252,7 +252,7 @@ impl App {
         }
     }
 
-    fn fix_osk(&mut self, on: bool) {
+    pub(super) fn fix_osk(&mut self, on: bool) {
         if let Some(fix) = self.modals.fix.as_mut() {
             fix.osk = on;
             fix.part = Part::Field;
@@ -356,7 +356,7 @@ impl App {
         match (fix.part, input.key) {
             (_, Key::Escape) if fix.osk => fix.osk = false,
             (Part::Field, Key::Enter) if fix.osk => fix.osk = false,
-            (Part::Field, Key::Enter) => fix.osk = true,
+            (Part::Field, Key::Enter) => fix.osk = self.hands.need_keys(),
             (_, Key::Escape) => {
                 self.close_fix();
                 return true;
@@ -415,7 +415,10 @@ impl App {
 pub(super) fn wire(ui: &crate::AppWindow) {
     let g = ui.global::<FixMatch>();
     g.on_field_tapped(|| {
-        with_app(|a| a.fix_osk(true));
+        with_app(|a| {
+            let on = a.hands.pick_field();
+            a.fix_osk(on);
+        });
     });
     g.on_row_picked(|i| {
         with_app(move |a| a.fix_row_picked(i as usize));
