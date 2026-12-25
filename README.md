@@ -27,11 +27,11 @@ Separate encrypted profiles between devices make Miop a good option to hop on be
 
 <table>
   <tr>
-    <td><img src="docs/images/library.webp" alt="Library"></td>
-    <td><img src="docs/images/schedule.webp" alt="Weekly schedule"></td>
+    <td><img src="docs/images/shelves.webp" alt="Shelves on the home screen"></td>
+    <td><img src="docs/images/search.webp" alt="Search with the on-screen keyboard"></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/player.webp" alt="The player with its controls open"></td>
+    <td colspan="2"><img src="docs/images/series.webp" alt="A series page with its episodes"></td>
   </tr>
 </table>
 
